@@ -1,0 +1,96 @@
+"use client";
+
+import { useState } from "react";
+import { Pr_action, Pr_icon } from "@/features/pr/pr_action";
+import { Icon } from "@/shared/icons";
+import { Brand_logo, source_label } from "@/shared/sources";
+import type { plane_state_option, pr_job, task_edit, task_item, task_status } from "@/shared/types";
+import { status_of_group } from "@/features/plane/plane_states";
+import type { sync_state } from "./use_tasks";
+import { describe_due, format_day, STATUS_LABEL, STATUS_ORDER } from "./task_meta";
+
+type task_row_props = {
+  task: task_item;
+  job: pr_job | undefined;
+  states: plane_state_option[] | undefined; // the project's own states, when the task comes from Plane
+  sync: sync_state | undefined;
+  on_create_pr: () => void;
+  on_edit: (change: task_edit) => void;
+};
+
+const PRIORITY_LABEL = { high: "High", medium: "Medium", low: "Low" } as const;
+
+function Date_field({ label, value, on_change }: { label: string; value: string | null; on_change: (value: string | null) => void }) {
+  return (
+    <label className="date_field">
+      <span>{label}</span>
+      <input type="date" value={value ?? ""} onChange={(event) => on_change(event.target.value || null)} />
+      {value && <button type="button" className="icon_btn" onClick={() => on_change(null)} aria-label={`Clear ${label.toLowerCase()}`}><Icon name="x" /></button>}
+    </label>
+  );
+}
+
+// One line per task: source logo, title, status, date, arrow. The detail opens under it.
+export function Task_row({ task, job, states, sync, on_create_pr, on_edit }: task_row_props) {
+  const [open, set_open] = useState(false);
+  const due = describe_due(task);
+
+  return (
+    <div className={`task_row ${open ? "open" : ""} ${task.status === "done" ? "is_done" : ""}`}>
+      <div className="task_line">
+        <button type="button" className={`icon_btn expand_btn ${open ? "open" : ""}`} onClick={() => set_open((value) => !value)} aria-expanded={open} aria-label={open ? "Hide summary" : "Show summary"} title={open ? "Hide summary" : "Show summary"}>
+          <Icon name="chev_right" />
+        </button>
+        <span className="task_logo" title={source_label(task.source)}><Brand_logo brand={task.source} size={20} /></span>
+        <div className="task_main">
+          <button type="button" className="task_title task_title_btn" onClick={() => set_open((value) => !value)} aria-expanded={open}>{task.title}</button>
+          <p className="task_sub">
+            <span title="Where it came from"><Icon name="hash" />{task.origin}</span>
+            <span title="Assigned to"><Icon name="user" />{task.owner === "me" ? "Assigned to you" : "Unassigned"}</span>
+            {task.updated_at && <span title="Date"><Icon name="calendar" />{format_day(task.updated_at.slice(0, 10))}</span>}
+          </p>
+        </div>
+        <div className="task_state">
+          {states?.length && task.state_id && states.some((state) => state.id === task.state_id) ? (
+            <select className={`status_select status_${task.status}`} value={task.state_id} aria-label={`Status of ${task.title}`} onChange={(event) => {
+              const state = states.find((candidate) => candidate.id === event.target.value);
+              if (state) on_edit({ state_id: state.id, status: status_of_group(state.group) });
+            }}>
+              {states.map((state) => <option key={state.id} value={state.id}>{state.name}</option>)}
+            </select>
+          ) : (
+            <select className={`status_select status_${task.status}`} value={task.status} aria-label={`Status of ${task.title}`} onChange={(event) => on_edit({ status: event.target.value as task_status })}>
+              {STATUS_ORDER.map((status) => <option key={status} value={status}>{STATUS_LABEL[status]}</option>)}
+            </select>
+          )}
+          {sync && sync.status !== "failed" && <span className="icon_btn" role="status" title="Updating in Plane" aria-label="Updating in Plane"><span className="mini_spin" /></span>}
+          {sync?.status === "failed" && <span className="icon_btn pr_failed" title={`Not updated in Plane: ${sync.message ?? ""}`}><Icon name="alert" /></span>}
+          {due && <span className={`due due_${due.tone}`}><Icon name="calendar" />{due.text}</span>}
+          {task.owner === "unassigned" && (
+            <button type="button" className="icon_btn" onClick={() => on_edit({ owner: "me" })} title="Assign to me" aria-label={`Assign ${task.title} to me`}>
+              <Icon name="user_plus" />
+            </button>
+          )}
+          <Pr_icon job={job} on_create={on_create_pr} />
+        </div>
+      </div>
+
+      {open && (
+        <div className="task_detail">
+          <p className="text_sm c_secondary">{task.summary || "No summary for this task."}</p>
+          {task.reason && <p className="text_xs c_quaternary">Why: {task.reason}</p>}
+          <div className="task_facts">
+            <span className={`kind kind_${task.priority}`}><i />{PRIORITY_LABEL[task.priority]} priority</span>
+            {task.stage && <span className="badge badge_gray">{task.stage}</span>}
+            {task.url && <a className="text_xs link_inline" href={task.url} target="_blank" rel="noopener noreferrer">Open in {source_label(task.source)} <Icon name="arrow_up_right" /></a>}
+          </div>
+          <div className="task_dates">
+            <Date_field label="Due" value={task.due_at} on_change={(value) => on_edit({ due_at: value })} />
+            {task.status === "done" && <Date_field label="Completed" value={task.completed_at} on_change={(value) => on_edit({ completed_at: value })} />}
+          </div>
+          {job?.status === "running" && <Pr_action job={job} on_create={on_create_pr} />}
+        </div>
+      )}
+    </div>
+  );
+}

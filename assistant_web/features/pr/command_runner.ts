@@ -1,0 +1,28 @@
+import { execFile } from "node:child_process";
+import { COMMAND_BUFFER_BYTES, GIT_TIMEOUT_MS } from "@/config/constants";
+
+const MESSAGE_MAX = 300;
+
+// Remotes can carry credentials (https://user:token@host). Never let them reach a message or a log.
+const scrub = (text: string) => text.replace(/(https?:\/\/)[^@\s/]+@/g, "$1***@");
+
+// Arguments are passed as an array, never through a shell, so task text can never become a command.
+export function run_command(command: string, args: string[], cwd: string, timeout_ms = GIT_TIMEOUT_MS): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const options = {
+      cwd,
+      timeout: timeout_ms,
+      windowsHide: true,
+      maxBuffer: COMMAND_BUFFER_BYTES,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, // fail instead of hanging on a password prompt
+    };
+    execFile(command, args, options, (error, stdout, stderr) => {
+      if (!error) return resolve(stdout.trim());
+      const detail = scrub((stderr || error.message).trim()).slice(0, MESSAGE_MAX);
+      reject(new Error(`${command} ${args[0]} failed: ${detail}`));
+    });
+  });
+}
+
+export const git = (cwd: string, ...args: string[]) => run_command("git", args, cwd);
+export const gh = (cwd: string, ...args: string[]) => run_command("gh", args, cwd);

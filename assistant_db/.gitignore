@@ -1,0 +1,4 @@
+# Everything here is personal data (local paths, task text, encrypted tokens, certificates). Keep only this note.
+*
+!.gitignore
+!readme.md

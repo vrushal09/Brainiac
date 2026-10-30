@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant Docs</title>
+<link rel="icon" type="image/svg+xml" href="../assistant_assets/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Unbounded:wght@500&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   Copied from DataComb (src/app/globals.css + Untitled UI base components).
+   One neutral ink ramp, one orange accent. Semantic tokens switch between
+   light and dark; components never use raw hex. No brand gradients.
+   ===================================================================== */
+:root {
+  /* neutral ramp, 0 = lightest .. 950 = darkest */
+  --ink_0: #ffffff; --ink_50: #f7f8fa; --ink_100: #eceef2; --ink_150: #e8ebf0; --ink_200: #e2e5ec;
+  --ink_300: #cdd2db; --ink_400: #767c8b; --ink_500: #575d6b; --ink_700: #323744; --ink_900: #12141a; --ink_950: #0b0c10;
+  /* accent: brand orange, sprinkled never poured */
+  --accent_50: #fff4ed; --accent_100: #ffe6d5; --accent_200: #ffcfae; --accent_500: #ff7a3d;
+  --accent_600: #f4601f; --accent_700: #d24a12; --accent_800: #a93b10; --accent_solid: #f4601f; --accent_solid_hover: #dc5113;
+  /* art colors: illustrations only */
+  --art_rose: #ff8fb3; --art_blue: #5b7cff; --art_orange: #ff7a3d; --art_coral: #ff7a59;
+  /* status */
+  --error_solid: #d92d20; --error_solid_hover: #b42318;
+  --bg_error: #fef3f2; --text_error: #b42318; --fg_error: #d92d20; --border_error: #fecdca;
+  --bg_success: #ecfdf3; --text_success: #067647; --fg_success: #079455; --border_success: #abefc6;
+  --bg_warning: #fffaeb; --text_warning: #b54708; --fg_warning: #dc6803; --border_warning: #fedf89;
+  --surface: #ffffff;
+  --solid_fg: #ffffff;
+  --solid_hover: #000000;
+  --bg_primary_hover: #f7f8fa;
+  --bg_overlay: #12141a;
+  --fg_quaternary_hover: #575d6b;
+}
+.dark_mode {
+  --ink_0: #0b0c10; --ink_50: #1d1d21; --ink_100: #09090b; --ink_150: #26262b; --ink_200: #2c2c32;
+  --ink_300: #3e3e46; --ink_400: #8d8d97; --ink_500: #a5a5af; --ink_700: #d0d0d6; --ink_900: #ededed; --ink_950: #ededed;
+  --accent_50: #2a160c; --accent_100: #3b1d0f; --accent_200: #5a2b14; --accent_500: #ff7a3d;
+  --accent_600: #ff7a3d; --accent_700: #ff9763; --accent_800: #ffb994; --accent_solid: #f4601f; --accent_solid_hover: #ff7a3d;
+  --art_rose: #f27aa3; --art_blue: #4a64d9; --art_orange: #d9487a; --art_coral: #d9603f;
+  --error_solid: #f04438; --error_solid_hover: #f97066;
+  --bg_error: #3a1311; --text_error: #fda29b; --fg_error: #f97066; --border_error: #7a271a;
+  --bg_success: #0b2a1c; --text_success: #75e0a7; --fg_success: #47cd89; --border_success: #085d3a;
+  --bg_warning: #331f05; --text_warning: #fec84b; --fg_warning: #fdb022; --border_warning: #7a2e0e;
+  --surface: #151518;
+  --solid_fg: #0b0c10;
+  --solid_hover: #ffffff;
+  --bg_primary_hover: #1e1e22;
+  --bg_overlay: #232328;
+  --fg_quaternary_hover: #a6a6ad;
+}
+
+/* semantic tokens (Untitled UI names): redefined per scope so nested .dark_mode works */
+:root,
+.dark_mode {
+  --bg_primary: var(--surface);
+  --bg_secondary: var(--ink_50);
+  --bg_secondary_alt: var(--ink_100);
+  --bg_tertiary: var(--ink_150);
+  --bg_brand_solid: var(--ink_900);
+  --text_primary: var(--ink_950);
+  --text_secondary: var(--ink_700);
+  --text_tertiary: var(--ink_500);
+  --text_quaternary: var(--ink_400);
+  --text_placeholder: var(--ink_400);
+  --text_brand: var(--accent_700);
+  --border_secondary: var(--ink_200);
+  --border_primary: var(--ink_300);
+  --fg_quaternary: var(--ink_400);
+  --fg_brand: var(--accent_600);
+  --focus_ring: var(--accent_500);
+}
+
+:root {
+  --font_body: 'Poppins', -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font_logo: 'Unbounded', 'Poppins', sans-serif; /* wordmark only */
+  --font_mono: ui-monospace, 'Roboto Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* radius: DataComb's tightened scale */
+  --radius_xs: 2px; --radius_sm: 3px; --radius_md: 4px; --radius_lg: 6px; --radius_xl: 8px; --radius_2xl: 10px; --radius_3xl: 12px;
+
+  /* Untitled UI shadows */
+  --shadow_xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow_sm: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow_md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+  --shadow_lg: 0 12px 16px -4px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.03), 0 2px 2px -1px rgba(0, 0, 0, 0.04);
+  --shadow_xl: 0 20px 24px -4px rgba(0, 0, 0, 0.08), 0 8px 8px -4px rgba(0, 0, 0, 0.03), 0 3px 3px -1.5px rgba(0, 0, 0, 0.04);
+  --shadow_skeuomorphic: inset 0 0 0 1px rgba(0, 0, 0, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.05);
+  --ring_primary: inset 0 0 0 1px var(--border_primary);
+  --ring_secondary: inset 0 0 0 1px var(--border_secondary);
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font_body); font-size: 16px; line-height: 24px; color: var(--text_primary);
+  background: var(--bg_secondary_alt); -webkit-font-smoothing: antialiased;
+}
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+code { font-family: var(--font_mono); font-size: 13px; overflow-wrap: anywhere; }
+button { font-family: inherit; }
+* { scrollbar-width: thin; scrollbar-color: var(--border_primary) transparent; }
+.dark_mode { color-scheme: dark; }
+
+.text_xs { font-size: 12px; line-height: 18px; }
+.text_sm { font-size: 14px; line-height: 20px; }
+.text_md { font-size: 16px; line-height: 24px; }
+.text_lg { font-size: 18px; line-height: 28px; }
+.display_xs { font-size: 24px; line-height: 32px; }
+.display_sm { font-size: 30px; line-height: 38px; }
+.display_md { font-size: 36px; line-height: 44px; letter-spacing: -0.72px; }
+.display_lg { font-size: 48px; line-height: 60px; letter-spacing: -0.96px; }
+.fw_500 { font-weight: 500; } .fw_600 { font-weight: 600; }
+.c_primary { color: var(--text_primary); } .c_secondary { color: var(--text_secondary); }
+.c_tertiary { color: var(--text_tertiary); } .c_quaternary { color: var(--text_quaternary); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ---------- shell: top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 40; height: 56px; display: flex; align-items: center; gap: 16px;
+  padding: 0 16px; background: var(--bg_primary); border-bottom: 1px solid var(--border_secondary);
+}
+.logo_link { display: inline-flex; align-items: center; gap: 8px; flex: none; color: var(--text_primary); }
+.logo_link .mark { width: 28px; height: 28px; }
+.wordmark { font-family: var(--font_logo); font-size: 14px; font-weight: 500; letter-spacing: -0.025em; transform: translateY(-1px); }
+.wordmark .lower { text-transform: lowercase; }
+.wordmark .dot { color: var(--accent_500); }
+.top_tabs { display: flex; align-items: stretch; height: 100%; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.top_tab {
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px; font-weight: 500; white-space: nowrap;
+  color: var(--text_tertiary); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color 0.1s linear;
+}
+.top_tab:hover { color: var(--text_primary); }
+.top_tab svg { width: 16px; height: 16px; color: var(--fg_quaternary); }
+.top_tab.active { color: var(--text_primary); border-bottom-color: var(--accent_500); }
+.top_tab.active svg { color: var(--fg_brand); }
+.top_right { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
+.icon_btn {
+  width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; cursor: pointer;
+  border-radius: var(--radius_lg); color: var(--fg_quaternary); transition: 0.1s linear;
+}
+.icon_btn:hover { background: var(--bg_primary_hover); color: var(--fg_quaternary_hover); }
+.icon_btn svg { width: 18px; height: 18px; }
+.sun { display: none; } .dark_mode .sun { display: block; } .dark_mode .moon { display: none; }
+:focus-visible { outline: 2px solid var(--focus_ring); outline-offset: 2px; }
+
+/* ---------- pages ---------- */
+.view { display: none; }
+.view.active { display: block; }
+.page { max-width: 1152px; margin: 0 auto; padding: 32px 16px; display: flex; flex-direction: column; gap: 24px; }
+@media (min-width: 640px) { .page { padding-left: 32px; padding-right: 32px; } }
+.page_title { font-size: 24px; line-height: 32px; font-weight: 600; }
+.page_desc { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text_tertiary); }
+.grid { display: grid; gap: 16px; }
+.cols_2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cols_3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols_4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid > *, .row > * { min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.cap { font-size: 12px; line-height: 18px; font-weight: 500; color: var(--text_tertiary); }
+.footer { padding: 8px 0; font-size: 14px; color: var(--text_quaternary); text-align: center; }
+
+/* ---------- Panel / cards (rounded-xl bg-primary shadow-xs ring-1 ring-secondary) ---------- */
+.panel { overflow: hidden; background: var(--bg_primary); border-radius: var(--radius_xl); box-shadow: var(--shadow_xs), var(--ring_secondary); }
+.panel_head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border_secondary); }
+.panel_title { font-size: 16px; line-height: 24px; font-weight: 600; }
+.panel_desc { margin-top: 2px; font-size: 14px; line-height: 20px; color: var(--text_tertiary); }
+.panel_body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.metric { background: var(--bg_primary); border-radius: var(--radius_xl); padding: 20px; box-shadow: var(--shadow_xs), var(--ring_secondary); }
+.metric .t { font-size: 14px; font-weight: 500; color: var(--text_tertiary); }
+.metric .v { margin-top: 8px; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.metric .n { margin-top: 4px; font-size: 12px; color: var(--text_quaternary); }
+
+/* ---------- Buttons ---------- */
+.btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: max-content;
+  border: 0; cursor: pointer; white-space: nowrap; border-radius: var(--radius_lg); font-size: 14px; line-height: 20px; font-weight: 600;
+  transition: 0.1s linear;
+}
+.btn svg { width: 20px; height: 20px; flex: none; pointer-events: none; }
+.btn_xs { padding: 6px 10px; } .btn_xs svg { width: 16px; height: 16px; }
+.btn_sm { padding: 8px 12px; }
+.btn_md { padding: 10px 14px; }
+.btn_lg { padding: 10px 16px; font-size: 16px; line-height: 24px; gap: 6px; }
+.btn_xl { padding: 12px 18px; font-size: 16px; line-height: 24px; gap: 6px; }
+.btn_icon.btn_sm { padding: 8px; } .btn_icon.btn_md { padding: 10px; }
+.btn_primary { background: var(--bg_brand_solid); color: var(--solid_fg); box-shadow: var(--shadow_skeuomorphic), var(--shadow_xs); }
+.btn_primary::before { content: ''; position: absolute; inset: 1px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 5px; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000, transparent); mask-image: linear-gradient(to bottom, #000, transparent); }
+.btn_primary:hover { background: var(--solid_hover); }
+.btn_primary svg { color: color-mix(in srgb, var(--solid_fg) 60%, transparent); }
+.btn_secondary { background: var(--bg_primary); color: var(--text_secondary); box-shadow: var(--ring_primary), var(--shadow_skeuomorphic), var(--shadow_xs); }
+.btn_secondary:hover { background: var(--bg_primary_hover); }
+.btn_secondary svg { color: var(--fg_quaternary); }
+.btn_tertiary { background: transparent; color: var(--text_tertiary); }
+.btn_tertiary:hover { background: var(--bg_primary_hover); color: var(--text_secondary); }
+.btn_tertiary svg { color: var(--fg_quaternary); }
+.btn_link { padding: 0; background: transparent; color: var(--text_brand); border-radius: var(--radius_md); }
+.btn_link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn_destructive { background: var(--error_solid); color: #fff; box-shadow: var(--shadow_skeuomorphic), var(--shadow_xs); }
+.btn_destructive:hover { background: var(--error_solid_hover); }
+.btn_secondary_destructive { background: var(--bg_primary); color: var(--text_error); box-shadow: inset 0 0 0 1px var(--border_error), var(--shadow_skeuomorphic), var(--shadow_xs); }
+.btn_secondary_destructive:hover { background: var(--bg_error); }
+.btn_tertiary_destructive { background: transparent; color: var(--text_error); }
+.btn_tertiary_destructive:hover { background: var(--bg_error); }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.btn.loading::after { content: ''; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Badges ---------- */
+.badge { display: inline-flex; align-items: center; gap: 4px; width: max-content; white-space: nowrap; border-radius: var(--radius_md); font-weight: 500; padding: 2px 8px; font-size: 12px; line-height: 18px; }
+.badge_md { padding: 2px 10px; font-size: 14px; line-height: 20px; }
+.badge_lg { padding: 4px 12px; font-size: 14px; line-height: 20px; }
+.badge_pill { border-radius: 999px; }
+.badge_gray { background: var(--bg_secondary); color: var(--text_secondary); box-shadow: inset 0 0 0 1px var(--border_secondary); }
+.badge_brand { background: var(--accent_50); color: var(--accent_700); box-shadow: inset 0 0 0 1px var(--accent_200); }
+.badge_success { background: var(--bg_success); color: var(--text_success); box-shadow: inset 0 0 0 1px var(--border_success); }
+.badge_warning { background: var(--bg_warning); color: var(--text_warning); box-shadow: inset 0 0 0 1px var(--border_warning); }
+.badge_error { background: var(--bg_error); color: var(--text_error); box-shadow: inset 0 0 0 1px var(--border_error); }
+.badge_modern { background: var(--bg_primary); color: var(--text_secondary); box-shadow: var(--ring_primary), var(--shadow_xs); }
+.dot_s { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.kind { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text_tertiary); }
+.kind i { width: 6px; height: 6px; border-radius: 50%; background: var(--fg_success); }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; font-size: 14px; font-weight: 500; color: var(--text_secondary); background: var(--bg_primary); border-radius: var(--radius_md); box-shadow: var(--ring_primary), var(--shadow_xs); }
+.tag button { display: grid; place-items: center; width: 20px; height: 20px; border: 0; background: transparent; border-radius: var(--radius_sm); color: var(--fg_quaternary); cursor: pointer; }
+.tag button:hover { background: var(--bg_primary_hover); }
+.tag svg { width: 12px; height: 12px; }
+
+/* ---------- Form fields ---------- */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text_secondary); }
+.hint { font-size: 14px; line-height: 20px; color: var(--text_tertiary); }
+.hint.err { color: var(--text_error); }
+.input_wrap {
+  position: relative; display: flex; align-items: center; width: 100%; border-radius: var(--radius_lg); background: var(--bg_primary);
+  box-shadow: var(--shadow_xs), var(--ring_primary); transition: box-shadow 0.1s linear;
+}
+.input_wrap:focus-within { box-shadow: var(--shadow_xs), inset 0 0 0 2px var(--focus_ring); }
+.input_wrap.invalid { box-shadow: var(--shadow_xs), inset 0 0 0 1px var(--border_error); }
+.input_wrap.invalid:focus-within { box-shadow: var(--shadow_xs), inset 0 0 0 2px var(--error_solid); }
+.input_wrap.disabled { opacity: 0.5; cursor: not-allowed; }
+.input_wrap > svg { position: absolute; left: 12px; width: 20px; height: 20px; color: var(--fg_quaternary); pointer-events: none; }
+.input_wrap > svg ~ .el { padding-left: 40px; }
+.el {
+  width: 100%; padding: 8px 12px; margin: 0; border: 0; outline: 0; background: transparent; color: var(--text_primary);
+  font: 400 16px/24px var(--font_body); border-radius: var(--radius_lg);
+}
+.el::placeholder { color: var(--text_placeholder); }
+.el:disabled { cursor: not-allowed; }
+textarea.el { resize: vertical; min-height: 96px; }
+select.el { appearance: none; padding-right: 36px; cursor: pointer; }
+.select_wrap::after { content: ''; position: absolute; right: 12px; width: 20px; height: 20px; pointer-events: none; background: no-repeat center / 20px url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2374747e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>"); }
+.kbd { position: absolute; right: 8px; padding: 1px 6px; font-size: 12px; font-weight: 500; color: var(--text_quaternary); border-radius: var(--radius_md); box-shadow: var(--ring_secondary); }
+
+.check { appearance: none; width: 16px; height: 16px; margin: 2px 0 0; flex: none; cursor: pointer; background: var(--bg_primary); border-radius: var(--radius_md); box-shadow: var(--shadow_xs), var(--ring_primary); display: grid; place-items: center; }
+.check:checked { background: var(--accent_solid); box-shadow: var(--shadow_xs); }
+.check:checked::after { content: ''; width: 10px; height: 10px; background: no-repeat center / 10px url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>"); }
+.check.radio { border-radius: 50%; }
+.check.radio:checked::after { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+.opt { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.opt .t { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text_secondary); }
+.opt .d { font-size: 14px; line-height: 20px; color: var(--text_tertiary); }
+.toggle { position: relative; flex: none; width: 36px; height: 20px; padding: 2px; border: 0; cursor: pointer; border-radius: 999px; background: var(--bg_tertiary); box-shadow: inset 0 0 0 0.5px var(--border_secondary); transition: 0.15s linear; }
+.toggle i { display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: var(--shadow_sm); transition: transform 0.15s ease-in-out; }
+.toggle[aria-checked='true'] { background: var(--accent_solid); }
+.toggle[aria-checked='true'] i { transform: translateX(16px); background: var(--solid_fg); }
+.toggle.md { width: 44px; height: 24px; } .toggle.md i { width: 20px; height: 20px; } .toggle.md[aria-checked='true'] i { transform: translateX(20px); }
+.toggle[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- Tabs ---------- */
+.utabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border_secondary); }
+.utab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; font-weight: 500; color: var(--text_tertiary); border: 0; background: transparent; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; cursor: pointer; }
+.utab svg { width: 16px; height: 16px; color: var(--fg_quaternary); }
+.utab:hover { color: var(--text_primary); }
+.utab[aria-selected='true'] { color: var(--text_primary); border-bottom-color: var(--accent_500); }
+.utab[aria-selected='true'] svg { color: var(--fg_brand); }
+.pills { display: inline-flex; max-width: 100%; overflow-x: auto; border-radius: var(--radius_lg); background: var(--bg_primary); box-shadow: var(--shadow_xs), var(--ring_secondary); }
+.pill { padding: 8px 14px; border: 0; background: transparent; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; color: var(--text_quaternary); cursor: pointer; }
+.pill + .pill { border-left: 1px solid var(--border_secondary); }
+.pill:hover { background: var(--bg_primary_hover); color: var(--text_tertiary); }
+.pill[aria-selected='true'] { background: var(--bg_tertiary); color: var(--text_primary); }
+
+/* ---------- Notice / states / table / misc ---------- */
+.notice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius_lg); font-size: 14px; line-height: 20px; }
+.notice svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.notice .m { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.notice_info { background: var(--bg_secondary); color: var(--text_secondary); box-shadow: var(--ring_secondary); } .notice_info svg { color: var(--fg_quaternary); }
+.notice_success { background: var(--bg_success); color: var(--text_success); box-shadow: var(--ring_secondary); } .notice_success svg { color: var(--fg_success); }
+.notice_warning { background: var(--bg_warning); color: var(--text_warning); box-shadow: var(--ring_secondary); } .notice_warning svg { color: var(--fg_warning); }
+.notice_error { background: var(--bg_error); color: var(--text_error); box-shadow: inset 0 0 0 1px var(--border_error); } .notice_error svg { color: var(--fg_error); }
+.skel { height: 40px; border-radius: var(--radius_lg); background: var(--bg_secondary); animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 24px 0; text-align: center; }
+.empty p:first-child { font-size: 14px; font-weight: 600; }
+.empty p:last-child { max-width: 420px; font-size: 14px; color: var(--text_tertiary); }
+.table_scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { padding: 12px 20px; text-align: left; font-size: 12px; line-height: 18px; font-weight: 500; white-space: nowrap; color: var(--text_tertiary); border-top: 1px solid var(--border_secondary); border-bottom: 1px solid var(--border_secondary); }
+td { padding: 12px 20px; font-size: 14px; line-height: 20px; white-space: nowrap; }
+tr + tr td { border-top: 1px solid var(--border_secondary); }
+.avatar { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--bg_tertiary); color: var(--text_secondary); font-size: 14px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.avatar.s { width: 24px; height: 24px; font-size: 11px; } .avatar.l { width: 48px; height: 48px; font-size: 18px; }
+.avatars { display: flex; } .avatars .avatar { margin-left: -8px; box-shadow: 0 0 0 2px var(--bg_primary); } .avatars .avatar:first-child { margin-left: 0; }
+.tip { position: relative; display: inline-block; padding: 8px 12px; border-radius: var(--radius_lg); background: var(--bg_brand_solid); color: var(--solid_fg); font-size: 12px; line-height: 18px; font-weight: 600; box-shadow: var(--shadow_lg); }
+.tip::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+.dialog { padding: 24px; border-radius: var(--radius_xl); background: var(--bg_primary); box-shadow: var(--shadow_xl), var(--ring_secondary); }
+.dialog h3 { font-size: 18px; line-height: 28px; font-weight: 600; }
+.toast { display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--radius_lg); background: var(--bg_brand_solid); color: var(--solid_fg); font-size: 14px; font-weight: 500; box-shadow: var(--shadow_lg); }
+.toast svg { width: 16px; height: 16px; color: var(--fg_success); }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text_tertiary); }
+.crumbs svg { width: 14px; height: 14px; color: var(--fg_quaternary); }
+.crumbs b { color: var(--text_primary); font-weight: 500; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--border_secondary); font-size: 14px; color: var(--text_tertiary); }
+.progress { height: 8px; border-radius: 999px; background: var(--bg_tertiary); overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent_solid); border-radius: 999px; }
+.divide > * + * { border-top: 1px solid var(--border_secondary); }
+.list_row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; }
+.list_row .grow { flex: 1; min-width: 0; }
+.list_row .grow p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- brand page ---------- */
+.logo_stage { display: grid; place-items: center; height: 200px; border-radius: var(--radius_xl); box-shadow: var(--ring_secondary); }
+.logo_stage .mark { width: 88px; height: 88px; }
+.lockup { display: flex; align-items: center; gap: 12px; }
+.lockup .mark { width: 48px; height: 48px; }
+.lockup .wordmark { font-size: 26px; transform: translateY(-2px); }
+.stage_light { background: var(--bg_primary); color: var(--ink_950); }
+.stage_dark { background: #0b0c10; color: #ededed; }
+.scope { background: var(--bg_secondary_alt); color: var(--text_primary); border-radius: var(--radius_xl); box-shadow: var(--ring_secondary); padding: 20px; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; margin-top: 12px; }
+.chip { cursor: pointer; background: var(--bg_primary); border-radius: var(--radius_lg); overflow: hidden; box-shadow: var(--shadow_xs), var(--ring_secondary); transition: box-shadow 0.1s linear; }
+.chip:hover { box-shadow: var(--shadow_xs), inset 0 0 0 1px var(--text_quaternary); }
+.chip .c { height: 56px; box-shadow: inset 0 -1px 0 var(--border_secondary); }
+.chip .i { padding: 8px 10px; display: flex; flex-direction: column; }
+.chip b { font-size: 12px; font-weight: 600; line-height: 16px; }
+.chip code { font-size: 11px; color: var(--text_tertiary); }
+.type_row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 20px; }
+.box { height: 64px; background: var(--bg_brand_solid); }
+#copied { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 80px); z-index: 60; transition: transform 0.2s ease; }
+#copied.show { transform: translate(-50%, 0); }
+
+/* ---------- rules page ---------- */
+.rule_list { list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 20px; }
+.rule_list li { display: flex; gap: 10px; align-items: flex-start; }
+.rule_list li::before { content: ''; flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--accent_500); }
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.good, .bad { padding: 8px 12px; border-radius: var(--radius_lg); font-family: var(--font_mono); font-size: 13px; }
+.good { background: var(--bg_success); color: var(--text_success); }
+.bad { background: var(--bg_error); color: var(--text_error); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text_error) 40%, transparent); }
+.compare_head { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.icon_tile { width: 40px; height: 40px; border-radius: var(--radius_lg); display: grid; place-items: center; background: var(--bg_secondary); color: var(--fg_quaternary); box-shadow: var(--ring_secondary); margin-bottom: 12px; }
+.icon_tile svg { width: 20px; height: 20px; }
+.code_block { background: #0b0c10; color: #d7dbea; border-radius: var(--radius_xl); padding: 16px 20px; overflow-x: auto; line-height: 1.7; white-space: pre; font-family: var(--font_mono); font-size: 13px; box-shadow: var(--ring_secondary); }
+.k_muted { color: #8a8f9f; } .k_blue { color: #8aa2ff; } .k_orange { color: #ff8fb3; } .k_tint { color: #ffcfae; }
+
+svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+@media (max-width: 900px) {
+  .cols_3, .cols_4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols_2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .cols_3, .cols_4 { grid-template-columns: minmax(0, 1fr); }
+  .cols_4.keep_2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compare { grid-template-columns: minmax(0, 1fr); }
+  .wordmark { display: none; }
+  .topbar { gap: 8px; padding: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- icon sprite (line style like Untitled UI: 24 grid, 2px stroke, round caps) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- logo: black tile, white six-petal body, orange dot -->
+  <symbol id="logo_mark" viewBox="0 0 64 64">
+    <rect width="64" height="64" rx="14" fill="#0b0c10"/>
+    <g fill="#ffffff" transform="translate(32 32) scale(0.62) translate(-32 -32)">
+      <rect x="22" y="3" width="20" height="32" rx="10"/>
+      <rect x="22" y="3" width="20" height="32" rx="10" transform="rotate(60 32 32)"/>
+      <rect x="22" y="3" width="20" height="32" rx="10" transform="rotate(120 32 32)"/>
+      <rect x="22" y="3" width="20" height="32" rx="10" transform="rotate(180 32 32)"/>
+      <rect x="22" y="3" width="20" height="32" rx="10" transform="rotate(240 32 32)"/>
+      <rect x="22" y="3" width="20" height="32" rx="10" transform="rotate(300 32 32)"/>
+    </g>
+    <circle cx="32" cy="32" r="3.6" fill="#ff7a3d"/>
+  </symbol>
+  <symbol id="i_brand" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></symbol>
+  <symbol id="i_grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i_rules" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></symbol>
+  <symbol id="i_sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i_moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i_home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i_user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i_heart" viewBox="0 0 24 24"><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/></symbol>
+  <symbol id="i_mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 7L2 7"/></symbol>
+  <symbol id="i_search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i_plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i_x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i_chev_r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i_info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i_alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i_warn" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i_ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i_copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i_lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i_filter" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></symbol>
+  <symbol id="i_shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+  <symbol id="i_refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></symbol>
+  <symbol id="i_settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+</svg>
+
+<header class="topbar">
+  <a class="logo_link" href="#brand" aria-label="Assistant docs home">
+    <svg class="mark"><use href="#logo_mark"/></svg>
+    <span class="wordmark"><span class="lower">assistant</span><span class="dot">.</span>Docs</span>
+  </a>
+  <nav class="top_tabs" aria-label="Sections">
+    <a class="top_tab" href="#brand" data-view="brand"><svg class="i"><use href="#i_brand"/></svg>Brand</a>
+    <a class="top_tab" href="#elements" data-view="elements"><svg class="i"><use href="#i_grid"/></svg>Elements</a>
+    <a class="top_tab" href="#rules" data-view="rules"><svg class="i"><use href="#i_rules"/></svg>Rules</a>
+  </nav>
+  <div class="top_right">
+    <button class="icon_btn" id="mode_btn" aria-label="Toggle dark mode"><svg class="i moon"><use href="#i_moon"/></svg><svg class="i sun"><use href="#i_sun"/></svg></button>
+  </div>
+</header>
+
+<main>
+
+<!-- =============================== BRAND =============================== -->
+<div class="view" id="view_brand">
+  <div class="page">
+    <div><h1 class="page_title">Brand</h1><p class="page_desc">Logo, color, type and shape. Flat, neutral, one orange accent.</p></div>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Logo</h2><p class="panel_desc">White six-petal body and an ink dot, on an orange tile.</p></div></header>
+      <div class="panel_body">
+        <div class="grid cols_2">
+          <div class="logo_stage stage_light"><svg class="mark"><use href="#logo_mark"/></svg></div>
+          <div class="logo_stage stage_dark"><svg class="mark"><use href="#logo_mark"/></svg></div>
+          <div class="logo_stage stage_light"><div class="lockup"><svg class="mark"><use href="#logo_mark"/></svg><span class="wordmark"><span class="lower">assistant</span><span class="dot">.</span>Docs</span></div></div>
+          <div class="logo_stage stage_dark"><div class="lockup"><svg class="mark"><use href="#logo_mark"/></svg><span class="wordmark"><span class="lower">assistant</span><span class="dot">.</span>Docs</span></div></div>
+        </div>
+        <div class="grid cols_3">
+          <div><p class="cap">Clear space</p><p class="text_sm c_secondary">Half the tile's width on every side.</p></div>
+          <div><p class="cap">Minimum size</p><p class="text_sm c_secondary">24 px tile. Wordmark needs 14 px.</p></div>
+          <div><p class="cap">Wordmark</p><p class="text_sm c_secondary">Unbounded, only here. Never in the UI.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Color</h2><p class="panel_desc">Click any swatch to copy its token. Use semantic tokens in components, never raw hex.</p></div></header>
+      <div class="panel_body" id="palettes"></div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Type</h2><p class="panel_desc">Poppins for everything. Unbounded for the wordmark only. Untitled UI scale.</p></div></header>
+      <div class="divide" id="type_rows"></div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Shape and depth</h2><p class="panel_desc">Soft large corners (8 / 10 / 16 / 24 px). Cards use a 1px ring and shadow-xs. Large shadows only on dialogs, tooltips and toasts.</p></div></header>
+      <div class="panel_body">
+        <div class="grid cols_4 keep_2" id="radius_row"></div>
+        <div class="grid cols_4 keep_2" id="shadow_row"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Where orange goes</h2><p class="panel_desc">A sprinkle, never a surface. If a screen looks orange at a glance, it has too much.</p></div></header>
+      <div class="panel_body">
+        <div class="grid cols_2">
+          <div class="notice notice_success"><svg class="i"><use href="#i_ok"/></svg><div class="m"><b>Allowed:</b> active tab underline and icon, toggles, checkboxes, progress, selected rings, links, focus rings.</div></div>
+          <div class="notice notice_error"><svg class="i"><use href="#i_alert"/></svg><div class="m"><b>Not allowed:</b> fills of tabs, badges, cards or buttons. Primary buttons stay ink.</div></div>
+        </div>
+      </div>
+    </section>
+    <p class="footer">Assistant · Brand</p>
+  </div>
+</div>
+
+<!-- ============================== ELEMENTS ============================== -->
+<div class="view" id="view_elements">
+  <div class="page">
+    <div><h1 class="page_title">Elements</h1><p class="page_desc">Every base component, copied from DataComb's Untitled UI set. All switch with dark mode.</p></div>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Buttons</h2><p class="panel_desc">Colors and sizes. Primary stays ink.</p></div></header>
+      <div class="panel_body">
+        <div class="row">
+          <button class="btn btn_primary btn_md">Primary</button>
+          <button class="btn btn_secondary btn_md">Secondary</button>
+          <button class="btn btn_tertiary btn_md">Tertiary</button>
+          <button class="btn btn_link btn_md">Link</button>
+        </div>
+        <div class="row">
+          <button class="btn btn_destructive btn_md">Destructive</button>
+          <button class="btn btn_secondary_destructive btn_md">Secondary destructive</button>
+          <button class="btn btn_tertiary_destructive btn_md">Tertiary destructive</button>
+        </div>
+        <div class="row">
+          <button class="btn btn_primary btn_xs">xs</button><button class="btn btn_primary btn_sm">sm</button><button class="btn btn_primary btn_md">md</button>
+          <button class="btn btn_primary btn_lg">lg</button><button class="btn btn_primary btn_xl">xl</button>
+        </div>
+        <div class="row">
+          <button class="btn btn_secondary btn_md"><svg class="i"><use href="#i_plus"/></svg>Leading icon</button>
+          <button class="btn btn_secondary btn_md">Trailing icon<svg class="i"><use href="#i_chev_r"/></svg></button>
+          <button class="btn btn_secondary btn_md btn_icon" aria-label="Copy"><svg class="i"><use href="#i_copy"/></svg></button>
+          <button class="btn btn_primary btn_md loading">Saving</button>
+          <button class="btn btn_primary btn_md" disabled>Disabled</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid cols_2">
+      <section class="panel">
+        <header class="panel_head"><div><h2 class="panel_title">Badges</h2><p class="panel_desc">Neutral by default. Color is for status.</p></div></header>
+        <div class="panel_body">
+          <div class="row"><span class="badge badge_gray">Gray</span><span class="badge badge_brand">Brand</span><span class="badge badge_success">Success</span><span class="badge badge_warning">Warning</span><span class="badge badge_error">Error</span></div>
+          <div class="row"><span class="badge badge_gray badge_pill">Pill</span><span class="badge badge_success badge_pill"><i class="dot_s"></i>Active</span><span class="badge badge_modern badge_md">Modern</span><span class="badge badge_gray badge_lg">Large</span></div>
+          <div class="row"><span class="kind"><i></i>New</span><span class="kind"><i style="background:var(--fg_warning)"></i>Improved</span><span class="kind"><i style="background:var(--fg_error)"></i>Fixed</span></div>
+          <p class="cap">A kind or category is a 6px dot and a word, not a tinted pill.</p>
+        </div>
+      </section>
+      <section class="panel">
+        <header class="panel_head"><div><h2 class="panel_title">Tags and avatars</h2></div></header>
+        <div class="panel_body">
+          <div class="row"><span class="tag">Design<button aria-label="Remove"><svg class="i"><use href="#i_x"/></svg></button></span><span class="tag">Docs<button aria-label="Remove"><svg class="i"><use href="#i_x"/></svg></button></span><span class="tag">Backend<button aria-label="Remove"><svg class="i"><use href="#i_x"/></svg></button></span></div>
+          <div class="row"><span class="avatar s">VM</span><span class="avatar">VM</span><span class="avatar l">VM</span>
+            <div class="avatars"><span class="avatar">AB</span><span class="avatar">CD</span><span class="avatar">EF</span><span class="avatar">+3</span></div></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Inputs</h2><p class="panel_desc">Ring, shadow-xs, 2px orange focus ring.</p></div></header>
+      <div class="panel_body">
+        <div class="grid cols_3">
+          <div class="field"><label for="f1">Name</label><div class="input_wrap"><input id="f1" class="el" placeholder="Your name"></div><span class="hint">Shown on your profile.</span></div>
+          <div class="field"><label for="f2">Email</label><div class="input_wrap"><svg class="i"><use href="#i_mail"/></svg><input id="f2" class="el" type="email" placeholder="you@example.com"></div></div>
+          <div class="field"><label for="f3">Search</label><div class="input_wrap"><svg class="i"><use href="#i_search"/></svg><input id="f3" class="el" placeholder="Search"><span class="kbd">⌘K</span></div></div>
+          <div class="field"><label for="f4">Error</label><div class="input_wrap invalid"><input id="f4" class="el" value="not an email"></div><span class="hint err">Enter a valid email address.</span></div>
+          <div class="field"><label for="f5">Disabled</label><div class="input_wrap disabled"><input id="f5" class="el" value="Locked" disabled></div></div>
+          <div class="field"><label for="f6">Role</label><div class="input_wrap select_wrap"><select id="f6" class="el"><option>Designer</option><option>Developer</option><option>Manager</option></select></div></div>
+        </div>
+        <div class="field"><label for="f7">Message</label><div class="input_wrap"><textarea id="f7" class="el" placeholder="Write something…"></textarea></div><span class="hint">Plain text. Up to 500 characters.</span></div>
+      </div>
+    </section>
+
+    <div class="grid cols_2">
+      <section class="panel">
+        <header class="panel_head"><div><h2 class="panel_title">Checkbox, radio, toggle</h2><p class="panel_desc">"On" states are orange.</p></div></header>
+        <div class="panel_body">
+          <label class="opt"><input class="check" type="checkbox" checked><span><span class="t">Remember me</span><br><span class="d">Stay signed in on this device.</span></span></label>
+          <label class="opt"><input class="check" type="checkbox"><span class="t">Send me product updates</span></label>
+          <label class="opt"><input class="check radio" type="radio" name="r" checked><span class="t">Monthly</span></label>
+          <label class="opt"><input class="check radio" type="radio" name="r"><span class="t">Yearly</span></label>
+          <label class="opt"><button class="toggle" role="switch" aria-checked="true"><i></i></button><span class="t">Notifications</span></label>
+          <label class="opt"><button class="toggle md" role="switch" aria-checked="false"><i></i></button><span class="t">Large toggle</span></label>
+          <label class="opt"><button class="toggle" role="switch" aria-checked="true" disabled><i></i></button><span class="t">Disabled</span></label>
+        </div>
+      </section>
+      <section class="panel">
+        <header class="panel_head"><div><h2 class="panel_title">Tabs and progress</h2><p class="panel_desc">Underline tabs for sections, pill tabs for a small switch.</p></div></header>
+        <div class="panel_body">
+          <div class="utabs" role="tablist" data-tabs>
+            <button class="utab" role="tab" aria-selected="true"><svg class="i"><use href="#i_home"/></svg>Overview</button>
+            <button class="utab" role="tab" aria-selected="false"><svg class="i"><use href="#i_user"/></svg>Users</button>
+            <button class="utab" role="tab" aria-selected="false"><svg class="i"><use href="#i_heart"/></svg>Sponsors</button>
+            <button class="utab" role="tab" aria-selected="false"><svg class="i"><use href="#i_settings"/></svg>Settings</button>
+          </div>
+          <div><div class="pills" role="tablist" data-tabs>
+            <button class="pill" role="tab" aria-selected="true">Day</button><button class="pill" role="tab" aria-selected="false">Week</button><button class="pill" role="tab" aria-selected="false">Month</button>
+          </div></div>
+          <div class="crumbs"><span>Project</span><svg class="i"><use href="#i_chev_r"/></svg><b>Overview</b></div>
+          <div><p class="cap" style="margin-bottom:6px">Progress</p><div class="progress"><i style="width:64%"></i></div></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid cols_4 keep_2">
+      <div class="metric"><p class="t">Users</p><p class="v">1,284</p><p class="n">+12 this week</p></div>
+      <div class="metric"><p class="t">Sponsors</p><p class="v">36</p><p class="n">4 new</p></div>
+      <div class="metric"><p class="t">Revenue</p><p class="v">₹48,200</p><p class="n">This month</p></div>
+      <div class="metric"><p class="t">Uptime</p><p class="v">99.9%</p><p class="n">Last 30 days</p></div>
+    </div>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Table</h2><p class="panel_desc">Rows split by hairlines, not boxes.</p></div><div class="row"><button class="btn btn_secondary btn_sm">Export</button><button class="btn btn_primary btn_sm"><svg class="i"><use href="#i_plus"/></svg>Add user</button></div></header>
+      <div class="table_scroll"><table>
+        <thead><tr><th>Name</th><th>Status</th><th>Plan</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr><td><div class="row" style="flex-wrap:nowrap;gap:10px"><span class="avatar">AB</span><div><b class="fw_500">Aarav Bose</b><div class="text_xs c_tertiary">aarav@example.com</div></div></div></td><td><span class="badge badge_success badge_pill"><i class="dot_s"></i>Active</span></td><td class="c_tertiary">Pro</td><td class="tabular">₹2,400</td></tr>
+          <tr><td><div class="row" style="flex-wrap:nowrap;gap:10px"><span class="avatar">CD</span><div><b class="fw_500">Chitra Das</b><div class="text_xs c_tertiary">chitra@example.com</div></div></div></td><td><span class="badge badge_warning badge_pill"><i class="dot_s"></i>Pending</span></td><td class="c_tertiary">Free</td><td class="tabular">₹0</td></tr>
+          <tr><td><div class="row" style="flex-wrap:nowrap;gap:10px"><span class="avatar">EF</span><div><b class="fw_500">Esha Fernandes</b><div class="text_xs c_tertiary">esha@example.com</div></div></div></td><td><span class="badge badge_gray badge_pill"><i class="dot_s"></i>Inactive</span></td><td class="c_tertiary">Pro</td><td class="tabular">₹2,400</td></tr>
+        </tbody>
+      </table></div>
+      <div class="pager"><span>Page 1 of 4</span><div class="row"><button class="btn btn_secondary btn_sm" disabled>Previous</button><button class="btn btn_secondary btn_sm">Next</button></div></div>
+    </section>
+
+    <div class="grid cols_2">
+      <section class="panel">
+        <header class="panel_head"><div><h2 class="panel_title">Notices</h2></div></header>
+        <div class="panel_body">
+          <div class="notice notice_info"><svg class="i"><use href="#i_info"/></svg><div class="m">Your changes are saved automatically.</div></div>
+          <div class="notice notice_success"><svg class="i"><use href="#i_ok"/></svg><div class="m">Payment received. Thank you.</div></div>
+          <div class="notice notice_warning"><svg class="i"><use href="#i_warn"/></svg><div class="m">Your login expires in 2 days.</div></div>
+          <div class="notice notice_error" role="alert"><svg class="i"><use href="#i_alert"/></svg><div class="m">We couldn't load your data. Check your connection and try again.</div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <header class="panel_head"><div><h2 class="panel_title">Loading, empty, error</h2></div></header>
+        <div class="panel_body">
+          <div class="stack" aria-busy="true" aria-label="Loading"><div class="skel"></div><div class="skel" style="width:75%"></div></div>
+          <div class="empty"><p>Nothing here yet</p><p>New sponsors appear here as soon as someone pays.</p></div>
+          <div class="row"><div class="notice notice_error" style="flex:1"><svg class="i"><use href="#i_alert"/></svg><div class="m">Couldn't load sponsors.</div></div><button class="btn btn_secondary btn_sm">Try again</button></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Overlays</h2><p class="panel_desc">Tooltip, confirm dialog and toast. The only places with large shadows.</p></div></header>
+      <div class="panel_body">
+        <div class="grid cols_3" style="align-items:start">
+          <div style="padding:8px 0 16px"><span class="tip">Copy to clipboard</span></div>
+          <div class="dialog">
+            <h3>Delete this key?</h3>
+            <p class="text_sm c_tertiary" style="margin:4px 0 20px">Apps using it stop working right away. This can't be undone.</p>
+            <div class="row"><button class="btn btn_secondary btn_md">Cancel</button><button class="btn btn_destructive btn_md">Delete key</button></div>
+          </div>
+          <div><span class="toast"><svg class="i"><use href="#i_ok"/></svg>Copied to clipboard</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">List</h2></div></header>
+      <div class="divide">
+        <div class="list_row"><span class="avatar">AB</span><div class="grow"><p class="text_sm fw_500">Aarav Bose</p><p class="text_xs c_tertiary">Sponsored ₹500 · Today</p></div><span class="badge badge_success">Paid</span></div>
+        <div class="list_row"><span class="avatar">CD</span><div class="grow"><p class="text_sm fw_500">Chitra Das</p><p class="text_xs c_tertiary">Sponsored ₹259 · Yesterday</p></div><span class="badge badge_warning">Pending</span></div>
+        <div class="list_row"><span class="avatar">EF</span><div class="grow"><p class="text_sm fw_500">Esha Fernandes</p><p class="text_xs c_tertiary">Sponsored ₹1,000 · Oct 9, 2026</p></div><span class="badge badge_gray">Refunded</span></div>
+      </div>
+    </section>
+    <p class="footer">Assistant · Elements</p>
+  </div>
+</div>
+
+<!-- =============================== RULES =============================== -->
+<div class="view" id="view_rules">
+  <div class="page">
+    <div><h1 class="page_title">Rules</h1><p class="page_desc">Write it small. Name it clean. Keep it safe.</p></div>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Naming</h2><p class="panel_desc">One style everywhere: <code>custom_case</code>. All lowercase, <code>_</code> instead of space.</p></div></header>
+      <div class="panel_body">
+        <div class="compare">
+          <span class="compare_head" style="color:var(--text_success)">Do</span><span class="compare_head" style="color:var(--text_error)">Don't</span>
+          <span class="good">user_name</span><span class="bad">userName</span>
+          <span class="good">get_user_list()</span><span class="bad">GetUserList()</span>
+          <span class="good">max_retry_count</span><span class="bad">max-retry-count</span>
+          <span class="good">chat_message.py</span><span class="bad">ChatMessage.py</span>
+          <span class="good">assistant_web/</span><span class="bad">Assistant Web/</span>
+          <span class="good">btn_primary</span><span class="bad">btnPrimary</span>
+        </div>
+        <div class="grid cols_3">
+          <div><p class="cap">Applies to</p><p class="text_sm c_secondary">Files, folders, variables, functions, classes, CSS, DB tables and columns.</p></div>
+          <div><p class="cap">Be clear</p><p class="text_sm c_secondary"><code>user_count</code> not <code>uc</code>. Say what it is.</p></div>
+          <div><p class="cap">Verb first</p><p class="text_sm c_secondary">Functions do things: <code>send_message</code>, <code>load_config</code>.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Coding</h2></div></header>
+      <div class="panel_body">
+        <div class="grid cols_2">
+          <ul class="rule_list">
+            <li>One file, one job. One function, one task.</li>
+            <li>Keep functions short. Aim under 30 lines.</li>
+            <li>No magic numbers. Use named constants.</li>
+            <li>No duplicate code. Extract and reuse.</li>
+            <li>Return early. Avoid deep nesting.</li>
+          </ul>
+          <ul class="rule_list">
+            <li>Comment the <b>why</b>, not the what.</li>
+            <li>Handle errors. Never swallow them silently.</li>
+            <li>Delete dead code. No commented-out blocks.</li>
+            <li>Colors, spacing and fonts come from tokens only.</li>
+            <li>Small commits with clear messages: <code>add_chat_input</code>.</li>
+          </ul>
+        </div>
+        <div class="code_block"><span class="k_muted"># good</span>
+<span class="k_tint">MAX_RETRY_COUNT</span> = <span class="k_orange">3</span>
+
+<span class="k_blue">def</span> send_message(user_id, message_text):
+    <span class="k_blue">if not</span> message_text:
+        <span class="k_blue">return</span> <span class="k_orange">None</span>
+    <span class="k_blue">return</span> chat_api.post(user_id, message_text)</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Security</h2></div></header>
+      <div class="panel_body">
+        <div class="grid cols_3">
+          <div><div class="icon_tile"><svg class="i"><use href="#i_lock"/></svg></div><b class="text_sm">Secrets</b><p class="text_sm c_tertiary" style="margin-top:4px">Keys live in <code>.env</code>. Never in code. Never in git.</p></div>
+          <div><div class="icon_tile"><svg class="i"><use href="#i_filter"/></svg></div><b class="text_sm">Inputs</b><p class="text_sm c_tertiary" style="margin-top:4px">Validate everything from users. Escape output. Parameterized queries.</p></div>
+          <div><div class="icon_tile"><svg class="i"><use href="#i_user"/></svg></div><b class="text_sm">Access</b><p class="text_sm c_tertiary" style="margin-top:4px">Least privilege. Check permission on the server, every time.</p></div>
+          <div><div class="icon_tile"><svg class="i"><use href="#i_shield"/></svg></div><b class="text_sm">Transport</b><p class="text_sm c_tertiary" style="margin-top:4px">HTTPS only. Hash passwords. Encrypt sensitive data at rest.</p></div>
+          <div><div class="icon_tile"><svg class="i"><use href="#i_rules"/></svg></div><b class="text_sm">Logs</b><p class="text_sm c_tertiary" style="margin-top:4px">Never log tokens, passwords or personal data.</p></div>
+          <div><div class="icon_tile"><svg class="i"><use href="#i_refresh"/></svg></div><b class="text_sm">Updates</b><p class="text_sm c_tertiary" style="margin-top:4px">Keep packages current. Audit new dependencies.</p></div>
+        </div>
+        <div class="code_block"><span class="k_muted"># .gitignore: always</span>
+.env
+*.key
+*.pem
+secrets/</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <header class="panel_head"><div><h2 class="panel_title">Structure</h2><p class="panel_desc">Group by feature. Keep depth shallow.</p></div></header>
+      <div class="panel_body">
+        <div class="grid cols_2">
+          <div class="code_block"><span class="k_blue">assistant/</span>
+├─ <span class="k_blue">assistant_app/</span>      <span class="k_muted"># mobile app</span>
+├─ <span class="k_blue">assistant_web/</span>      <span class="k_muted"># pc / web app</span>
+├─ <span class="k_blue">assistant_assets/</span>   <span class="k_muted"># images, icons, fonts</span>
+├─ <span class="k_blue">assistant_docs/</span>     <span class="k_muted"># brand, elements, rules</span>
+└─ <span class="k_blue">assistant_extra/</span>    <span class="k_muted"># scripts, misc tools</span></div>
+          <div class="code_block"><span class="k_blue">assistant_web/</span>
+├─ <span class="k_blue">features/</span>
+│  └─ <span class="k_blue">chat/</span>
+│     ├─ chat_view.js
+│     ├─ chat_api.js
+│     └─ chat_style.css
+├─ <span class="k_blue">shared/</span>         <span class="k_muted"># reused parts</span>
+├─ <span class="k_blue">config/</span>
+├─ <span class="k_blue">tests/</span>
+├─ .env.example
+└─ readme.md</div>
+        </div>
+        <div class="grid cols_3">
+          <div><p class="cap">Rule 1</p><p class="text_sm c_secondary">Feature code stays in its feature folder.</p></div>
+          <div><p class="cap">Rule 2</p><p class="text_sm c_secondary">Used twice? Move it to <code>shared/</code>.</p></div>
+          <div><p class="cap">Rule 3</p><p class="text_sm c_secondary">Max 3 folder levels deep where possible.</p></div>
+        </div>
+      </div>
+    </section>
+    <p class="footer">Assistant · Rules</p>
+  </div>
+</div>
+</main>
+
+<span class="toast" id="copied" role="status"><svg class="i"><use href="#i_ok"/></svg><span id="copied_text">Copied</span></span>
+
+<script>
+const root = document.documentElement;
+const store = {
+  get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch (e) {} },
+};
+
+/* ---------- top tabs (hash routing) ---------- */
+const view_names = ['brand', 'elements', 'rules'];
+function show_view() {
+  const name = view_names.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'brand';
+  view_names.forEach((v) => document.getElementById('view_' + v).classList.toggle('active', v === name));
+  document.querySelectorAll('.top_tab').forEach((a) => {
+    const on = a.dataset.view === name;
+    a.classList.toggle('active', on);
+    on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  });
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', show_view);
+
+/* ---------- dark mode: saved choice, else system preference ---------- */
+function apply_mode(name) { root.classList.toggle('dark_mode', name === 'dark'); }
+apply_mode(store.get('assistant_mode') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+document.getElementById('mode_btn').addEventListener('click', () => {
+  const next = root.classList.contains('dark_mode') ? 'light' : 'dark';
+  store.set('assistant_mode', next);
+  apply_mode(next);
+  fill_hex();
+});
+
+/* ---------- brand: palettes, type, shape ---------- */
+const groups = [
+  ['Semantic', [['--bg_primary', 'bg_primary'], ['--bg_secondary', 'bg_secondary'], ['--bg_secondary_alt', 'bg_secondary_alt'], ['--bg_tertiary', 'bg_tertiary'], ['--bg_brand_solid', 'bg_brand_solid'], ['--text_primary', 'text_primary'], ['--text_tertiary', 'text_tertiary'], ['--border_secondary', 'border_secondary']]],
+  ['Neutral ramp', [['--ink_0', 'ink_0'], ['--ink_50', 'ink_50'], ['--ink_100', 'ink_100'], ['--ink_150', 'ink_150'], ['--ink_200', 'ink_200'], ['--ink_300', 'ink_300'], ['--ink_400', 'ink_400'], ['--ink_500', 'ink_500'], ['--ink_700', 'ink_700'], ['--ink_900', 'ink_900'], ['--ink_950', 'ink_950']]],
+  ['Accent · orange', [['--accent_50', 'accent_50'], ['--accent_100', 'accent_100'], ['--accent_200', 'accent_200'], ['--accent_500', 'accent_500'], ['--accent_600', 'accent_600'], ['--accent_700', 'accent_700'], ['--accent_800', 'accent_800'], ['--accent_solid', 'accent_solid']]],
+  ['Status', [['--fg_success', 'success'], ['--fg_warning', 'warning'], ['--error_solid', 'error']]],
+  ['Art · illustrations only', [['--art_rose', 'art_rose'], ['--art_blue', 'art_blue'], ['--art_orange', 'art_orange'], ['--art_coral', 'art_coral']]],
+];
+document.getElementById('palettes').innerHTML = [['', 'Light'], ['dark_mode', 'Dark']].map(([cls, title]) => `
+  <div class="scope ${cls}">
+    <h3 class="text_lg fw_600">${title}</h3>
+    ${groups.map(([g, items]) => `
+      <p class="cap" style="margin-top:16px">${g}</p>
+      <div class="chips">${items.map(([v, n]) => `
+        <div class="chip" data-copy="${v}"><div class="c" style="background:var(${v})"></div><div class="i"><b>${n}</b><code></code></div></div>`).join('')}</div>`).join('')}
+  </div>`).join('');
+
+const type_scale = [
+  ['Display lg', 'display_lg', '48 / 60 · -0.96', 600], ['Display md', 'display_md', '36 / 44 · -0.72', 600], ['Display sm', 'display_sm', '30 / 38', 600],
+  ['Display xs', 'display_xs', '24 / 32', 600], ['Text lg', 'text_lg', '18 / 28', 500], ['Text md', 'text_md', '16 / 24', 400],
+  ['Text sm', 'text_sm', '14 / 20', 400], ['Text xs', 'text_xs', '12 / 18', 400],
+];
+document.getElementById('type_rows').innerHTML = type_scale.map(([n, c, s, w]) =>
+  `<div class="type_row"><span class="${c}" style="font-weight:${w}">${n}</span><code>${s} · ${w}</code></div>`).join('');
+
+document.getElementById('radius_row').innerHTML = [['sm', 3], ['md', 4], ['lg', 6], ['xl', 8], ['2xl', 10], ['3xl', 12]].map(([n, px]) =>
+  `<div class="stack" style="gap:8px"><div class="box" style="border-radius:var(--radius_${n})"></div><code>radius_${n} · ${px}</code></div>`).join('');
+document.getElementById('shadow_row').innerHTML = ['xs', 'sm', 'md', 'lg', 'xl'].map((n) =>
+  `<div class="stack" style="gap:8px"><div style="height:64px;border-radius:var(--radius_xl);background:var(--bg_primary);box-shadow:var(--shadow_${n}), var(--ring_secondary)"></div><code>shadow_${n}</code></div>`).join('');
+
+/* swatch hex from the computed token; click copies the token */
+const toast = document.getElementById('copied');
+const to_hex = (rgb) => '#' + rgb.match(/[\d.]+/g).slice(0, 3).map((x) => Math.round(+x).toString(16).padStart(2, '0')).join('').toUpperCase();
+function fill_hex() {
+  document.querySelectorAll('.chip').forEach((el) => {
+    el.querySelector('code').textContent = to_hex(getComputedStyle(el.querySelector('.c')).backgroundColor);
+  });
+}
+document.querySelectorAll('.chip').forEach((el) => el.addEventListener('click', async () => {
+  const text = `var(${el.dataset.copy})`;
+  try { await navigator.clipboard.writeText(text); } catch (e) {}
+  document.getElementById('copied_text').textContent = `Copied ${text}`;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 1400);
+}));
+
+/* ---------- demo interactivity ---------- */
+document.querySelectorAll('[data-tabs]').forEach((list) => list.addEventListener('click', (e) => {
+  const tab = e.target.closest('[role=tab]');
+  if (!tab) return;
+  list.querySelectorAll('[role=tab]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+}));
+document.querySelectorAll('.toggle').forEach((t) => t.addEventListener('click', (e) => {
+  e.preventDefault();
+  if (!t.disabled) t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true'));
+}));
+
+show_view();
+fill_hex();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+import { create_project, delete_project, get_project, list_projects, update_project } from "@/features/projects/project_store";
+import { PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX_CHARS, PROJECT_NAME_MAX } from "@/config/constants";
+import { handle_route, http_error, read_body, require_text } from "@/shared/route_helpers";
+import type { project } from "@/shared/types";
+
+export const dynamic = "force-dynamic";
+
+// A logo is a small image sent as a data URL; anything else (or anything huge) is refused.
+const LOGO_PATTERN = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const as_logo = (value: unknown): string | null => {
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || value.length > PROJECT_LOGO_MAX_CHARS || !LOGO_PATTERN.test(value)) throw new http_error("logo must be a small png, jpeg or webp image", 400);
+  return value;
+};
+
+const id_of = (request: Request) => {
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) throw new http_error("id is required", 400);
+  return id;
+};
+
+// One project when ?id= is given, otherwise the whole list.
+export const GET = (request: Request) =>
+  handle_route(request, async () => {
+    const id = new URL(request.url).searchParams.get("id");
+    return id ? get_project(id) : list_projects();
+  });
+
+export const POST = (request: Request) =>
+  handle_route(request, async () => {
+    const body = await read_body<project>(request);
+    const description = typeof body.description === "string" ? body.description.trim().slice(0, PROJECT_DESCRIPTION_MAX) : "";
+    return create_project(require_text(body.name, "name", PROJECT_NAME_MAX), require_text(body.folder_path, "folder_path", 500), description, as_logo(body.logo));
+  });
+
+// Renames the project, edits its description or logo, and/or marks the connect step finished (connected or skipped).
+export const PATCH = (request: Request) =>
+  handle_route(request, async () => {
+    const body = await read_body<project>(request);
+    const change: Partial<project> = {};
+    if (body.name !== undefined) change.name = require_text(body.name, "name", PROJECT_NAME_MAX);
+    if (typeof body.description === "string") change.description = body.description.trim().slice(0, PROJECT_DESCRIPTION_MAX);
+    if (body.logo !== undefined) change.logo = as_logo(body.logo);
+    if (body.setup_done === true) change.setup_done = true;
+    return update_project(id_of(request), change);
+  });
+
+export const DELETE = (request: Request) =>
+  handle_route(request, async () => {
+    await delete_project(id_of(request));
+    return { ok: true };
+  });
