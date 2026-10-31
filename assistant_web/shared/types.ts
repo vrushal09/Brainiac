@@ -79,16 +79,49 @@ export type source_result = {
 
 export type task_cache = Partial<Record<task_source, source_result>>;
 
-export type pr_step = "preparing" | "analyzing" | "coding" | "committing" | "pushing" | "opening_pr";
-export type pr_status = "queued" | "running" | "done" | "failed";
+export type pr_step = "preparing" | "analyzing" | "coding" | "testing" | "committing" | "pushing" | "opening_pr";
+export type pr_status = "queued" | "running" | "needs_input" | "done" | "failed";
+// Why a running job is paused: Claude asked something, Claude is blocked, or tests still fail and you decide.
+export type pr_wait = "input" | "blocked" | "tests";
+
+export type test_result = {
+  name: string; // e.g. "assistant_web" or "root"
+  command: string;
+  status: "passed" | "failed" | "skipped";
+  summary: string; // one line: "12 passed, 1 failed" or why it was skipped
+  output: string; // the tail of the output
+  duration_ms: number;
+};
+
+export type test_report = { ran_at: string; results: test_result[] };
 
 export type pr_job = {
   task_id: string;
   status: pr_status;
   step: pr_step | null;
-  message: string | null; // the plan while running, the reason when it fails
+  message: string | null; // the plan while running, the reason when it fails or waits
+  waiting_for?: pr_wait | null;
   pr_url: string | null;
   branch: string | null;
+  tests?: test_report | null;
+  merged_at?: string | null;
   started_at: string;
   finished_at: string | null;
 };
+
+export type chat_role = "user" | "assistant";
+export type chat_kind = "text" | "tool" | "status" | "tests";
+
+export type chat_message = {
+  id: string;
+  role: chat_role;
+  kind: chat_kind;
+  text: string;
+  at: string;
+  delivered?: boolean; // user messages: false until the server has passed them to Claude
+};
+
+// A click on a button in the chat, handled by the server: stop the job, or open the PR although tests fail.
+export type chat_action = "stop" | "open_anyway";
+
+export type chat_thread = { messages: chat_message[]; actions: chat_action[] };

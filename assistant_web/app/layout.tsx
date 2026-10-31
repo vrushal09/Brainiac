@@ -7,7 +7,14 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Assistant",
   description: "Every task you own, across Slack, Plane and your coding sessions.",
-  icons: { icon: "/logo.svg" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icon-192.png",
+  },
 };
 
 // Runs before paint so the saved theme never flashes the wrong colors.

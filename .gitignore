@@ -11,3 +11,4 @@ secrets/
 
 # local data: tokens, caches, queue, logs, worktrees, certificates
 assistant_db/
+assistant_web/public/version.json

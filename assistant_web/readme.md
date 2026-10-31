@@ -13,6 +13,17 @@ It installs, makes a local https certificate on first run, starts the dev server
 Your browser warns once about the certificate: choose Advanced, then continue to localhost.
 Manual, in a terminal: `npm install`, then `npm run dev`. Both dev and start serve https when the certificate exists.
 
+## Taskbar / Start menu app
+
+Run `assistant_extra\install_app.cmd` once (it also rebuilds, so run it again after code changes). It adds **Assistant** to the Start menu.
+Right-click it there and choose **Pin to taskbar** or **Pin to Start** (Windows does not let scripts pin).
+Opening it starts the server and web app if they are not running, then shows the Assistant in its own window with the brand icon, using Edge or Chrome. Add `-Desktop` to also make a desktop shortcut; `install_app.ps1 -Remove` undoes it.
+
+## Local CI (auto build and install)
+
+Run `assistant_extra\install_ci.cmd` once. After that every commit, merge (pull) and push runs `assistant_extra\local_ci.ps1` in the background: typecheck and tests (web and server), then a production build, then a restart of the web app and Assistant server **only if they were running**. If a step fails the old build keeps running.
+Each good build gets a version: `<major.minor from package.json>.<build number>`, for example `0.1.7`, written to `assistant_web/public/version.json` (served at `/version.json`) with the commit and time. If the web app is in dev mode (hot reload) the build is skipped. Log: `assistant_db/logs/local_ci.log`. Turn off with `install_ci.cmd -Remove`.
+
 ## Flow
 
 - `/projects`: create, rename and delete projects. Blank page with **Create project** when there are none.

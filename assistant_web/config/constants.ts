@@ -44,3 +44,21 @@ export const COMMIT_TITLE_MAX = 72;
 export const PR_POLL_MS = 2000;
 export const PR_READ_TOOLS = "Read,Glob,Grep";
 export const PR_CODE_TOOLS = "Read,Glob,Grep,Edit,Write";
+
+export const SESSION_TURN_TIMEOUT_MS = 3_600_000;
+export const SESSION_WAIT_MS = 86_400_000;
+export const INBOX_POLL_MS = 1_000;
+export const CHAT_POLL_MS = 1_500;
+export const CHAT_TEXT_MAX = 8_000;
+export const TOOL_LINE_MAX = 160;
+export const TEST_TIMEOUT_MS = 900_000;
+export const INSTALL_TIMEOUT_MS = 900_000;
+export const TEST_OUTPUT_TAIL = 3_000;
+export const TEST_FIX_ROUNDS = 2;
+export const WEB_URL = "http://localhost:3210";
+export const AGENT_TOOLS = "Read,Glob,Grep,Edit,Write,Bash,WebFetch";
+export const AGENT_BLOCKED = [
+  "Bash(git push:*)", "Bash(git remote:*)", "Bash(gh pr merge:*)", "Bash(gh auth:*)",
+  // Claude may use the whole PC, but never the places that hold keys, tokens and passwords.
+  "Read(**/secrets.json)", "Edit(**/secrets.json)", "Read(**/.ssh/**)", "Edit(**/.ssh/**)", "Read(**/.env)", "Read(**/.env.*)",
+];

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { COMMAND_BUFFER_BYTES, GIT_TIMEOUT_MS } from "@/config/constants";
 
-const MESSAGE_MAX = 300;
+const MESSAGE_MAX = 2000;
 
 // Remotes can carry credentials (https://user:token@host). Never let them reach a message or a log.
 const scrub = (text: string) => text.replace(/(https?:\/\/)[^@\s/]+@/g, "$1***@");

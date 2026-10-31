@@ -3,7 +3,8 @@ import { get_access_token } from "@/features/oauth/token_store";
 import { find_plane_ref, push_to_plane } from "@/features/plane/plane_sync";
 import { plane_http_error } from "@/features/plane/plane_api";
 import { update_job } from "@/features/pr/pr_jobs";
-import { run_pr_job } from "@/features/pr/pr_pipeline";
+import { read_jobs } from "@/features/pr/pr_jobs";
+import { run_follow_up, run_pr_job } from "@/features/pr/pr_pipeline";
 import type { queue_job } from "@/features/queue/job_queue";
 import { get_project, read_task_cache, update_task_cache } from "@/features/projects/project_store";
 import { mark_synced } from "@/features/tasks/task_edits";
@@ -41,12 +42,28 @@ async function create_pr(job: queue_job): Promise<void> {
     status: "running",
     step: "preparing",
     message: null,
+    waiting_for: null,
     pr_url: null,
     branch: null,
+    tests: null,
+    merged_at: null,
     started_at: new Date().toISOString(),
     finished_at: null,
   });
   await run_pr_job(item, task, randomBytes(JOB_ID_BYTES).toString("hex"));
+}
+
+// Picks up what you wrote in the chat after the pull request was opened.
+async function follow_up(job: queue_job): Promise<void> {
+  const task_id = String(job.payload.task_id);
+  const item = await get_project(job.project_id);
+  const pr = (await read_jobs(job.project_id))[task_id];
+  const cache = await read_task_cache(job.project_id);
+  const task = Object.values(cache)
+    .flatMap((result) => result?.items ?? [])
+    .find((candidate) => candidate.id === task_id);
+  if (!pr || !task || pr.merged_at) return;
+  await run_follow_up(item, task, pr, randomBytes(JOB_ID_BYTES).toString("hex"));
 }
 
 // Fetches a source and has Claude analyse it, then saves the result for the page.
@@ -92,4 +109,4 @@ async function sync_to_provider(job: queue_job): Promise<void> {
   await mark_synced(project.id, task_id, edit);
 }
 
-export const HANDLERS: Record<queue_job["type"], (job: queue_job) => Promise<void>> = { create_pr, analyze, sync_to_provider };
+export const HANDLERS: Record<queue_job["type"], (job: queue_job) => Promise<void>> = { create_pr, follow_up, analyze, sync_to_provider };

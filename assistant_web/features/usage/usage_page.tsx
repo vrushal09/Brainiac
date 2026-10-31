@@ -12,8 +12,8 @@ import type { pr_job, task_item, task_priority, task_source } from "@/shared/typ
 
 const PRIORITY_LABEL: Record<task_priority, string> = { high: "High", medium: "Medium", low: "Low" };
 const PRIORITIES: task_priority[] = ["high", "medium", "low"];
-const JOB_LABEL: Record<pr_job["status"], string> = { queued: "Queued", running: "Running", done: "Opened", failed: "Failed" };
-const JOB_BADGE: Record<pr_job["status"], string> = { queued: "badge_gray", running: "badge_gray", done: "badge_success", failed: "badge_warning" };
+const JOB_LABEL: Record<pr_job["status"], string> = { queued: "Queued", running: "Running", needs_input: "Waiting for you", done: "Opened", failed: "Failed" };
+const JOB_BADGE: Record<pr_job["status"], string> = { queued: "badge_gray", running: "badge_gray", needs_input: "badge_warning", done: "badge_success", failed: "badge_warning" };
 
 type bar_group = { key: string; label: string; value: number; tone: string };
 

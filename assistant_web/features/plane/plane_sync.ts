@@ -42,7 +42,8 @@ export async function find_plane_ref(token: string, connection: plane_connection
           await plane_get(token, `/workspaces/${slug}/projects/${project.id}/${route}/${item_id}/`);
           return { slug, project_id: project.id };
         } catch (error) {
-          if (!(error instanceof plane_http_error) || error.status !== 404) throw error;
+          // Plane answers 403, not 404, when the work item belongs to a different project.
+          if (!(error instanceof plane_http_error) || (error.status !== 403 && error.status !== 404)) throw error;
         }
       }
     }

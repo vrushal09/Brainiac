@@ -71,7 +71,7 @@ export function extract_json(text: string): unknown {
   }
 }
 
-type cli_result = { is_error?: boolean; result?: string; usage?: Parameters<typeof record_assistant_run>[0] };
+type cli_result = { is_error?: boolean; result?: string; usage?: Parameters<typeof record_assistant_run>[0]; modelUsage?: Record<string, unknown> };
 
 async function resolve_cwd(options: claude_options): Promise<string> {
   if (options.cwd) return options.cwd;
@@ -112,14 +112,16 @@ export async function ask_claude(prompt: string, options: claude_options = {}): 
     });
     child.on("close", () => {
       clearTimeout(timer);
+      let reported = "";
       try {
         const parsed = JSON.parse(stdout) as cli_result;
-        void record_assistant_run(parsed.usage).catch(() => undefined); // counts toward the usage menu, even for failed answers
+        reported = parsed.result ?? "";
+        void record_assistant_run(parsed.usage, Object.keys(parsed.modelUsage ?? {})[0]).catch(() => undefined); // counts toward the usage menu, even for failed answers
         if (parsed.is_error) throw new Error(parsed.result || "Claude returned an error");
         resolve(parsed.result ?? "");
       } catch (error) {
-        const detail = stderr.trim() || (error as Error).message;
-        reject(new Error(`Claude failed: ${detail.slice(0, 300)}`));
+        const detail = [stderr.trim(), reported.trim()].filter(Boolean).join(" | ") || stdout.trim().slice(0, 500) || (error as Error).message;
+        reject(new Error(`Claude failed: ${detail.slice(0, 2000)}`));
       }
     });
     child.stdin.end(prompt);

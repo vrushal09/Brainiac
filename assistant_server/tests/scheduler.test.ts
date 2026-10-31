@@ -12,11 +12,15 @@ const job = (type: queue_job["type"], project_id: string, key: string, extra: Pa
   created_at: new Date(1_000 + counter).toISOString(), started_at: null, finished_at: null, ...extra,
 });
 
-test("15 pull requests over 3 repositories: one per repository at a time, at most 5 in total", () => {
-  const jobs = Array.from({ length: 15 }, (_, index) => job("create_pr", `repo${index % 3}`, `k${index}`));
-  const first = pick_startable(jobs, idle(), limits, Date.now());
-  assert.equal(first.length, 3);
-  assert.deepEqual(new Set(first.map((item) => item.project_id)).size, 3);
+test("15 pull requests in one repository run in parallel, at most 5 at once", () => {
+  const jobs = Array.from({ length: 15 }, (_, index) => job("create_pr", "repo", `repo:k${index}`));
+  assert.equal(pick_startable(jobs, idle(), limits, Date.now()).length, 5);
+});
+
+test("a follow-up waits for the pull request of the same task, not for other tasks", () => {
+  const running = { per_lane: { heavy: 1, light: 0 }, locks: new Set(["pr:repo:a"]) };
+  const picked = pick_startable([job("follow_up", "repo", "repo:a"), job("create_pr", "repo", "repo:b")], running, limits, Date.now());
+  assert.deepEqual(picked.map((item) => item.key), ["repo:b"]);
 });
 
 test("with 15 repositories the heavy lane fills to 5 and the rest wait", () => {
@@ -25,9 +29,9 @@ test("with 15 repositories the heavy lane fills to 5 and the rest wait", () => {
 });
 
 test("running jobs count against the lane and keep their lock", () => {
-  const running = { per_lane: { heavy: 4, light: 0 }, locks: new Set(["repo:a"]) };
+  const running = { per_lane: { heavy: 4, light: 0 }, locks: new Set(["pr:1"]) };
   const picked = pick_startable([job("create_pr", "a", "1"), job("create_pr", "b", "2"), job("create_pr", "c", "3")], running, limits, Date.now());
-  assert.deepEqual(picked.map((item) => item.project_id), ["b"]);
+  assert.deepEqual(picked.map((item) => item.key), ["2"]);
 });
 
 test("light jobs are not held up by a full heavy lane, but one task keeps its order", () => {

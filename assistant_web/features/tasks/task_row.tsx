@@ -15,6 +15,10 @@ type task_row_props = {
   states: plane_state_option[] | undefined; // the project's own states, when the task comes from Plane
   sync: sync_state | undefined;
   on_create_pr: () => void;
+  on_chat: () => void;
+  on_merge: () => void;
+  merging?: boolean;
+  merge_error?: string;
   on_edit: (change: task_edit) => void;
 };
 
@@ -31,7 +35,7 @@ function Date_field({ label, value, on_change }: { label: string; value: string 
 }
 
 // One line per task: source logo, title, status, date, arrow. The detail opens under it.
-export function Task_row({ task, job, states, sync, on_create_pr, on_edit }: task_row_props) {
+export function Task_row({ task, job, states, sync, on_create_pr, on_chat, on_merge, merging, merge_error, on_edit }: task_row_props) {
   const [open, set_open] = useState(false);
   const due = describe_due(task);
 
@@ -71,7 +75,7 @@ export function Task_row({ task, job, states, sync, on_create_pr, on_edit }: tas
               <Icon name="user_plus" />
             </button>
           )}
-          <Pr_icon job={job} on_create={on_create_pr} />
+          <Pr_icon job={job} on_create={on_create_pr} on_chat={on_chat} on_merge={on_merge} />
         </div>
       </div>
 
@@ -88,7 +92,7 @@ export function Task_row({ task, job, states, sync, on_create_pr, on_edit }: tas
             <Date_field label="Due" value={task.due_at} on_change={(value) => on_edit({ due_at: value })} />
             {task.status === "done" && <Date_field label="Completed" value={task.completed_at} on_change={(value) => on_edit({ completed_at: value })} />}
           </div>
-          {job?.status === "running" && <Pr_action job={job} on_create={on_create_pr} />}
+          {job && <Pr_action job={job} on_create={on_create_pr} on_chat={on_chat} on_merge={on_merge} merging={merging} merge_error={merge_error} />}
         </div>
       )}
     </div>

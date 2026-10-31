@@ -49,7 +49,10 @@ async function recover(): Promise<void> {
     if (job.status !== "running") continue;
     if (job.type === "create_pr") {
       const task_id = String(job.payload.task_id);
-      await update_job(job.project_id, task_id, { status: "failed", step: null, message: "Interrupted: the server restarted while this was running.", finished_at: new Date().toISOString() });
+      await update_job(job.project_id, task_id, { status: "failed", message: "Interrupted: the server restarted while this was running.", finished_at: new Date().toISOString() });
+      await update_queue_job(job.id, { status: "failed", message: "Interrupted by a restart.", finished_at: new Date().toISOString() });
+    } else if (job.type === "follow_up") {
+      await update_job(job.project_id, String(job.payload.task_id), { status: "done", step: null, waiting_for: null, message: null });
       await update_queue_job(job.id, { status: "failed", message: "Interrupted by a restart.", finished_at: new Date().toISOString() });
     } else {
       await update_queue_job(job.id, { status: "queued", message: null });

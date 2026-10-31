@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR_NAME } from "@/config/constants";
 
@@ -8,21 +8,35 @@ export function get_data_dir(): string {
 }
 
 export async function read_json<T>(file_name: string, fallback: T): Promise<T> {
+  const target = path.join(get_data_dir(), file_name);
   try {
-    const raw = await readFile(path.join(get_data_dir(), file_name), "utf8");
+    const raw = await readFile(target, "utf8");
     return JSON.parse(raw) as T;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return fallback;
+    // A file Windows zero-filled or cut short (power loss, killed process) can never be read again and would
+    // block every retry with "Unexpected token". Keep it aside for inspection and start from the fallback.
+    if (error instanceof SyntaxError) {
+      await rename(target, `${target}.corrupt-${Date.now()}`).catch(() => undefined);
+      return fallback;
+    }
     throw error;
   }
 }
 
-// Write to a temp file first so a crash never leaves half a JSON file behind.
+// Write to a temp file first, and flush it to disk before the rename: a crash or power loss then leaves
+// either the old file or the new one, never a zero-filled one.
 export async function write_json(file_name: string, value: unknown): Promise<void> {
   const target = path.join(get_data_dir(), file_name);
   await mkdir(path.dirname(target), { recursive: true });
   const temp = `${target}.tmp`;
-  await writeFile(temp, JSON.stringify(value, null, 2), { encoding: "utf8", mode: 0o600 });
+  const handle = await open(temp, "w", 0o600);
+  try {
+    await handle.writeFile(JSON.stringify(value, null, 2), "utf8");
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
   await rename(temp, target);
 }
 

@@ -9,6 +9,8 @@ type job_map = Record<string, pr_job>;
 
 export function use_pr_jobs(project_id: string) {
   const [jobs, set_jobs] = useState<job_map>({});
+  const [merging, set_merging] = useState<Record<string, boolean>>({});
+  const [merge_errors, set_merge_errors] = useState<Record<string, string>>({});
 
   const load = useCallback(
     () => call_api<job_map>(`/api/pr?project_id=${project_id}`).then(set_jobs).catch(() => undefined),
@@ -19,13 +21,13 @@ export function use_pr_jobs(project_id: string) {
     void load();
   }, [load]);
 
-  // Poll only while something is running, so an idle page makes no requests.
-  const any_running = Object.values(jobs).some((job) => job.status === "running" || job.status === "queued");
+  // Poll only while something is running or waiting for you, so an idle page makes no requests.
+  const any_active = Object.values(jobs).some((job) => job.status === "running" || job.status === "queued" || job.status === "needs_input");
   useEffect(() => {
-    if (!any_running) return;
+    if (!any_active) return;
     const timer = setInterval(load, PR_POLL_MS);
     return () => clearInterval(timer);
-  }, [any_running, load]);
+  }, [any_active, load]);
 
   const start = async (task_id: string) => {
     try {
@@ -38,5 +40,19 @@ export function use_pr_jobs(project_id: string) {
     }
   };
 
-  return { jobs, start };
+  // Merges the pull request into the main branch. Only called from the confirm button.
+  const merge = async (task_id: string) => {
+    set_merging((current) => ({ ...current, [task_id]: true }));
+    set_merge_errors((current) => ({ ...current, [task_id]: "" }));
+    try {
+      const job = await call_api<pr_job>("/api/pr/merge", "POST", { project_id, task_id });
+      set_jobs((current) => ({ ...current, [task_id]: job }));
+    } catch (failure) {
+      set_merge_errors((current) => ({ ...current, [task_id]: (failure as Error).message }));
+    } finally {
+      set_merging((current) => ({ ...current, [task_id]: false }));
+    }
+  };
+
+  return { jobs, start, merge, merging, merge_errors };
 }

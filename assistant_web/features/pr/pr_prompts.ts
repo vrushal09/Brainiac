@@ -1,4 +1,6 @@
-import type { task_item } from "@/shared/types";
+import type { chat_message, task_item } from "@/shared/types";
+
+export const STATUS_MARKER = "@@STATUS";
 
 // Task text comes from Slack messages, Plane items or old sessions: other people can write it.
 // So it is framed as data, and the model is told it can never change the rules below.
@@ -12,29 +14,45 @@ function task_block(task: task_item): string {
   ].join("\n");
 }
 
-export function build_analysis_prompt(task: task_item): string {
-  return `You are working in a copy of a software repository. Read the code with your tools, but change nothing.
-Decide whether this task can be done as a small, safe code change in this repository, and plan it.
+export function build_agent_prompt(task: task_item): string {
+  return `You are an engineer working on this task in a copy of the project's repository, on its own branch. You are talking to the person who owns the project through a chat, and you run on their own PC.
 
 ${task_block(task)}
 
-Say feasible=false if the task is not a code change (a reply, a meeting, a question), is too vague to implement, or needs access you do not have.
-Reply with ONLY JSON, no prose:
-{"feasible":true,"plan":"3-6 sentences: what to change and why","files":["path/one","path/two"],"reason":"if not feasible, why"}`;
+How to work:
+1. Read the code and decide how to do the task. Then implement it with the smallest change that completes it. Follow the existing code style and naming.
+2. You can run commands (Bash) and you control the person's Chrome (the claude-in-chrome tools). Use them whenever the task needs it: open the real page, inspect it, reproduce the problem, check your fix. You can also use the rest of this PC: run any command (Bash, including cmd and PowerShell through it), open Explorer, and read or edit files in the person's own project folder and user folder. Never touch secrets, keys or password files. Do not give up just because something needs a browser, a command or a file elsewhere on the PC.
+3. If you need something only the person can give or do (an answer, a decision, a login, a 2FA code, a file, a manual step in the browser), ask for it and stop. Do not guess.
+4. Do not touch unrelated files. Do not add secrets, tokens or credentials. Do not edit lock files unless the task needs it.
+5. Do not commit, push, or merge. The tests, commit and pull request are handled for you afterwards.
+
+Every reply you write ends with exactly one last line, with nothing after it:
+${STATUS_MARKER} {"state":"done"|"needs_input"|"blocked","summary":"one sentence"}
+- done: the change is complete. Above that line, say in 2-4 sentences what you changed.
+- needs_input: you need the person to answer or do something. Above that line, say exactly what.
+- blocked: you cannot continue and a quick reply would not fix it. Above that line, say why.`;
 }
 
-export function build_code_prompt(task: task_item, plan: string): string {
-  return `You are working in a copy of a software repository on its own branch. Implement the plan below by editing files.
+const HISTORY_LINES = 20;
 
-${task_block(task)}
+// The pull request is already open and Claude is starting fresh, so it is given the chat so far.
+export function build_follow_up_prompt(task: task_item, pr_url: string, history: chat_message[], typed: string[]): string {
+  const lines = history
+    .filter((message) => message.kind === "text" || message.role === "user")
+    .slice(-HISTORY_LINES)
+    .map((message) => `${message.role === "user" ? "Person" : "You"}: ${message.text.slice(0, 600)}`)
+    .join("\n");
+  return `${build_agent_prompt(task)}
 
-PLAN:
-${plan}
+This task is already done and its pull request is open: ${pr_url}. You are on that pull request's branch and its code is already here. The person has written to you again. Do what they ask on this branch, and use the browser or commands whenever they ask you to check or test something for real. If they only ask a question, answer it and change nothing.
 
-Rules:
-- Make the smallest change that completes the task. Follow the existing code style and naming.
-- Do not touch unrelated files. Do not add secrets, tokens or credentials. Do not edit lock files.
-- You cannot run commands, so read carefully and double-check your edits.
-- Do not commit. The commit and pull request are handled for you.
-When finished, reply with 2-4 sentences describing what you changed.`;
+The chat so far:
+${lines}
+
+Their new message${typed.length > 1 ? "s" : ""}:
+${typed.join("\n\n")}`;
+}
+
+export function build_fix_prompt(report: string): string {
+  return `The project's tests were run on your change and some failed. Fix the code (or the test, only if the test itself is wrong), then end with the status line as before.\n\n${report}`;
 }
