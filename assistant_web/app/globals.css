@@ -92,6 +92,8 @@ svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-widt
 .side_link:hover { background: var(--bg_tertiary); color: var(--text_primary); }
 .side_link.active { background: var(--brand_mint); color: var(--on_accent); font-weight: 600; }
 .side_foot { flex: none; padding: 12px; border-top: 1px solid var(--border_secondary); display: flex; flex-direction: column; gap: 2px; }
+.build_version { margin: 4px 10px 0; font-size: 11px; line-height: 16px; color: var(--text_quaternary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 20px; transition: max-height var(--slide) var(--ease), opacity 0.2s ease; }
+.collapsed .build_version { max-height: 0; margin-top: 0; opacity: 0; }
 .side_label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; opacity: 1; transition: max-width var(--slide) var(--ease), opacity 0.2s ease; }
 @media (min-width: 861px) {
   .collapsed .side_label, .collapsed .wordmark, .collapsed .switcher_meta { max-width: 0; opacity: 0; }

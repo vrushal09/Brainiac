@@ -77,6 +77,23 @@ function Side_link({ href, icon, label, active, on_navigate }: side_link_props) 
   );
 }
 
+// The local CI writes public/version.json on every build, so the number always matches what is running.
+function Build_version() {
+  const [info, set_info] = useState<{ version: string; commit: string } | null>(null);
+  useEffect(() => {
+    fetch("/version.json", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(set_info)
+      .catch(() => undefined);
+  }, []);
+  if (!info?.version) return null;
+  return (
+    <p className="build_version" title={`Build ${info.version} (${info.commit})`}>
+      Build {info.version}
+    </p>
+  );
+}
+
 export function Sidebar({ projects, current, pathname, collapsed, open, on_toggle_collapse, on_navigate }: sidebar_props) {
   const base = `/projects/${current.id}`;
 
@@ -102,6 +119,7 @@ export function Sidebar({ projects, current, pathname, collapsed, open, on_toggl
           <Icon name={collapsed ? "chev_right2" : "chev_left2"} />
           <span className="side_label">Collapse</span>
         </button>
+        <Build_version />
       </div>
     </aside>
   );
