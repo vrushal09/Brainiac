@@ -346,5 +346,7 @@ async function clean_up(repo: string, space: workspace | null): Promise<void> {
   // Retry for a few seconds, and if it is still locked leave it for `git worktree prune`: the pull request is already done.
   const retry = { recursive: true, force: true, maxRetries: 10, retryDelay: 500 };
   await git(repo, "worktree", "remove", "--force", space.worktree).catch(() => rm(space.worktree, retry)).catch(() => undefined);
-  await git(repo, "worktree", "prune").catch(() => undefined);
+  // Prune takes its turn like adding a worktree: run beside another job's `worktree add` it deletes that job's
+  // half-made worktree record, and the add fails with "Unable to create ... index.lock".
+  await one_at_a_time(repo, () => git(repo, "worktree", "prune")).catch(() => undefined);
 }
