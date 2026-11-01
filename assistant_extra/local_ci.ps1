@@ -4,7 +4,15 @@
 # A failed step keeps the old build and the running processes untouched.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
-$web = Join-Path $root "assistant_web"
+
+# Started from a git hook, this process inherits GIT_DIR, GIT_INDEX_FILE and friends. They would be passed on to the
+# restarted server, and every `git worktree add` it runs for other projects would then fail with
+# "Unable to create '<worktree>/.git/index.lock'". Start from a clean git environment.
+foreach ($name in @([Environment]::GetEnvironmentVariables().Keys | Where-Object { $_ -like "GIT_*" })) {
+  [Environment]::SetEnvironmentVariable($name, $null, "Process")
+}
+
+$web =Join-Path $root "assistant_web"
 $server = Join-Path $root "assistant_server"
 $ci_dir = Join-Path $root "assistant_db\ci"
 $log_file = Join-Path $root "assistant_db\logs\local_ci.log"
@@ -50,7 +58,7 @@ function Next-Version {
 try {
   do {
     Remove-Item $pending_file -ErrorAction SilentlyContinue
-    Log "---- run started"
+    Log "---- run started (git variables left in environment: $(@(Get-ChildItem Env: | Where-Object { $_.Name -like 'GIT_*' }).Count))"
     $running = Get-Processes
 
     if ($running.Web -and ($running.Web.CommandLine -match "--dev")) {
