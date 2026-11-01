@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { AGENT_BLOCKED, AGENT_TOOLS, SESSION_TURN_TIMEOUT_MS, TOOL_LINE_MAX } from "@/config/constants";
 import { find_claude_binary } from "@/shared/claude_runner";
+import { read_model } from "@/shared/model_setting";
 import { record_assistant_run } from "@/features/usage/token_ledger";
 
 export type session_event = { kind: "text"; text: string } | { kind: "tool"; name: string; line: string };
@@ -40,7 +41,7 @@ export function start_claude_session(cwd: string, on_event: (event: session_even
   const env = { ...process.env };
   delete env.ANTHROPIC_API_KEY; // never let billing silently switch to the API
   const args = [
-    "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--chrome",
+    "-p", "--model", read_model(), "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--chrome",
     "--tools", AGENT_TOOLS, "--permission-mode", "acceptEdits",
     "--allowedTools", `Bash,WebFetch,Read,Glob,Grep,mcp__claude-in-chrome`, // Read, Glob and Grep may look anywhere on the PC
     ...extra_dirs.flatMap((dir) => ["--add-dir", dir]), // and Edit and Write work in these folders too, next to the task's own copy

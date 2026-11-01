@@ -6,6 +6,7 @@ import path from "node:path";
 import { CLAUDE_TIMEOUT_MS } from "@/config/constants";
 import { record_assistant_run } from "@/features/usage/token_ledger";
 import { get_data_dir } from "@/shared/data_store";
+import { read_model } from "@/shared/model_setting";
 
 const WORK_DIR_NAME = "claude_work";
 
@@ -81,7 +82,7 @@ async function resolve_cwd(options: claude_options): Promise<string> {
 }
 
 function build_args(options: claude_options): string[] {
-  const args = ["-p", "--output-format", "json", "--no-session-persistence", "--tools", options.tools ?? ""];
+  const args = ["-p", "--model", read_model(), "--output-format", "json", "--no-session-persistence", "--tools", options.tools ?? ""];
   if (options.permission_mode) args.push("--permission-mode", options.permission_mode);
   return args;
 }

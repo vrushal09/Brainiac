@@ -5,6 +5,7 @@ import { Icon } from "@/shared/icons";
 import { Usage_menu } from "@/features/usage/usage_menu";
 import { Theme_toggle } from "@/shared/theme_toggle";
 import { use_menu } from "./app_shell";
+import { Model_menu } from "./model_menu";
 
 type page_header_props = {
   title: string;
@@ -31,6 +32,7 @@ export function Page_header({ title, back, leading, crumb, meta, actions }: page
       </div>
       <div className="page_actions">
         {actions}
+        <Model_menu />
         <Usage_menu />
         <Theme_toggle />
       </div>

@@ -353,7 +353,11 @@ a.task_title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .job_row .t { min-width: 0; }
 
 /* usage ring in the header, and its dropdown */
-.usage_menu { position: relative; }
+.usage_menu, .model_menu { position: relative; }
+.model_list { left: auto; right: 0; width: 280px; }
+.model_text { display: flex; flex-direction: column; gap: 1px; }
+.model_text b { font-weight: 500; color: var(--text_primary); }
+.model_text span { font-size: 12px; line-height: 16px; color: var(--text_tertiary); }
 .usage_btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius_md); background: transparent; cursor: pointer; color: var(--text_secondary); font: 500 13px/20px var(--font_body); font-variant-numeric: tabular-nums; }
 .usage_btn:hover, .usage_btn[aria-expanded='true'] { background: var(--bg_tertiary); }
 .ring_track { stroke: var(--bg_tertiary); }
