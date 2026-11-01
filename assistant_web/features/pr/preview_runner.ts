@@ -96,7 +96,7 @@ async function kill_tree(pid: number): Promise<void> {
 }
 
 // Only a preview still answering on its port is killed: after a reboot the saved process id may belong to something else.
-async function stop_process(preview: pr_preview): Promise<void> {
+export async function stop_process(preview: pr_preview): Promise<void> {
   if (preview.pid && preview.port && (await port_open(preview.port))) await kill_tree(preview.pid);
 }
 

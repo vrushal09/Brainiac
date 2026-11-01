@@ -6,7 +6,7 @@ import { add_message } from "@/features/chat/chat_store";
 import { notify } from "@/shared/notify";
 import { git, gh } from "./command_runner";
 import { read_jobs, update_job } from "./pr_jobs";
-import { port_open, remove_preview } from "./preview_runner";
+import { port_open, remove_preview, stop_process } from "./preview_runner";
 
 const WAITING = "Waiting for the Assistant server to start.";
 
@@ -80,13 +80,19 @@ export async function start_preview(project_id: string, task_id: string): Promis
 }
 
 // Stops the preview and deletes its worktree, so it takes no memory or disk until you ask for it again.
+// Deleting the dependencies can take minutes, so the page gets its answer as soon as the preview is stopped.
 export async function stop_preview(project_id: string, task_id: string): Promise<pr_job> {
   const item = await get_project(project_id);
   const job = (await read_jobs(project_id))[task_id];
   if (!job?.preview) throw new http_error("this task has no preview", 404);
   if (await preview_running(project_id, task_id)) throw new http_error("the preview is still building, stop it when it is done", 409);
-  await remove_preview(item.folder_path, job.preview);
-  return update_job(project_id, task_id, { preview: null });
+  const preview = job.preview;
+  await stop_process(preview);
+  const stopped = await update_job(project_id, task_id, { preview: null });
+  void remove_preview(item.folder_path, preview).then(async (gone) => {
+    if (!gone) await add_message(project_id, task_id, "assistant", "status", `The preview folder could not be deleted because Windows still has it open. You can delete it by hand: ${preview.worktree}`);
+  }).catch(() => undefined);
+  return stopped;
 }
 
 // Merges the pull request into its base branch. It runs only when you press the button; the draft is made ready first.
