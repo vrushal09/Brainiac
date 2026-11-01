@@ -4,15 +4,15 @@ import type { job_type, queue_job } from "@/features/queue/job_queue";
 export type lane = "heavy" | "light";
 export type lane_limits = Record<lane, number>;
 
-const LANE_OF: Record<job_type, lane> = { create_pr: "heavy", follow_up: "heavy", analyze: "heavy", sync_to_provider: "light" };
+const LANE_OF: Record<job_type, lane> = { create_pr: "heavy", follow_up: "heavy", preview: "heavy", analyze: "heavy", sync_to_provider: "light" };
 
 export const lane_of = (job: queue_job): lane => LANE_OF[job.type];
 
-// Jobs with the same lock never run together: one task has one pull request or follow-up at a time, one source one
+// Jobs with the same lock never run together: one task has one pull request, follow-up or preview build at a time, one source one
 // refresh, and one task keeps its edits in the order they were made. Different tasks of the same repository run side by
 // side, each in its own worktree and branch.
 export function lock_of(job: queue_job): string {
-  if (job.type === "create_pr" || job.type === "follow_up") return `pr:${job.key}`;
+  if (job.type === "create_pr" || job.type === "follow_up" || job.type === "preview") return `pr:${job.key}`;
   if (job.type === "analyze") return `analyze:${job.key}`;
   return `task:${job.key}`;
 }

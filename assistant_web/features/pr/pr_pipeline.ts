@@ -8,8 +8,8 @@ import { start_claude_session, type claude_session, type session_event } from "@
 import { get_data_dir } from "@/shared/data_store";
 import { notify } from "@/shared/notify";
 import type { chat_action, chat_kind, pr_job, pr_step, pr_wait, project, task_item, test_report } from "@/shared/types";
-import { gh, git } from "./command_runner";
-import { update_job } from "./pr_jobs";
+import { gh, git, one_at_a_time } from "./command_runner";
+import { read_jobs, update_job } from "./pr_jobs";
 import { build_agent_prompt, build_fix_prompt, build_follow_up_prompt, STATUS_MARKER } from "./pr_prompts";
 import { describe_report, run_all_tests, tests_failed } from "./test_runner";
 
@@ -53,14 +53,6 @@ async function find_base(repo: string): Promise<string> {
     if (await git(repo, "rev-parse", "--verify", guess).catch(() => "")) return guess;
   }
   throw new Error("Could not find the default branch on origin.");
-}
-
-// Git does not like two worktrees being added to one repository at the same moment, so that short step takes turns.
-const repo_turns = new Map<string, Promise<unknown>>();
-function one_at_a_time<value>(repo: string, work: () => Promise<value>): Promise<value> {
-  const run = (repo_turns.get(repo) ?? Promise.resolve()).catch(() => undefined).then(work);
-  repo_turns.set(repo, run);
-  return run;
 }
 
 // A separate worktree on a new branch: your own working folder and branch are never touched.
@@ -295,6 +287,8 @@ export async function run_follow_up(item: project, task: task_item, pr: pr_job, 
         await commit_changes(task, summary, space);
         await move("pushing");
         await git(worktree, "push", "origin", branch);
+        const preview = (await read_jobs(item.id))[task.id]?.preview;
+        if (preview) await update_job(item.id, task.id, { preview: { ...preview, outdated: true } });
         say("status", tests_failed(report) ? "Pushed to the pull request, but some tests still fail." : "Pushed to the pull request.");
       }
       await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: null, finished_at: new Date().toISOString() });

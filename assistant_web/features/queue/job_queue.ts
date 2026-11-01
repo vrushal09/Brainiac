@@ -6,7 +6,7 @@ import { get_data_dir, read_json, write_json } from "@/shared/data_store";
 // The queue is a folder of small JSON files, one per job. The web app only ever creates a file; from then on the
 // Assistant server owns it. So nothing is shared but files, and a job added while the server is off just waits.
 
-export type job_type = "create_pr" | "follow_up" | "analyze" | "sync_to_provider";
+export type job_type = "create_pr" | "follow_up" | "preview" | "analyze" | "sync_to_provider";
 export type job_status = "queued" | "running" | "done" | "failed";
 
 export type queue_job = {
@@ -30,7 +30,7 @@ const JOBS_DIR = "queue/jobs";
 const HEARTBEAT_FILE = "queue/heartbeat.json";
 const ONLINE_WITHIN_MS = 15_000;
 const ID_BYTES = 4;
-const DEDUPED: job_type[] = ["create_pr", "follow_up", "analyze"];
+const DEDUPED: job_type[] = ["create_pr", "follow_up", "preview", "analyze"];
 
 export const jobs_path = () => path.join(get_data_dir(), JOBS_DIR);
 export const job_file = (id: string) => `${JOBS_DIR}/${id}.json`;

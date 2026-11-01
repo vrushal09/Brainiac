@@ -5,6 +5,7 @@ import { plane_http_error } from "@/features/plane/plane_api";
 import { update_job } from "@/features/pr/pr_jobs";
 import { read_jobs } from "@/features/pr/pr_jobs";
 import { run_follow_up, run_pr_job } from "@/features/pr/pr_pipeline";
+import { run_preview } from "@/features/pr/preview_runner";
 import type { queue_job } from "@/features/queue/job_queue";
 import { get_project, read_task_cache, update_task_cache } from "@/features/projects/project_store";
 import { mark_synced } from "@/features/tasks/task_edits";
@@ -66,6 +67,14 @@ async function follow_up(job: queue_job): Promise<void> {
   await run_follow_up(item, task, pr, randomBytes(JOB_ID_BYTES).toString("hex"));
 }
 
+// Builds and serves the latest push of a pull request. Nothing to do if you stopped it or merged while it waited.
+async function preview(job: queue_job): Promise<void> {
+  const item = await get_project(job.project_id);
+  const pr = (await read_jobs(job.project_id))[String(job.payload.task_id)];
+  if (!pr?.branch || pr.merged_at || pr.preview?.status !== "building") return;
+  await run_preview(item, pr, randomBytes(JOB_ID_BYTES).toString("hex"));
+}
+
 // Fetches a source and has Claude analyse it, then saves the result for the page.
 async function analyze(job: queue_job): Promise<void> {
   await refresh_source(job.project_id, job.payload.source as task_source);
@@ -109,4 +118,4 @@ async function sync_to_provider(job: queue_job): Promise<void> {
   await mark_synced(project.id, task_id, edit);
 }
 
-export const HANDLERS: Record<queue_job["type"], (job: queue_job) => Promise<void>> = { create_pr, follow_up, analyze, sync_to_provider };
+export const HANDLERS: Record<queue_job["type"], (job: queue_job) => Promise<void>> = { create_pr, follow_up, preview, analyze, sync_to_provider };

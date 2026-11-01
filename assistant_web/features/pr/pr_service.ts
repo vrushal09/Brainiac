@@ -6,6 +6,7 @@ import { add_message } from "@/features/chat/chat_store";
 import { notify } from "@/shared/notify";
 import { git, gh } from "./command_runner";
 import { read_jobs, update_job } from "./pr_jobs";
+import { port_open, remove_preview } from "./preview_runner";
 
 const WAITING = "Waiting for the Assistant server to start.";
 
@@ -53,7 +54,39 @@ export async function list_pr_jobs(project_id: string): Promise<Record<string, p
     if (jobs[task_id]?.status === "running" || jobs[task_id]?.status === "needs_input") continue;
     jobs[task_id] = waiting_job(task_id, job.created_at, online);
   }
+  // A restart or reboot ends a preview without anyone being told, so ask it.
+  for (const job of Object.values(jobs)) {
+    if (job.preview?.status === "ready" && !(job.preview.port && (await port_open(job.preview.port)))) job.preview = { ...job.preview, status: "stopped", url: null };
+  }
   return jobs;
+}
+
+const preview_running = async (project_id: string, task_id: string) =>
+  (await list_queue_jobs()).some((job) => job.type === "preview" && job.key === `${project_id}:${task_id}` && job.status === "running");
+
+// Builds the latest push in its own worktree and serves it. The Assistant server does the work; the page follows along.
+export async function start_preview(project_id: string, task_id: string): Promise<pr_job> {
+  await get_project(project_id);
+  const job = (await read_jobs(project_id))[task_id];
+  if (job?.status !== "done" || !job.pr_url || !job.branch) throw new http_error("there is no pull request to preview for this task", 404);
+  if (job.merged_at) throw new http_error("this pull request is already merged", 409);
+  const { added } = await enqueue_job({ type: "preview", project_id, key: `${project_id}:${task_id}`, payload: { task_id } });
+  if (!added) return job;
+  const message = (await server_online()) ? "Waiting to build" : WAITING;
+  const last = job.preview;
+  return update_job(project_id, task_id, {
+    preview: { status: "building", message, url: null, port: last?.port ?? null, pid: last?.pid ?? null, sha: last?.sha ?? null, built_sha: last?.built_sha ?? null, worktree: last?.worktree ?? null, outdated: false },
+  });
+}
+
+// Stops the preview and deletes its worktree, so it takes no memory or disk until you ask for it again.
+export async function stop_preview(project_id: string, task_id: string): Promise<pr_job> {
+  const item = await get_project(project_id);
+  const job = (await read_jobs(project_id))[task_id];
+  if (!job?.preview) throw new http_error("this task has no preview", 404);
+  if (await preview_running(project_id, task_id)) throw new http_error("the preview is still building, stop it when it is done", 409);
+  await remove_preview(item.folder_path, job.preview);
+  return update_job(project_id, task_id, { preview: null });
 }
 
 // Merges the pull request into its base branch. It runs only when you press the button; the draft is made ready first.
@@ -63,14 +96,18 @@ export async function merge_pr(project_id: string, task_id: string): Promise<pr_
   const job = (await read_jobs(project_id))[task_id];
   if (!job || job.status !== "done" || !job.pr_url) throw new http_error("there is no pull request to merge for this task", 404);
   if (job.merged_at) throw new http_error("this pull request is already merged", 409);
+  if (await preview_running(project_id, task_id)) throw new http_error("a preview is being built, merge when it is done", 409);
   await gh(item.folder_path, "pr", "ready", job.pr_url).catch(() => undefined); // already ready is fine
   await gh(item.folder_path, "pr", "merge", job.pr_url, "--merge");
   if (job.branch) {
     await git(item.folder_path, "push", "origin", "--delete", job.branch).catch(() => undefined);
     await git(item.folder_path, "branch", "-D", job.branch).catch(() => undefined);
   }
-  const merged = await update_job(project_id, task_id, { merged_at: new Date().toISOString() });
+  const merged = await update_job(project_id, task_id, { merged_at: new Date().toISOString(), preview: null });
   await add_message(project_id, task_id, "assistant", "status", `Pull request merged: ${job.pr_url}`).catch(() => undefined);
+  if (job.preview && !(await remove_preview(item.folder_path, job.preview))) {
+    await add_message(project_id, task_id, "assistant", "status", `The preview folder could not be deleted because Windows still has it open. You can delete it by hand: ${job.preview.worktree}`).catch(() => undefined);
+  }
   notify("Pull request merged", `Merged into ${item.name}`, `/projects/${project_id}`);
   return merged;
 }

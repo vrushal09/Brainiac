@@ -22,7 +22,7 @@ export function use_pr_jobs(project_id: string) {
   }, [load]);
 
   // Poll only while something is running or waiting for you, so an idle page makes no requests.
-  const any_active = Object.values(jobs).some((job) => job.status === "running" || job.status === "queued" || job.status === "needs_input");
+  const any_active = Object.values(jobs).some((job) => job.status === "running" || job.status === "queued" || job.status === "needs_input" || job.preview?.status === "building");
   useEffect(() => {
     if (!any_active) return;
     const timer = setInterval(load, PR_POLL_MS);
@@ -54,5 +54,18 @@ export function use_pr_jobs(project_id: string) {
     }
   };
 
-  return { jobs, start, merge, merging, merge_errors };
+  // Starts or stops the preview of a pull request. A failure shows in the same place as a failed merge.
+  const call_preview = async (task_id: string, method: "POST" | "DELETE") => {
+    set_merge_errors((current) => ({ ...current, [task_id]: "" }));
+    try {
+      const job = await call_api<pr_job>("/api/pr/preview", method, { project_id, task_id });
+      set_jobs((current) => ({ ...current, [task_id]: job }));
+    } catch (failure) {
+      set_merge_errors((current) => ({ ...current, [task_id]: (failure as Error).message }));
+    }
+  };
+  const preview = (task_id: string) => call_preview(task_id, "POST");
+  const stop_preview = (task_id: string) => call_preview(task_id, "DELETE");
+
+  return { jobs, start, merge, merging, merge_errors, preview, stop_preview };
 }

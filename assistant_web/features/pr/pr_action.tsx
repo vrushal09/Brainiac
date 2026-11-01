@@ -9,6 +9,8 @@ type pr_action_props = {
   on_create: () => void;
   on_chat: () => void;
   on_merge: () => void;
+  on_preview?: () => void;
+  on_stop_preview?: () => void;
   merging?: boolean;
   merge_error?: string;
 };
@@ -121,7 +123,37 @@ function Merge_button({ on_merge, merging }: { on_merge: () => void; merging?: b
   );
 }
 
-export function Pr_action({ job, on_create, on_chat, on_merge, merging, merge_error }: pr_action_props) {
+// Preview builds the latest push in its own worktree and serves it on a local address until you stop it or merge.
+function Preview_controls({ job, on_preview, on_stop_preview }: { job: pr_job; on_preview?: () => void; on_stop_preview?: () => void }) {
+  const preview = job.preview;
+  if (preview?.status === "building") {
+    return <span className="text_xs c_tertiary" role="status"><span className="mini_spin" /> {preview.message ?? "Building preview"}</span>;
+  }
+  if (preview?.status === "ready" && preview.url) {
+    return (
+      <>
+        <a className="btn btn_secondary btn_sm" href={preview.url} target="_blank" rel="noopener noreferrer">
+          <Icon name="eye" />
+          Open preview
+          <Icon name="arrow_up_right" />
+        </a>
+        {preview.outdated && <button className="btn btn_secondary btn_sm" onClick={on_preview} title="A newer push is on the pull request"><Icon name="refresh" />Rebuild preview</button>}
+        <button className="btn btn_secondary btn_sm" onClick={on_stop_preview} title="Stop the preview and delete its worktree"><Icon name="x" />Stop preview</button>
+      </>
+    );
+  }
+  return (
+    <>
+      {preview?.status === "failed" && <Error_tip title="Preview failed" text={preview.message || "No error was recorded."}><span className="text_xs c_error" tabIndex={0}><Icon name="alert" /> Preview failed</span></Error_tip>}
+      <button className="btn btn_secondary btn_sm" onClick={on_preview}>
+        <Icon name="eye" />
+        {preview?.status === "failed" ? "Try preview again" : "Preview"}
+      </button>
+    </>
+  );
+}
+
+export function Pr_action({ job, on_create, on_chat, on_merge, on_preview, on_stop_preview, merging, merge_error }: pr_action_props) {
   if (job?.status === "running" || job?.status === "queued" || job?.status === "needs_input") {
     return (
       <div className="pr_action">
@@ -145,6 +177,7 @@ export function Pr_action({ job, on_create, on_chat, on_merge, merging, merge_er
           Review PR
           <Icon name="arrow_up_right" />
         </a>
+        {!job.merged_at && <Preview_controls job={job} on_preview={on_preview} on_stop_preview={on_stop_preview} />}
         {!job.merged_at && <Merge_button on_merge={on_merge} merging={merging} />}
       </div>
     );

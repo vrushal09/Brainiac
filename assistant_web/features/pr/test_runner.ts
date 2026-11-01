@@ -59,9 +59,9 @@ export function detect_suites(root: string): suite[] {
 
 type run_outcome = { code: number | null; output: string; timed_out: boolean };
 
-function run_shell(command: string, cwd: string, timeout_ms: number): Promise<run_outcome> {
+export function run_shell(command: string, cwd: string, timeout_ms: number, base_env: NodeJS.ProcessEnv = process.env): Promise<run_outcome> {
   return new Promise((resolve) => {
-    const child = spawn(command, { cwd, shell: true, windowsHide: true, env: { ...process.env, CI: "1", FORCE_COLOR: "0" } });
+    const child = spawn(command, { cwd, shell: true, windowsHide: true, env: { ...base_env, CI: "1", FORCE_COLOR: "0" } });
     let output = "";
     let timed_out = false;
     const keep = (chunk: Buffer) => (output = (output + chunk).slice(-60_000));

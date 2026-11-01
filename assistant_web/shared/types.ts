@@ -95,6 +95,18 @@ export type test_result = {
 
 export type test_report = { ran_at: string; results: test_result[] };
 
+export type pr_preview = {
+  status: "building" | "ready" | "failed" | "stopped"; // stopped: it was ready, but no longer answers (a restart or reboot)
+  message: string | null; // the current step while building, the reason when it fails
+  url: string | null;
+  port: number | null;
+  pid: number | null;
+  sha: string | null;
+  built_sha: string | null; // the commit already built in the worktree, so starting it again skips the build
+  worktree: string | null;
+  outdated: boolean; // a follow-up pushed after this was built
+};
+
 export type pr_job = {
   task_id: string;
   status: pr_status;
@@ -105,6 +117,7 @@ export type pr_job = {
   branch: string | null;
   tests?: test_report | null;
   merged_at?: string | null;
+  preview?: pr_preview | null;
   started_at: string;
   finished_at: string | null;
 };

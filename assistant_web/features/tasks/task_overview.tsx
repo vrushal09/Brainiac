@@ -26,7 +26,7 @@ function Metric({ title, value, icon, hint }: { title: string; value: number; ic
 
 export function Task_overview({ item }: { item: project }) {
   const { cache, busy, loaded, refresh, edit_task, sync, notice, clear_notice, server_offline } = use_tasks(item, true);
-  const { jobs, start: start_pr, merge, merging, merge_errors } = use_pr_jobs(item.id);
+  const { jobs, start: start_pr, merge, merging, merge_errors, preview, stop_preview } = use_pr_jobs(item.id);
   const [chat_task_id, set_chat_task_id] = useState<string | null>(null);
   const [filter, set_filter] = useState<"all" | task_source>("all");
   const [show_unassigned, set_show_unassigned] = useState(false);
@@ -125,7 +125,7 @@ export function Task_overview({ item }: { item: project }) {
         ) : visible.length === 0 ? (
           <div className="empty"><p>No tasks found</p><p>{status === "all" ? "Nothing" : `Nothing marked ${status === "overdue" ? "overdue" : STATUS_LABEL[status].toLowerCase()}`} for you in {filter === "all" ? "these sources" : source_label(filter)} right now.</p></div>
         ) : (
-          <div className="divide">{visible.map((task: task_item) => <Task_row key={task.id} task={task} job={jobs[task.id]} states={task.plane_ref ? cache.plane?.states?.[task.plane_ref.project_id] : undefined} sync={sync[task.id]} on_create_pr={() => { set_chat_task_id(task.id); void start_pr(task.id); }} on_chat={() => set_chat_task_id(task.id)} on_merge={() => void merge(task.id)} merging={merging[task.id]} merge_error={merge_errors[task.id]} on_edit={(change) => void edit_task(task.id, change)} />)}</div>
+          <div className="divide">{visible.map((task: task_item) => <Task_row key={task.id} task={task} job={jobs[task.id]} states={task.plane_ref ? cache.plane?.states?.[task.plane_ref.project_id] : undefined} sync={sync[task.id]} on_create_pr={() => { set_chat_task_id(task.id); void start_pr(task.id); }} on_chat={() => set_chat_task_id(task.id)} on_merge={() => void merge(task.id)} on_preview={() => void preview(task.id)} on_stop_preview={() => void stop_preview(task.id)} merging={merging[task.id]} merge_error={merge_errors[task.id]} on_edit={(change) => void edit_task(task.id, change)} />)}</div>
         )}
       </section>
       {chat_task && <Chat_panel key={chat_task.id} project_id={item.id} task={chat_task} job={jobs[chat_task.id]} on_close={() => set_chat_task_id(null)} />}

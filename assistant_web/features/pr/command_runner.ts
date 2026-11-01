@@ -26,3 +26,11 @@ export function run_command(command: string, args: string[], cwd: string, timeou
 
 export const git = (cwd: string, ...args: string[]) => run_command("git", args, cwd);
 export const gh = (cwd: string, ...args: string[]) => run_command("gh", args, cwd);
+
+// Git does not like two worktrees being added to one repository at the same moment, so that short step takes turns.
+const repo_turns = new Map<string, Promise<unknown>>();
+export function one_at_a_time<value>(repo: string, work: () => Promise<value>): Promise<value> {
+  const run = (repo_turns.get(repo) ?? Promise.resolve()).catch(() => undefined).then(work);
+  repo_turns.set(repo, run);
+  return run;
+}
