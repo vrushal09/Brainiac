@@ -17,6 +17,23 @@ if (-not (Test-Web)) {
   for ($i = 0; $i -lt 90 -and -not (Test-Web); $i++) { Start-Sleep -Seconds 1 }
 }
 
+# Already open: bring that window forward instead of starting the browser again.
+$profile_dir = Join-Path $root "assistant_db\app_profile"
+$open_window = Get-CimInstance Win32_Process |
+  Where-Object { $_.CommandLine -like "*--app=*" -and $_.CommandLine -like "*$profile_dir*" -and $_.CommandLine -notlike "*--type=*" } |
+  ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue } |
+  Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if ($open_window) {
+  Add-Type -Namespace Native -Name Window -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+'@
+  if ([Native.Window]::IsIconic($open_window.MainWindowHandle)) { [void][Native.Window]::ShowWindowAsync($open_window.MainWindowHandle, 9) }
+  [void][Native.Window]::SetForegroundWindow($open_window.MainWindowHandle)
+  exit
+}
+
 $candidates = @(
   "$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
@@ -29,5 +46,4 @@ if (-not $browser) { Start-Process $url; exit }
 
 # Own profile: the window gets its own taskbar identity, and --allow-insecure-localhost
 # (only honoured when the browser process starts) skips the warning for the local certificate.
-$profile_dir = Join-Path $root "assistant_db\app_profile"
 Start-Process $browser -ArgumentList "--app=$url", "--user-data-dir=`"$profile_dir`"", "--allow-insecure-localhost", "--no-first-run", "--no-default-browser-check"

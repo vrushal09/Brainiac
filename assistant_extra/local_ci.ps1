@@ -42,6 +42,16 @@ function Get-Processes {
   [pscustomobject]@{ Web = $web_proc; Server = $server_proc }
 }
 
+function Test-Jobs-Active {
+  $jobs = Join-Path $root "assistant_db\queue\jobs"
+  if (-not (Test-Path $jobs)) { return $false }
+  foreach ($file in Get-ChildItem $jobs -Filter *.json) {
+    $status = try { (Get-Content $file.FullName -Raw | ConvertFrom-Json).status } catch { $null }
+    if ($status -eq "running") { return $true }
+  }
+  return $false
+}
+
 function Next-Version {
   $package = Get-Content (Join-Path $web "package.json") -Raw | ConvertFrom-Json
   $major_minor = ($package.version -split "\.")[0..1] -join "."
@@ -66,6 +76,17 @@ try {
       continue
     }
 
+    # A commit and the push after it fire this twice for the same code. Building and restarting twice only
+    # takes the app offline twice, so a run that would build what is already installed stops here.
+    $fingerprint_file = Join-Path $ci_dir "installed_fingerprint"
+    $state = "$(git -C $root rev-parse HEAD)`n$(git -C $root status --porcelain)`n$(git -C $root diff HEAD)"
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $fingerprint = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($state)))
+    if ((Test-Path $fingerprint_file) -and ((Get-Content $fingerprint_file -Raw).Trim() -eq $fingerprint) -and (Test-Path (Join-Path $web ".next\BUILD_ID"))) {
+      Log "nothing changed since the installed build: skipped"
+      continue
+    }
+
     $ok = (Invoke-Step "typecheck web" $web "npm run typecheck") -and
           (Invoke-Step "tests web" $web "npm test") -and
           (Invoke-Step "typecheck server" $server "npm run typecheck") -and
@@ -86,10 +107,19 @@ try {
       Log "restarted web app"
     }
     if ($running.Server) {
+      # The server runs the pull requests: restarting it kills one in progress. Wait (up to 30 minutes) until it is idle.
+      for ($waited = 0; $waited -lt 360 -and (Test-Jobs-Active); $waited++) {
+        if ($waited -eq 0) { Log "waiting for running jobs to finish before restarting the assistant server" }
+        Start-Sleep -Seconds 5
+      }
+      $running = Get-Processes
       foreach ($proc in $running.Server) { taskkill /PID $proc.ProcessId /T /F | Out-Null }
-      Start-Process cmd.exe -ArgumentList "/c `"$here\run_server.cmd`"" -WindowStyle Hidden
-      Log "restarted assistant server"
+      if ($running.Server) {
+        Start-Process cmd.exe -ArgumentList "/c `"$here\run_server.cmd`"" -WindowStyle Hidden
+        Log "restarted assistant server"
+      }
     }
+    Set-Content $fingerprint_file $fingerprint
     Log "installed version $($version.version) ($($version.commit))"
   } while (Test-Path $pending_file)
 } finally {
