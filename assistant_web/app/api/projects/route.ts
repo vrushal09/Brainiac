@@ -1,3 +1,4 @@
+import { as_build_settings } from "@/features/projects/build_settings";
 import { create_project, delete_project, get_project, list_projects, update_project } from "@/features/projects/project_store";
 import { PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX_CHARS, PROJECT_NAME_MAX } from "@/config/constants";
 import { handle_route, http_error, read_body, require_text } from "@/shared/route_helpers";
@@ -42,6 +43,7 @@ export const PATCH = (request: Request) =>
     if (typeof body.description === "string") change.description = body.description.trim().slice(0, PROJECT_DESCRIPTION_MAX);
     if (body.logo !== undefined) change.logo = as_logo(body.logo);
     if (body.setup_done === true) change.setup_done = true;
+    if (body.build !== undefined) change.build = as_build_settings(body.build);
     return update_project(id_of(request), change);
   });
 

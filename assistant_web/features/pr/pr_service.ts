@@ -75,7 +75,7 @@ export async function start_preview(project_id: string, task_id: string): Promis
   const message = (await server_online()) ? "Waiting to build" : WAITING;
   const last = job.preview;
   return update_job(project_id, task_id, {
-    preview: { status: "building", message, url: null, port: last?.port ?? null, pid: last?.pid ?? null, sha: last?.sha ?? null, built_sha: last?.built_sha ?? null, worktree: last?.worktree ?? null, outdated: false },
+    preview: { status: "building", message, url: null, port: last?.port ?? null, pid: last?.pid ?? null, helper_pids: last?.helper_pids ?? [], sha: last?.sha ?? null, built_sha: last?.built_sha ?? null, built_settings: last?.built_settings ?? null, worktree: last?.worktree ?? null, outdated: false },
   });
 }
 

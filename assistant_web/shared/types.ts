@@ -65,6 +65,15 @@ export type project = {
   logo?: string | null; // small image as a data URL, kept in projects.json
   slack: slack_connection | null;
   plane: plane_connection | null;
+  build?: build_settings | null;
+};
+
+// How Preview builds and runs a project. With no services, a Node web app is detected instead.
+export type build_settings = {
+  guide: string; // your own words, only used when asking Claude to suggest the commands
+  setup: string[]; // run in order from the repository root
+  services: string[]; // kept running together; the first is the app you open
+  port: number | null; // the first service's port, when it cannot be told one
 };
 
 // One of a Plane project's own states, exactly as Plane names and groups it.
@@ -101,8 +110,10 @@ export type pr_preview = {
   url: string | null;
   port: number | null;
   pid: number | null;
+  helper_pids?: number[]; // the other services of the build settings
   sha: string | null;
   built_sha: string | null; // the commit already built in the worktree, so starting it again skips the build
+  built_settings?: string | null; // the build settings it was built with: changing them builds again
   worktree: string | null;
   outdated: boolean; // a follow-up pushed after this was built
 };

@@ -4,6 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { detect_app } from "../../assistant_web/features/pr/preview_runner.ts";
+import { as_build_settings } from "../../assistant_web/features/projects/build_settings.ts";
+
+test("build settings drop empty lines and refuse a bad port", () => {
+  assert.deepEqual(as_build_settings({ guide: " run it ", setup: ["npm ci", "  "], services: ["npm start"], port: "4000" }), { guide: "run it", setup: ["npm ci"], services: ["npm start"], port: 4000 });
+  assert.throws(() => as_build_settings({ port: "abc" }));
+  assert.throws(() => as_build_settings({ setup: "npm ci" }));
+});
 
 function repo(files: Record<string, object>): string {
   const root = mkdtempSync(path.join(os.tmpdir(), "preview-"));

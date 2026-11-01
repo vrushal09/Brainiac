@@ -16,6 +16,7 @@ const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "out", ".nex
 const ENV_FILES = [".env", ".env.local", ".env.production", ".env.production.local"];
 const DEPENDENCY_FILES = /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
 const POLL_MS = 500;
+const COMMAND_LABEL_MAX = 80;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const preview_dir = () => path.join(get_data_dir(), "worktrees");
@@ -97,7 +98,8 @@ async function kill_tree(pid: number): Promise<void> {
 
 // Only a preview still answering on its port is killed: after a reboot the saved process id may belong to something else.
 export async function stop_process(preview: pr_preview): Promise<void> {
-  if (preview.pid && preview.port && (await port_open(preview.port))) await kill_tree(preview.pid);
+  if (!preview.pid || !preview.port || !(await port_open(preview.port))) return;
+  for (const pid of [preview.pid, ...(preview.helper_pids ?? [])]) await kill_tree(pid);
 }
 
 // A separate worktree on the pushed commit. Detached, because a follow-up has to be able to check out the branch itself.
@@ -106,8 +108,11 @@ async function prepare_worktree(item: project, branch: string, worktree: string)
   await git(item.folder_path, "fetch", "origin", branch);
   const sha = await git(item.folder_path, "rev-parse", `origin/${branch}`);
   if (existsSync(worktree)) {
-    await git(worktree, "checkout", "--force", "--detach", sha);
-    await git(worktree, "clean", "-fd");
+    // Same commit: leave it alone, because a build that is about to be skipped may have left files git does not ignore.
+    if ((await git(worktree, "rev-parse", "HEAD")) !== sha) {
+      await git(worktree, "checkout", "--force", "--detach", sha);
+      await git(worktree, "clean", "-fd");
+    }
   } else {
     await mkdir(path.dirname(worktree), { recursive: true });
     await one_at_a_time(item.folder_path, () => git(item.folder_path, "worktree", "add", "--detach", worktree, sha));
@@ -116,10 +121,12 @@ async function prepare_worktree(item: project, branch: string, worktree: string)
 }
 
 // Settings files are never in the repository, and most apps will not start without them. This worktree never commits.
-function copy_env_files(repo: string, worktree: string, app_dir: string): void {
-  const source = path.join(repo, path.relative(worktree, app_dir));
-  for (const name of ENV_FILES) {
-    if (existsSync(path.join(source, name))) copyFileSync(path.join(source, name), path.join(app_dir, name));
+function copy_env_files(repo: string, worktree: string): void {
+  const folders = readdirSync(worktree, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !SKIP_DIRS.has(entry.name) && !entry.name.startsWith("."));
+  for (const folder of ["", ...folders.map((entry) => entry.name)]) {
+    for (const name of ENV_FILES) {
+      if (existsSync(path.join(repo, folder, name))) copyFileSync(path.join(repo, folder, name), path.join(worktree, folder, name));
+    }
   }
 }
 
@@ -130,29 +137,34 @@ async function needs_install(app: preview_app, worktree: string, built_sha: stri
   return changed.split("\n").some((file) => DEPENDENCY_FILES.test(file));
 }
 
-async function run_step(command: string, app: preview_app, worktree: string, timeout_ms: number, what: string): Promise<void> {
-  const result = await run_shell(command, app.dir, timeout_ms, preview_env(worktree));
+async function run_step(command: string, cwd: string, worktree: string, timeout_ms: number, what: string): Promise<void> {
+  const result = await run_shell(command, cwd, timeout_ms, preview_env(worktree));
   if (result.code === 0 && !result.timed_out) return;
   throw new Error(`${what} failed (${command}): ${result.timed_out ? "timed out" : result.output.trim().slice(-PREVIEW_TAIL)}`);
 }
 
-// Started on its own, so it keeps serving after this job ends. Its output goes to a log beside the worktree.
-async function serve(app: preview_app, worktree: string): Promise<{ pid: number; port: number }> {
-  const port = await free_port();
+// Each service keeps running after this job ends, with its output in one log beside the worktree. The first one is the
+// app you open, and the only one given PORT. On Windows `detached` would give every service its own console window.
+async function serve(cwd: string, worktree: string, commands: (port: number) => string[], fixed_port: number | null): Promise<{ pid: number; helper_pids: number[]; port: number }> {
+  if (fixed_port && (await port_open(fixed_port))) throw new Error(`Port ${fixed_port} from the build settings is already in use. Stop whatever is using it, such as another preview.`);
+  const port = fixed_port ?? (await free_port());
   const log = openSync(log_of(worktree), "w");
-  const child = spawn(app.serve(port), { cwd: app.dir, shell: true, detached: true, windowsHide: true, stdio: ["ignore", log, log], env: preview_env(worktree, port) });
-  closeSync(log);
   let exited = false;
-  child.once("exit", () => (exited = true));
-  child.once("error", () => (exited = true));
-  child.unref();
+  const children = commands(port).map((command, index) => {
+    const child = spawn(command, { cwd, shell: true, detached: process.platform !== "win32", windowsHide: true, stdio: ["ignore", log, log], env: preview_env(worktree, index === 0 ? port : undefined) });
+    child.once("exit", () => (exited = true));
+    child.once("error", () => (exited = true));
+    child.unref();
+    return child;
+  });
+  closeSync(log);
 
   const deadline = Date.now() + PREVIEW_START_MS;
   while (Date.now() < deadline && !exited) {
-    if (await port_open(port)) return { pid: child.pid as number, port };
+    if (await port_open(port)) return { pid: children[0].pid as number, helper_pids: children.slice(1).map((child) => child.pid as number), port };
     await sleep(POLL_MS);
   }
-  if (child.pid) await kill_tree(child.pid);
+  for (const child of children) if (child.pid) await kill_tree(child.pid);
   const output = await readFile(log_of(worktree), "utf8").catch(() => "");
   throw new Error(`The preview ${exited ? "stopped while starting" : `did not answer on port ${port}`}: ${output.trim().slice(-PREVIEW_TAIL) || "it printed nothing."}`);
 }
@@ -162,27 +174,41 @@ export async function run_preview(item: project, pr: pr_job, job_id: string): Pr
   const last = pr.preview as pr_preview;
   const branch = pr.branch as string;
   const worktree = last.worktree ?? path.join(preview_dir(), `preview-${job_id}`);
-  const progress = (message: string, patch: Partial<pr_preview> = {}) => update_job(item.id, pr.task_id, { preview: { ...last, worktree, status: "building", url: null, pid: null, port: null, message, ...patch } });
+  const progress = (message: string, patch: Partial<pr_preview> = {}) => update_job(item.id, pr.task_id, { preview: { ...last, worktree, status: "building", url: null, pid: null, helper_pids: [], port: null, message, ...patch } });
 
   try {
     await stop_process(last);
     await progress("Getting the latest push");
     const sha = await prepare_worktree(item, branch, worktree);
-    const app = detect_app(worktree);
-    if (!app) throw new Error("No web app found: Preview needs a package.json with a start or dev script, in the repository root or one folder below it.");
-    copy_env_files(item.folder_path, worktree, app.dir);
+    copy_env_files(item.folder_path, worktree);
 
-    if (await needs_install(app, worktree, last.built_sha, sha)) {
-      await progress("Installing dependencies");
-      await run_step(app.install, app, worktree, INSTALL_TIMEOUT_MS, "Installing dependencies");
+    const settings = item.build?.services.length ? item.build : null;
+    const built_settings = settings ? JSON.stringify([settings.setup, settings.services, settings.port]) : null;
+    const unchanged = last.built_sha === sha && (last.built_settings ?? null) === built_settings;
+    let running: Awaited<ReturnType<typeof serve>>;
+    if (settings) {
+      for (const command of unchanged ? [] : settings.setup) {
+        await progress(`Running ${command.slice(0, COMMAND_LABEL_MAX)}`);
+        await run_step(command, worktree, worktree, PREVIEW_BUILD_TIMEOUT_MS, "A build step");
+      }
+      await progress("Starting");
+      running = await serve(worktree, worktree, (port) => settings.services.map((command) => command.replaceAll("{port}", String(port))), settings.port);
+    } else {
+      const app = detect_app(worktree);
+      if (!app) throw new Error("No web app found. Tell Preview how to run this project in Build settings.");
+      if (await needs_install(app, worktree, last.built_sha, sha)) {
+        await progress("Installing dependencies");
+        await run_step(app.install, app.dir, worktree, INSTALL_TIMEOUT_MS, "Installing dependencies");
+      }
+      if (app.build && !unchanged) {
+        await progress("Building");
+        await run_step(app.build, app.dir, worktree, PREVIEW_BUILD_TIMEOUT_MS, "The build");
+      }
+      await progress("Starting");
+      running = await serve(app.dir, worktree, (port) => [app.serve(port)], null);
     }
-    if (app.build && last.built_sha !== sha) {
-      await progress("Building");
-      await run_step(app.build, app, worktree, PREVIEW_BUILD_TIMEOUT_MS, "The build");
-    }
-    await progress("Starting");
-    const { pid, port } = await serve(app, worktree);
-    await update_job(item.id, pr.task_id, { preview: { status: "ready", message: null, url: `http://localhost:${port}`, port, pid, sha, built_sha: sha, worktree, outdated: false } });
+    const { pid, helper_pids, port } = running;
+    await update_job(item.id, pr.task_id, { preview: { status: "ready", message: null, url: `http://localhost:${port}`, port, pid, helper_pids, sha, built_sha: sha, built_settings, worktree, outdated: false } });
   } catch (error) {
     await progress((error as Error).message, { status: "failed" });
   }

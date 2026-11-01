@@ -50,7 +50,7 @@ Every task has a **Create PR** button. It is queued for the Assistant server, ru
 - Claude can read and edit files only. It cannot run commands. The commit, push and PR are done by the app.
 - The PR opens as a **draft**. Read the diff before merging: task text comes from Slack and Plane, so treat it as untrusted.
 - Commits that touch `.env`, `.pem`, `.key` or `secrets/` are blocked.
-- **Preview** builds the latest push in its own worktree and serves it on a free local port. It works for Node web apps in the repository root or one folder below it. Your `.env` files are copied in, and it runs code from the branch on your PC, like the tests do. Stopping the preview or merging the PR deletes the worktree.
+- **Preview** builds the latest push in its own worktree and serves it on a free local port. By default it detects a Node web app in the repository root or one folder below it; **Build settings** in the sidebar sets a project's own build commands and the services it needs, and Claude can suggest them from your guide. Your `.env` files are copied in, and it runs code from the branch on your PC, like the tests do. Stopping the preview or merging the PR deletes the worktree.
 
 ## One-time setup: register the sign-in apps
 
