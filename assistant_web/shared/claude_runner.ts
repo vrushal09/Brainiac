@@ -7,6 +7,7 @@ import { CLAUDE_TIMEOUT_MS } from "@/config/constants";
 import { record_assistant_run } from "@/features/usage/token_ledger";
 import { get_data_dir } from "@/shared/data_store";
 import { read_model } from "@/shared/model_setting";
+import { reply_tracker, type stream_event } from "./claude_reply";
 
 const WORK_DIR_NAME = "claude_work";
 
@@ -73,7 +74,7 @@ export function extract_json(text: string): unknown {
   }
 }
 
-type cli_result = { is_error?: boolean; result?: string; usage?: Parameters<typeof record_assistant_run>[0]; modelUsage?: Record<string, unknown> };
+type cli_result = stream_event & { is_error?: boolean; usage?: Parameters<typeof record_assistant_run>[0]; modelUsage?: Record<string, unknown> };
 
 async function resolve_cwd(options: claude_options): Promise<string> {
   if (options.cwd) return options.cwd;
@@ -83,7 +84,10 @@ async function resolve_cwd(options: claude_options): Promise<string> {
 }
 
 function build_args(options: claude_options): string[] {
-  const args = ["-p", "--model", options.model ?? read_model(), "--output-format", "json", "--no-session-persistence", "--tools", options.tools ?? ""];
+  const args = ["-p", "--model", options.model ?? read_model(), "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--tools", options.tools ?? "",
+    // Only the prompt and the listed tools. Without these, the account's claude.ai connectors and every installed skill
+    // are loaded too, and Claude can wander off into them instead of answering (seen in the code check).
+    "--strict-mcp-config", "--disable-slash-commands", "--no-chrome"];
   if (options.permission_mode) args.push("--permission-mode", options.permission_mode);
   return args;
 }
@@ -116,11 +120,25 @@ export async function ask_claude(prompt: string, options: claude_options = {}): 
       clearTimeout(timer);
       let reported = "";
       try {
-        const parsed = JSON.parse(stdout) as cli_result;
+        // One JSON event per line. The answer is Claude's last message (see claude_reply.ts), not the "result" field.
+        const reply = new reply_tracker();
+        let parsed: cli_result | null = null;
+        for (const line of stdout.split(/\r?\n/)) {
+          if (!line.trim().startsWith("{")) continue;
+          let event: cli_result;
+          try {
+            event = JSON.parse(line) as cli_result;
+          } catch {
+            continue;
+          }
+          if (event.type === "result") parsed = event;
+          else reply.add(event);
+        }
+        if (!parsed) throw new Error("Claude ended without an answer");
         reported = parsed.result ?? "";
         void record_assistant_run(parsed.usage, Object.keys(parsed.modelUsage ?? {})[0]).catch(() => undefined); // counts toward the usage menu, even for failed answers
         if (parsed.is_error) throw new Error(parsed.result || "Claude returned an error");
-        resolve(parsed.result ?? "");
+        resolve(reply.answer(parsed.result));
       } catch (error) {
         const detail = [stderr.trim(), reported.trim()].filter(Boolean).join(" | ") || stdout.trim().slice(0, 500) || (error as Error).message;
         reject(new Error(`Claude failed: ${detail.slice(0, 2000)}`));

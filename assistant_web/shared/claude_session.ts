@@ -3,6 +3,7 @@ import { AGENT_BLOCKED, AGENT_TOOLS, SESSION_TURN_TIMEOUT_MS, TOOL_LINE_MAX } fr
 import { find_claude_binary } from "@/shared/claude_runner";
 import { read_model } from "@/shared/model_setting";
 import { record_assistant_run } from "@/features/usage/token_ledger";
+import { reply_tracker } from "./claude_reply";
 
 export type session_event = { kind: "text"; text: string } | { kind: "tool"; name: string; line: string };
 export type turn_result = { text: string; is_error: boolean };
@@ -15,7 +16,7 @@ export type claude_session = {
 };
 
 type stream_block = { type: string; text?: string; name?: string; input?: Record<string, unknown> };
-type stream_line = { type: string; message?: { content?: stream_block[] }; result?: string; is_error?: boolean; usage?: Parameters<typeof record_assistant_run>[0]; modelUsage?: Record<string, unknown> };
+type stream_line = { type: string; message?: { id?: string; content?: stream_block[] }; result?: string; is_error?: boolean; usage?: Parameters<typeof record_assistant_run>[0]; modelUsage?: Record<string, unknown> };
 
 const clip = (text: string) => (text.length > TOOL_LINE_MAX ? `${text.slice(0, TOOL_LINE_MAX)}…` : text);
 
@@ -61,6 +62,7 @@ export function start_claude_session(cwd: string, on_event: (event: session_even
     else results.push(result);
   };
 
+  const reply = new reply_tracker();
   const handle = (line: string) => {
     let event: stream_line;
     try {
@@ -69,13 +71,16 @@ export function start_claude_session(cwd: string, on_event: (event: session_even
       return;
     }
     if (event.type === "assistant") {
+      reply.add(event);
       for (const block of event.message?.content ?? []) {
         if (block.type === "text" && block.text?.trim()) on_event({ kind: "text", text: block.text });
         if (block.type === "tool_use" && block.name) on_event({ kind: "tool", name: block.name, line: describe_tool(block.name, block.input) });
       }
     } else if (event.type === "result") {
       void record_assistant_run(event.usage, Object.keys(event.modelUsage ?? {})[0]).catch(() => undefined);
-      finish({ text: event.result ?? "", is_error: event.is_error === true });
+      // Claude's own last message of the turn; the "result" field can hold a background summary instead.
+      finish({ text: event.is_error ? (event.result ?? "") : reply.answer(event.result), is_error: event.is_error === true });
+      reply.reset();
     }
   };
 

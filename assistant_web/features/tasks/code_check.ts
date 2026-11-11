@@ -44,6 +44,7 @@ const CONFIDENCE: code_confidence[] = ["high", "medium", "low"];
 const BATCH_SIZE = 8;
 const MAX_TASKS = 60;
 const BATCH_TIMEOUT_MS = 600_000;
+const BATCH_ATTEMPTS = 2;
 const COMMITS_SHOWN = 150;
 const EVIDENCE_MAX = 6;
 const NOTE_MAX = 500;
@@ -67,7 +68,7 @@ export const read_code_check = async (project_id: string): Promise<code_check> =
 const save = (project_id: string, change: (current: code_check) => code_check) => update_json<code_check>(check_file(project_id), empty(), (current) => change({ ...empty(), ...current }));
 
 // The open tasks worth checking: yours first, then unassigned, at most MAX_TASKS.
-async function open_tasks(project_id: string): Promise<task_item[]> {
+export async function open_tasks(project_id: string): Promise<task_item[]> {
   const cache = apply_edits_to_cache(await read_task_cache(project_id), await read_task_edits(project_id));
   const open = Object.values(cache)
     .flatMap((result) => result?.items ?? [])
@@ -85,6 +86,8 @@ export async function request_code_check(project_id: string): Promise<{ job: que
 
 const format_tasks = (tasks: task_item[]) =>
   tasks.map((task, index) => `[t${index + 1}] ${task.origin} | ${task.title}\n${task.summary ?? ""}`).join("\n\n");
+
+export const build_batch_prompt = (batch: task_item[], commits: string) => `${INSTRUCTIONS}\n\nRECENT COMMITS:\n${commits || "(none)"}\n\nITEMS:\n\n${format_tasks(batch)}`;
 
 export function as_finding(raw: Record<string, unknown> | undefined, task: task_item): code_finding {
   const verdict = VERDICTS.includes(raw?.verdict as code_verdict) ? (raw!.verdict as code_verdict) : "unclear";
@@ -104,10 +107,22 @@ export async function run_code_check(project_id: string): Promise<void> {
   try {
     for (let at = 0; at < tasks.length; at += BATCH_SIZE) {
       const batch = tasks.slice(at, at + BATCH_SIZE);
-      const prompt = `${INSTRUCTIONS}\n\nRECENT COMMITS:\n${commits || "(none)"}\n\nITEMS:\n\n${format_tasks(batch)}`;
-      const answer = await ask_claude_json(prompt, { cwd: item.folder_path, tools: PR_READ_TOOLS, timeout_ms: BATCH_TIMEOUT_MS });
-      const by_index = new Map(as_list(answer, "items").map((raw) => [Number(String(raw.id).replace(/\D/g, "")) - 1, raw]));
-      findings.push(...batch.map((task, index) => as_finding(by_index.get(index), task)));
+      const prompt = build_batch_prompt(batch, commits);
+      let raws: Record<string, unknown>[] | null = null;
+      let failure = "";
+      // One bad answer must not sink the whole check: try the batch twice, then mark only its tasks as unclear.
+      for (let attempt = 0; attempt < BATCH_ATTEMPTS && !raws; attempt++) {
+        try {
+          raws = as_list(await ask_claude_json(prompt, { cwd: item.folder_path, tools: PR_READ_TOOLS, timeout_ms: BATCH_TIMEOUT_MS }), "items");
+          if (!raws.length) throw new Error("Claude's answer had no items");
+        } catch (error) {
+          if (as_unavailable(error)) throw error;
+          raws = null;
+          failure = (error as Error).message;
+        }
+      }
+      const by_index = new Map((raws ?? []).map((raw) => [Number(String(raw.id).replace(/\D/g, "")) - 1, raw]));
+      findings.push(...batch.map((task, index) => (raws ? as_finding(by_index.get(index), task) : { ...as_finding(undefined, task), note: `Claude could not check this one: ${failure}`.slice(0, NOTE_MAX) })));
       await save(project_id, (current) => ({ ...current, checked: findings.length }));
     }
   } catch (error) {
