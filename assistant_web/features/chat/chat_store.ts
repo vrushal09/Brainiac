@@ -38,5 +38,22 @@ export async function take_inbox(project_id: string, task_id: string): Promise<{
   return { texts, actions };
 }
 
+// Puts messages back as unread, so the next run picks them up again (used when Claude stopped on its limit).
+export async function return_to_inbox(project_id: string, task_id: string, texts: string[]): Promise<void> {
+  if (!texts.length) return;
+  const left = [...texts];
+  await update_json<chat_thread>(chat_file(project_id, task_id), empty(), (thread) => {
+    const messages = [...thread.messages];
+    for (let index = messages.length - 1; index >= 0 && left.length; index--) {
+      const message = messages[index];
+      const at = message.role === "user" ? left.indexOf(message.text) : -1;
+      if (at < 0) continue;
+      left.splice(at, 1);
+      messages[index] = { ...message, delivered: false };
+    }
+    return { ...thread, messages };
+  });
+}
+
 export const start_chat = (project_id: string, task_id: string, first_line: string) =>
   update_json<chat_thread>(chat_file(project_id, task_id), empty(), () => ({ messages: [new_message("assistant", "status", first_line)], actions: [] }));

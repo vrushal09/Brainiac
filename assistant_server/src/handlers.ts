@@ -8,6 +8,8 @@ import { run_follow_up, run_pr_job } from "@/features/pr/pr_pipeline";
 import { run_preview } from "@/features/pr/preview_runner";
 import type { queue_job } from "@/features/queue/job_queue";
 import { get_project, read_task_cache, update_task_cache } from "@/features/projects/project_store";
+import { run_auto_pr } from "@/features/tasks/auto_pr";
+import { run_code_check } from "@/features/tasks/code_check";
 import { mark_synced } from "@/features/tasks/task_edits";
 import { refresh_source } from "@/features/tasks/task_service";
 import type { task_edit, task_source } from "@/shared/types";
@@ -78,6 +80,12 @@ async function preview(job: queue_job): Promise<void> {
 // Fetches a source and has Claude analyse it, then saves the result for the page.
 async function analyze(job: queue_job): Promise<void> {
   await refresh_source(job.project_id, job.payload.source as task_source);
+  await run_auto_pr(job.project_id).catch(() => undefined); // tasks that just became yours start on their own, when switched on
+}
+
+// Has Claude read the code and say which open tasks are already built. Only reads; you decide what to mark completed.
+async function code_check(job: queue_job): Promise<void> {
+  await run_code_check(job.project_id);
 }
 
 // Sends one hand edit to Plane and records it in the saved tasks, so the page and Plane agree.
@@ -118,4 +126,4 @@ async function sync_to_provider(job: queue_job): Promise<void> {
   await mark_synced(project.id, task_id, edit);
 }
 
-export const HANDLERS: Record<queue_job["type"], (job: queue_job) => Promise<void>> = { create_pr, follow_up, preview, analyze, sync_to_provider };
+export const HANDLERS: Record<queue_job["type"], (job: queue_job) => Promise<void>> = { create_pr, follow_up, preview, analyze, code_check, sync_to_provider };

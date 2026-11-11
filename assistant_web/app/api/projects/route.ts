@@ -1,5 +1,6 @@
 import { as_build_settings } from "@/features/projects/build_settings";
-import { create_project, delete_project, get_project, list_projects, update_project } from "@/features/projects/project_store";
+import { as_slack_webhook, as_test_settings, webhook_hint } from "@/features/projects/test_settings";
+import { create_project, delete_project, get_project, list_projects, set_auto_pr, update_project } from "@/features/projects/project_store";
 import { PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX_CHARS, PROJECT_NAME_MAX } from "@/config/constants";
 import { handle_route, http_error, read_body, require_text } from "@/shared/route_helpers";
 import type { project } from "@/shared/types";
@@ -24,7 +25,9 @@ const id_of = (request: Request) => {
 export const GET = (request: Request) =>
   handle_route(request, async () => {
     const id = new URL(request.url).searchParams.get("id");
-    return id ? get_project(id) : list_projects();
+    // The Slack webhook is a secret: the page is told only whether one is set.
+    const hide = <T extends project>(item: T) => ({ ...item, slack_webhook: undefined, slack_webhook_info: webhook_hint(item.slack_webhook) });
+    return id ? hide(await get_project(id)) : (await list_projects()).map(hide);
   });
 
 export const POST = (request: Request) =>
@@ -44,7 +47,12 @@ export const PATCH = (request: Request) =>
     if (body.logo !== undefined) change.logo = as_logo(body.logo);
     if (body.setup_done === true) change.setup_done = true;
     if (body.build !== undefined) change.build = as_build_settings(body.build);
-    return update_project(id_of(request), change);
+    if (body.tests !== undefined) change.tests = as_test_settings(body.tests);
+    const webhook = (body as { slack_webhook?: unknown }).slack_webhook;
+    if (webhook !== undefined) change.slack_webhook = as_slack_webhook(webhook);
+    const auto_pr = (body as { auto_pr?: unknown }).auto_pr; // the page sends true or false
+    if (typeof auto_pr === "boolean") await set_auto_pr(id_of(request), auto_pr);
+    return Object.keys(change).length ? update_project(id_of(request), change) : get_project(id_of(request));
   });
 
 export const DELETE = (request: Request) =>

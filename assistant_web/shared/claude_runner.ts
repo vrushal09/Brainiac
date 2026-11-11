@@ -15,6 +15,7 @@ export type claude_options = {
   tools?: string; // comma separated tool names; default "" means no tools at all
   permission_mode?: string; // "acceptEdits" lets Edit and Write run without a prompt
   timeout_ms?: number;
+  model?: string; // default: the model picked in the header
 };
 
 function list_dirs(parent: string): string[] {
@@ -82,7 +83,7 @@ async function resolve_cwd(options: claude_options): Promise<string> {
 }
 
 function build_args(options: claude_options): string[] {
-  const args = ["-p", "--model", read_model(), "--output-format", "json", "--no-session-persistence", "--tools", options.tools ?? ""];
+  const args = ["-p", "--model", options.model ?? read_model(), "--output-format", "json", "--no-session-persistence", "--tools", options.tools ?? ""];
   if (options.permission_mode) args.push("--permission-mode", options.permission_mode);
   return args;
 }

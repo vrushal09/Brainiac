@@ -8,6 +8,7 @@ type pr_action_props = {
   job: pr_job | undefined;
   on_create: () => void;
   on_chat: () => void;
+  on_report?: () => void;
   on_merge: () => void;
   on_preview?: () => void;
   on_stop_preview?: () => void;
@@ -153,7 +154,7 @@ function Preview_controls({ job, on_preview, on_stop_preview }: { job: pr_job; o
   );
 }
 
-export function Pr_action({ job, on_create, on_chat, on_merge, on_preview, on_stop_preview, merging, merge_error }: pr_action_props) {
+export function Pr_action({ job, on_create, on_chat, on_report, on_merge, on_preview, on_stop_preview, merging, merge_error }: pr_action_props) {
   if (job?.status === "running" || job?.status === "queued" || job?.status === "needs_input") {
     return (
       <div className="pr_action">
@@ -173,6 +174,7 @@ export function Pr_action({ job, on_create, on_chat, on_merge, on_preview, on_st
         {job.merged_at ? <span className="text_xs c_tertiary"><Icon name="merge" /> Merged into main</span> : <span className="text_xs c_tertiary">Draft pull request opened on GitHub</span>}
         {merge_error && <span className="text_xs c_error" role="alert">{merge_error}</span>}
         <button className="btn btn_secondary btn_sm" onClick={on_chat}><Icon name="chat" />Chat</button>
+        {on_report && <button className="btn btn_primary btn_sm" onClick={on_report}><Icon name="tasks" />Report</button>}
         <a className="btn btn_secondary btn_sm" href={job.pr_url} target="_blank" rel="noopener noreferrer">
           Review PR
           <Icon name="arrow_up_right" />

@@ -1,5 +1,6 @@
 import { MAX_PLANE_PAGES, MAX_PLANE_PROJECTS, PLANE_PAGE_SIZE, PLANE_WEB_URL } from "@/config/constants";
 import { ask_claude_json } from "@/shared/claude_runner";
+import { as_unavailable } from "@/shared/claude_pause";
 import { as_day, as_list, as_priority, as_summary, as_text, as_title, sort_tasks, today_iso } from "@/features/tasks/task_parse";
 import type { plane_connection, plane_state_option, task_item, task_owner, task_status } from "@/shared/types";
 import { plane_get, plane_http_error } from "./plane_api";
@@ -21,6 +22,7 @@ type plane_item = {
   state?: plane_state | string | null;
   target_date?: string | null;
   completed_at?: string | null;
+  created_at?: string;
   updated_at?: string;
 };
 
@@ -135,7 +137,10 @@ export async function load_plane_tasks(api_key: string, connection: plane_connec
   // so a failure keeps the raw items and finished items cost nothing.
   const open = entries.filter((entry) => status_of(entry.item) !== "done");
   const notes = open.length
-    ? await ask_claude_json(`${INSTRUCTIONS}\n\nTODAY: ${today_iso()}\n\nITEMS:\n\n${format_items(open)}`).catch(() => null)
+    ? await ask_claude_json(`${INSTRUCTIONS}\n\nTODAY: ${today_iso()}\n\nITEMS:\n\n${format_items(open)}`).catch((error) => {
+        if (as_unavailable(error)) throw error; // wait for Claude rather than save tasks without summaries
+        return null;
+      })
     : null;
   const by_entry = new Map(as_list(notes, "items").map((note) => [open[Number(String(note.id).replace(/\D/g, "")) - 1], note]));
 
@@ -155,6 +160,7 @@ export async function load_plane_tasks(api_key: string, connection: plane_connec
       plane_ref: { slug: entry.slug, project_id: entry.project.id },
       due_at: as_day(entry.item.target_date) ?? as_day(note?.due),
       completed_at: as_day(entry.item.completed_at?.slice(0, 10)) ?? (status_of(entry.item) === "done" ? as_day(entry.item.updated_at?.slice(0, 10)) : null),
+      created_at: entry.item.created_at ?? null,
       origin: `${key_of(entry)} · ${entry.project.name}`,
       reason: as_text(note?.reason, 300),
       url: `${PLANE_WEB_URL}/${entry.slug}/browse/${key_of(entry)}/`,

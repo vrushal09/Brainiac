@@ -2,20 +2,23 @@ import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { BRANCH_SLUG_MAX, COMMIT_TITLE_MAX, INBOX_POLL_MS, PR_BRANCH_PREFIX, SESSION_WAIT_MS, TEST_FIX_ROUNDS } from "@/config/constants";
-import { add_message, read_chat, start_chat, take_inbox } from "@/features/chat/chat_store";
+import { add_message, read_chat, return_to_inbox, start_chat, take_inbox } from "@/features/chat/chat_store";
+import { as_unavailable } from "@/shared/claude_pause";
 import { as_safe_url, as_text } from "@/features/tasks/task_parse";
 import { start_claude_session, type claude_session, type session_event } from "@/shared/claude_session";
 import { get_data_dir } from "@/shared/data_store";
-import { notify } from "@/shared/notify";
-import type { chat_action, chat_kind, pr_job, pr_step, pr_wait, project, task_item, test_report } from "@/shared/types";
+import { emit_event } from "@/shared/events";
+import { auto_move } from "@/features/tasks/auto_status";
+import type { chat_action, chat_kind, pr_job, pr_report, pr_test_stats, pr_step, pr_wait, project, task_item, test_report } from "@/shared/types";
 import { gh, git, one_at_a_time } from "./command_runner";
 import { read_jobs, update_job } from "./pr_jobs";
 import { build_agent_prompt, build_fix_prompt, build_follow_up_prompt, STATUS_MARKER } from "./pr_prompts";
 import { describe_report, run_all_tests, tests_failed } from "./test_runner";
+import { count_new_tests } from "./test_stats";
 
 type workspace = { base: string; branch: string; worktree: string };
 type agent_state = "done" | "needs_input" | "blocked";
-type agent_status = { state: agent_state; summary: string; text: string };
+type agent_status = { state: agent_state; summary: string; text: string; remaining: string };
 
 // Files that must never be committed by an automated change, even if the model wrote them.
 const SENSITIVE_PATH = /(^|\/)\.env|\.pem$|\.key$|(^|\/)secrets?\//i;
@@ -71,14 +74,14 @@ export function parse_status(text: string): agent_status {
   const body = text.replace(STATUS_LINE, "").trim();
   if (match) {
     try {
-      const parsed = JSON.parse(match[1]) as { state?: string; summary?: string };
+      const parsed = JSON.parse(match[1]) as { state?: string; summary?: string; remaining?: string };
       const state: agent_state = parsed.state === "needs_input" || parsed.state === "blocked" ? parsed.state : "done";
-      return { state, summary: as_text(parsed.summary, 300), text: body };
+      return { state, summary: as_text(parsed.summary, 300), text: body, remaining: as_text(parsed.remaining, 600) };
     } catch {
       // fall through to the guess below
     }
   }
-  return { state: /\?\s*$/.test(body) ? "needs_input" : "done", summary: "", text: body };
+  return { state: /\?\s*$/.test(body) ? "needs_input" : "done", summary: "", text: body, remaining: "" };
 }
 
 // Everything you write or click in the chat arrives here. The server reads it every second while it works or waits.
@@ -115,7 +118,9 @@ function open_run(item: project, task: task_item) {
   // Pauses the job until you answer or click.
   const wait_for_user = async (why: pr_wait, message: string) => {
     await update_job(item.id, task.id, { status: "needs_input", waiting_for: why, message: message.slice(0, 1500) });
-    notify(why === "blocked" ? "Task blocked" : why === "tests" ? "Tests failing" : "Needs your input", `${task.title}: ${message}`, link);
+    const kind = why === "blocked" ? "blocked" : "needs_input";
+    emit_event({ kind, title: why === "blocked" ? "Task blocked" : why === "tests" ? "Tests failing" : "Needs your input", body: `${task.title}: ${message}`, project_id: item.id, task_id: task.id });
+    if (why === "blocked") await auto_move(item.id, task.id, "blocked", "Claude is blocked");
     const deadline = Date.now() + SESSION_WAIT_MS;
     for (;;) {
       await input.poll();
@@ -125,6 +130,7 @@ function open_run(item: project, task: task_item) {
       await sleep(INBOX_POLL_MS);
     }
     await update_job(item.id, task.id, { status: "running", waiting_for: null });
+    if (why === "blocked") await auto_move(item.id, task.id, "in_progress", "Unblocked, work continues", true);
   };
 
   // Waits for Claude to finish a turn, while still watching for the Stop button.
@@ -147,6 +153,9 @@ function open_run(item: project, task: task_item) {
     }
   };
 
+  // What Claude last said when it finished, kept for the Report button.
+  let last_done = { text: "", remaining: "" };
+
   // Sends a message and keeps talking until Claude says the work is done.
   const converse = async (active: claude_session, first: string): Promise<string> => {
     active.send(first);
@@ -158,7 +167,10 @@ function open_run(item: project, task: task_item) {
         active.send(typed.join("\n\n")); // written while Claude was busy: it reads that before anything else happens
         continue;
       }
-      if (status.state === "done") return status.summary || status.text.slice(0, 1200);
+      if (status.state === "done") {
+        last_done = { text: status.text || status.summary, remaining: status.remaining };
+        return status.summary || status.text.slice(0, 1200);
+      }
       await wait_for_user(status.state === "blocked" ? "blocked" : "input", status.summary || status.text.slice(-300));
       active.send(input.take_texts().join("\n\n"));
     }
@@ -174,26 +186,30 @@ function open_run(item: project, task: task_item) {
     }
   };
 
-  return { move, input, link, say, converse, wait_for_user, events, flush: () => chain };
+  return { move, input, link, say, converse, wait_for_user, events, flush: () => chain, last_done: () => last_done };
 }
 
 // Runs every step in order and records each one, so the UI can show exactly where it is.
 export async function run_pr_job(item: project, task: task_item, job_id: string): Promise<void> {
-  const { move, input, link, say, converse, wait_for_user, events, flush } = open_run(item, task);
+  const { move, input, link, say, converse, wait_for_user, events, flush, last_done } = open_run(item, task);
+  const extra_checks = item.tests?.commands ?? [];
+  const blocked_by_tests = item.tests?.gate === "block";
   let space: workspace | null = null;
   let session: claude_session | null = null;
 
   try {
     await move("preparing");
+    await update_job(item.id, task.id, { gate: item.tests?.gate ?? null });
     await start_chat(item.id, task.id, `Started on “${task.title}”.`);
-    notify("Pull request started", task.title, link);
+    emit_event({ kind: "working", title: "Working on it", body: task.title, project_id: item.id, task_id: task.id });
+    await auto_move(item.id, task.id, "in_progress", "Pull request started");
     await check_repo(item.folder_path);
     space = await one_at_a_time(item.folder_path, () => create_workspace(item.folder_path, task, job_id));
     await update_job(item.id, task.id, { branch: space.branch });
 
     await move("analyzing");
     session = start_claude_session(space.worktree, events, pc_folders(item));
-    const summary = await converse(session, build_agent_prompt(task));
+    const summary = await converse(session, build_agent_prompt(task, item.tests));
     await update_job(item.id, task.id, { message: summary });
 
     // Tests run on the finished change. Failures go back to Claude to fix; what still fails is your call.
@@ -201,20 +217,21 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
     for (let round = 0; ; round++) {
       await move("testing", "Running the project's tests");
       say("status", "Running the project's tests…");
-      report = await run_all_tests(space.worktree);
+      report = await run_all_tests(space.worktree, undefined, extra_checks);
       await update_job(item.id, task.id, { tests: report });
       say("tests", describe_report(report));
       if (!tests_failed(report)) break;
-      notify("Tests failed", task.title, link);
+      emit_event({ kind: "failed", title: "Tests failed", body: task.title, project_id: item.id, task_id: task.id });
       if (round < TEST_FIX_ROUNDS) {
         await move("coding", "Fixing failing tests");
         await converse(session, build_fix_prompt(describe_report(report)));
         continue;
       }
-      await wait_for_user("tests", "Tests still fail after Claude tried to fix them. Tell Claude what to do, open the PR anyway, or stop.");
+      await wait_for_user("tests", blocked_by_tests ? "Checks still fail after Claude tried to fix them. This project requires them to pass before anything is pushed. Tell Claude what to do, or stop." : "Tests still fail after Claude tried to fix them. Tell Claude what to do, open the PR anyway, or stop.");
       if (input.actions.includes("open_anyway")) {
         input.actions = [];
-        break;
+        if (!blocked_by_tests) break;
+        say("status", "Not opened: this project requires every check to pass first (Project settings, Tests).");
       }
       await converse(session, input.take_texts().join("\n\n"));
     }
@@ -226,16 +243,26 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
     await move("opening_pr");
     const pr_url = await open_pr(task, summary, space, report);
     say("status", `Draft pull request opened: ${pr_url}`);
-    await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: null, pr_url, finished_at: new Date().toISOString() });
-    notify("Pull request raised", `${task.title}: ready to review and merge`, link);
+    await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: null, pr_url, finished_at: new Date().toISOString(), report: await build_report(space, report, 1, last_done()) });
+    // The pull request is raised, so the task counts as done. Rework on it moves it back to in progress, then done again.
+    await auto_move(item.id, task.id, "done", "Pull request raised");
+    emit_event({ kind: "pr_raised", title: "Pull request raised", body: `${task.title}: ready to review and merge`, project_id: item.id, task_id: task.id, url: pr_url });
 
     session.close();
     session = null;
   } catch (error) {
     const message = (error as Error).message;
+    const unavailable = message === STOPPED ? null : as_unavailable(error);
+    if (unavailable) {
+      // Claude hit its limit or was signed out. The server keeps the job and starts it again from the beginning
+      // once Claude works, so nothing is marked failed.
+      say("status", `Paused: ${unavailable.message}. This starts again by itself when the limit resets or you switch account.`);
+      await update_job(item.id, task.id, { status: "queued", step: null, waiting_for: null, message: `Waiting for Claude: ${unavailable.message}`, finished_at: null });
+      throw unavailable;
+    }
     say("status", message === STOPPED ? STOPPED : `Stopped: ${message}`);
     await update_job(item.id, task.id, { status: "failed", waiting_for: null, message, finished_at: new Date().toISOString() });
-    if (message !== STOPPED) notify("Pull request failed", `${task.title}: ${message}`, link);
+    if (message !== STOPPED) emit_event({ kind: "failed", title: "Pull request failed", body: `${task.title}: ${message}`, project_id: item.id, task_id: task.id });
   } finally {
     session?.kill();
     await flush();
@@ -246,15 +273,20 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
 // You wrote in the chat after the pull request was opened. Claude starts again on the same branch, with the chat so far,
 // does what you asked, tests it, and pushes to the same pull request. The pull request stays "done" if anything goes wrong.
 export async function run_follow_up(item: project, task: task_item, pr: pr_job, job_id: string): Promise<void> {
-  const { move, input, say, converse, events, flush } = open_run(item, task);
+  const { move, input, say, converse, events, flush, last_done } = open_run(item, task);
+  const extra_checks = item.tests?.commands ?? [];
+  const blocked_by_tests = item.tests?.gate === "block";
   const branch = pr.branch;
   let space: workspace | null = null;
   let session: claude_session | null = null;
+  let typed: string[] = [];
+  let waiting_for_claude = false;
   try {
     if (!branch || !pr.pr_url) throw new Error("There is no pull request branch to continue on.");
     await move("preparing", "Picking up your message");
     await input.poll();
     if (!input.texts.length) return; // already handled by an earlier run
+    await auto_move(item.id, task.id, "in_progress", "Rework on the pull request started", true, true);
     await check_repo(item.folder_path);
     const worktree = path.join(get_data_dir(), "worktrees", job_id);
     const base = await one_at_a_time(item.folder_path, async () => {
@@ -266,23 +298,27 @@ export async function run_follow_up(item: project, task: task_item, pr: pr_job, 
 
     session = start_claude_session(worktree, events, pc_folders(item));
     const history = (await read_chat(item.id, task.id).catch(() => null))?.messages ?? [];
-    let typed = input.take_texts();
-    let first = build_follow_up_prompt(task, pr.pr_url, history, typed);
+    typed = input.take_texts();
+    let first = build_follow_up_prompt(task, pr.pr_url, history, typed, item.tests);
     while (typed.length) {
       await move("coding", "Working on your message");
       const summary = await converse(session, first);
       if (await git(worktree, "status", "--porcelain")) {
         await move("testing", "Running the project's tests");
         say("status", "Running the project's tests…");
-        let report = await run_all_tests(worktree);
-        if (tests_failed(report)) {
+        let report = await run_all_tests(worktree, undefined, extra_checks);
+        for (let round = 0; tests_failed(report) && round < TEST_FIX_ROUNDS; round++) {
           say("tests", describe_report(report));
           await move("coding", "Fixing failing tests");
           await converse(session, build_fix_prompt(describe_report(report)));
-          report = await run_all_tests(worktree);
+          report = await run_all_tests(worktree, undefined, extra_checks);
         }
         say("tests", describe_report(report));
         await update_job(item.id, task.id, { tests: report });
+        if (tests_failed(report) && blocked_by_tests) {
+          say("status", "Not pushed: some checks still fail, and this project requires every check to pass first. The changes from this round were not kept. Tell me what to change.");
+          break;
+        }
         await move("committing");
         await commit_changes(task, summary, space);
         await move("pushing");
@@ -290,22 +326,57 @@ export async function run_follow_up(item: project, task: task_item, pr: pr_job, 
         const preview = (await read_jobs(item.id))[task.id]?.preview;
         if (preview) await update_job(item.id, task.id, { preview: { ...preview, outdated: true } });
         say("status", tests_failed(report) ? "Pushed to the pull request, but some tests still fail." : "Pushed to the pull request.");
+        const rounds = ((await read_jobs(item.id))[task.id]?.report?.rounds ?? 1) + 1;
+        await update_job(item.id, task.id, { report: await build_report(space, report, rounds, last_done()) });
       }
       await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: null, finished_at: new Date().toISOString() });
+      await auto_move(item.id, task.id, "done", "Rework pushed to the pull request");
       await input.poll(); // written while this was finishing: handled now, in the same session
       typed = input.take_texts();
       first = typed.join("\n\n");
     }
   } catch (error) {
     const message = (error as Error).message;
+    const unavailable = message === STOPPED ? null : as_unavailable(error);
+    if (unavailable) {
+      // Your message goes back to be read again, and the server runs this follow-up once Claude works.
+      waiting_for_claude = true;
+      say("status", `Paused: ${unavailable.message}. Your message is kept and handled when the limit resets or you switch account.`);
+      await return_to_inbox(item.id, task.id, [...typed, ...input.take_texts()]);
+      throw unavailable;
+    }
     say("status", message === STOPPED ? STOPPED : `Could not finish that: ${message}`);
-    if (message !== STOPPED) notify("Follow-up failed", `${task.title}: ${message}`, `/projects/${item.id}`);
+    if (message !== STOPPED) emit_event({ kind: "failed", title: "Follow-up failed", body: `${task.title}: ${message}`, project_id: item.id, task_id: task.id });
   } finally {
     session?.kill();
     await flush();
-    await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: null });
+    await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: waiting_for_claude ? "Waiting for Claude to handle your message." : null });
+    await auto_move(item.id, task.id, "done", "Rework finished"); // the pull request is still open, so the task is done again whatever happened
     await clean_up(item.folder_path, space);
   }
+}
+
+// The numbers the Report shows about tests: created is read from the diff, the rest from each suite's own summary.
+export function build_test_stats(diff: string, tests: test_report): pr_test_stats {
+  const created = count_new_tests(diff);
+  const counted = tests.results.filter((result) => result.counts);
+  const sum = (key: "passed" | "failed" | "skipped") => counted.reduce((total, result) => total + (result.counts?.[key] ?? 0), 0);
+  return {
+    created: created.created, created_files: created.files.slice(0, 40),
+    passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped"),
+    counted: counted.length > 0 && counted.length === tests.results.filter((result) => result.status !== "skipped").length,
+    suites_passed: tests.results.filter((result) => result.status === "passed").length,
+    suites_failed: tests.results.filter((result) => result.status === "failed").length,
+  };
+}
+
+// What the Report button shows: what changed, what is left, which files. Written after every push.
+async function build_report(space: workspace, tests: test_report, rounds: number, said: { text: string; remaining: string }): Promise<pr_report> {
+  const files = (await git(space.worktree, "diff", "--name-only", `${space.base}...HEAD`).catch(() => "")).split(String.fromCharCode(10)).filter(Boolean).slice(0, 60);
+  const failing = tests.results.filter((result) => result.status === "failed").map((result) => result.name);
+  const remaining = [said.remaining.trim(), failing.length ? `Tests still failing: ${failing.join(", ")}.` : ""].filter(Boolean).join(" ");
+  const diff = await git(space.worktree, "diff", "--unified=0", `${space.base}...HEAD`).catch(() => "");
+  return { solution: said.text.slice(0, 2500), remaining: remaining.slice(0, 1200), files, rounds, tests: build_test_stats(diff, tests), updated_at: new Date().toISOString() };
 }
 
 async function commit_changes(task: task_item, plan: string, space: workspace): Promise<void> {

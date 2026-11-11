@@ -27,6 +27,12 @@ export async function update_project(project_id: string, change: Partial<project
   return all[index];
 }
 
+// Auto PR covers tasks assigned from the moment it is switched on, never the backlog; switching it off and on moves that moment.
+export async function set_auto_pr(project_id: string, enabled: boolean): Promise<project> {
+  const already = (await get_project(project_id)).auto_pr;
+  return update_project(project_id, { auto_pr: { enabled, since: enabled && already?.enabled ? already.since : new Date().toISOString() } });
+}
+
 export async function create_project(name: string, folder_path: string, description = "", logo: string | null = null): Promise<project> {
   const resolved = path.resolve(folder_path);
   const info = await stat(resolved).catch(() => null);

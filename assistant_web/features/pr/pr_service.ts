@@ -3,7 +3,8 @@ import { enqueue_job, list_queue_jobs, is_active_job, server_online } from "@/fe
 import { http_error } from "@/shared/route_helpers";
 import type { pr_job } from "@/shared/types";
 import { add_message } from "@/features/chat/chat_store";
-import { notify } from "@/shared/notify";
+import { emit_event } from "@/shared/events";
+import { auto_move } from "@/features/tasks/auto_status";
 import { git, gh } from "./command_runner";
 import { read_jobs, update_job } from "./pr_jobs";
 import { port_open, remove_preview, stop_process } from "./preview_runner";
@@ -52,7 +53,9 @@ export async function list_pr_jobs(project_id: string): Promise<Record<string, p
     if (job.type !== "create_pr" || job.project_id !== project_id || !is_active_job(job)) continue;
     const task_id = String(job.payload.task_id);
     if (jobs[task_id]?.status === "running" || jobs[task_id]?.status === "needs_input") continue;
-    jobs[task_id] = waiting_job(task_id, job.created_at, online);
+    const own = jobs[task_id];
+    const paused_note = own?.status === "queued" && own.message?.startsWith("Waiting for Claude") ? own.message : null; // keep "waiting for the limit"
+    jobs[task_id] = { ...waiting_job(task_id, job.created_at, online), ...(paused_note ? { message: paused_note } : {}) };
   }
   // A restart or reboot ends a preview without anyone being told, so ask it.
   for (const job of Object.values(jobs)) {
@@ -114,6 +117,7 @@ export async function merge_pr(project_id: string, task_id: string): Promise<pr_
   if (job.preview && !(await remove_preview(item.folder_path, job.preview))) {
     await add_message(project_id, task_id, "assistant", "status", `The preview folder could not be deleted because Windows still has it open. You can delete it by hand: ${job.preview.worktree}`).catch(() => undefined);
   }
-  notify("Pull request merged", `Merged into ${item.name}`, `/projects/${project_id}`);
+  emit_event({ kind: "merged", title: "Pull request merged", body: `Merged into ${item.name}`, project_id, task_id, url: job.pr_url });
+  if (await auto_move(project_id, task_id, "done", "Pull request merged")) emit_event({ kind: "done", title: "Task completed", body: `Merged into ${item.name}`, project_id, task_id, toast: false });
   return merged;
 }

@@ -1,6 +1,6 @@
 import { read_task_cache } from "@/features/projects/project_store";
 import { apply_edits_to_cache, read_task_edits } from "@/features/tasks/task_edits";
-import { request_refresh, update_task } from "@/features/tasks/task_service";
+import { request_refresh, undo_task, update_task } from "@/features/tasks/task_service";
 import { handle_route, http_error, read_body, require_text } from "@/shared/route_helpers";
 import type { task_source } from "@/shared/types";
 
@@ -30,6 +30,8 @@ export const POST = (request: Request) =>
 // Status, due day and completion day are edited by hand. Plane tasks are queued to update in Plane too; the rest stay local.
 export const PATCH = (request: Request) =>
   handle_route(request, async () => {
-    const task_id = require_text(new URL(request.url).searchParams.get("task_id"), "task_id", ID_MAX * 3);
+    const params = new URL(request.url).searchParams;
+    const task_id = require_text(params.get("task_id"), "task_id", ID_MAX * 3);
+    if (params.get("undo") === "1") return undo_task(project_id_of(request), task_id);
     return update_task(project_id_of(request), task_id, await read_body<Record<string, unknown>>(request));
   });

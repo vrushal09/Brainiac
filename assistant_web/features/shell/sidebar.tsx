@@ -107,12 +107,14 @@ export function Sidebar({ projects, current, pathname, collapsed, open, on_toggl
         <nav className="side_group" aria-label="Project">
           <p className="eyebrow">Project</p>
           <Side_link href={base} icon="tasks" label="Tasks" active={pathname === base} on_navigate={on_navigate} />
+          <Side_link href={`${base}/pulls`} icon="pull_request" label="Pull requests" active={pathname === `${base}/pulls`} on_navigate={on_navigate} />
           <Side_link href={`${base}/usage`} icon="usage" label="Usage" active={pathname === `${base}/usage`} on_navigate={on_navigate} />
         </nav>
         <nav className="side_group" aria-label="Manage">
           <p className="eyebrow">Manage</p>
           <Side_link href={`${base}/sources`} icon="link" label="Sources" active={pathname === `${base}/sources`} on_navigate={on_navigate} />
           <Side_link href={`${base}/build`} icon="settings" label="Build settings" active={pathname === `${base}/build`} on_navigate={on_navigate} />
+          <Side_link href={`${base}/tests`} icon="ok" label="Tests and reports" active={pathname === `${base}/tests`} on_navigate={on_navigate} />
         </nav>
       </div>
       <div className="side_foot">

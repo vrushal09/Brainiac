@@ -6,6 +6,7 @@ import type { queue_view } from "@/app/api/queue/route";
 import type { project, task_cache, task_edit, task_source } from "@/shared/types";
 
 const QUEUE_POLL_MS = 1500;
+const AUTO_RELOAD_MS = 30_000;
 
 // Slack and Plane when connected; otherwise the local sessions are the only source.
 export function active_sources(item: project): task_source[] {
@@ -14,6 +15,8 @@ export function active_sources(item: project): task_source[] {
   if (item.plane) connected.push("plane");
   return connected.length ? connected : ["sessions"];
 }
+
+export type undo_info = { count: number; at: string; source: "user" | "auto" | "undo"; note: string };
 
 export type sync_state = { status: "queued" | "running" | "failed"; message: string | null };
 
@@ -25,10 +28,15 @@ export function use_tasks(item: project, ready: boolean) {
   const [loaded, set_loaded] = useState(false);
   const [error, set_error] = useState("");
   const [dismissed, set_dismissed] = useState<string[]>([]);
+  const [history, set_history] = useState<Record<string, undo_info>>({});
   const started = useRef(new Set<string>());
   const seen_active = useRef(new Set<string>());
 
-  const load_tasks = useCallback(() => call_api<task_cache>(`/api/tasks?project_id=${item.id}`).then(set_cache).catch(() => undefined), [item.id]);
+  const load_history = useCallback(() => call_api<Record<string, undo_info>>(`/api/tasks/history?project_id=${item.id}`).then(set_history).catch(() => undefined), [item.id]);
+  const load_tasks = useCallback(() => {
+    void load_history();
+    return call_api<task_cache>(`/api/tasks?project_id=${item.id}`).then(set_cache).catch(() => undefined);
+  }, [item.id, load_history]);
   const load_queue = useCallback(() => call_api<queue_view>(`/api/queue?project_id=${item.id}`).then(set_queue).catch(() => undefined), [item.id]);
 
   // The server does the work, so the page only follows the queue: poll while a job is waiting or running, and reload the
@@ -75,21 +83,43 @@ export function use_tasks(item: project, ready: boolean) {
       try {
         const saved = await call_api<{ edit: task_edit; sync: unknown }>(`/api/tasks?project_id=${item.id}&task_id=${encodeURIComponent(task_id)}`, "PATCH", change);
         apply(saved.edit);
+        void load_history();
         if (saved.sync) await load_queue();
       } catch {
         void load_tasks();
       }
     },
+    [item.id, load_queue, load_tasks, load_history],
+  );
+
+  // Puts back what the last change replaced (also in Plane), then shows the restored task.
+  const undo = useCallback(
+    async (task_id: string) => {
+      try {
+        await call_api(`/api/tasks?project_id=${item.id}&task_id=${encodeURIComponent(task_id)}&undo=1`, "PATCH", {});
+        set_error("");
+        await Promise.all([load_tasks(), load_queue()]);
+      } catch (failure) {
+        set_error((failure as Error).message);
+      }
+    },
     [item.id, load_queue, load_tasks],
   );
 
+  // Automatic changes (a pull request opened or merged) happen on the server, so look for them now and then.
+  useEffect(() => {
+    const timer = setInterval(() => void load_tasks(), AUTO_RELOAD_MS);
+    return () => clearInterval(timer);
+  }, [load_tasks]);
+
   useEffect(() => {
     void load_queue();
+    void load_history();
     call_api<task_cache>(`/api/tasks?project_id=${item.id}`)
       .then(set_cache)
       .catch(() => set_cache({}))
       .finally(() => set_loaded(true));
-  }, [item.id, load_queue]);
+  }, [item.id, load_queue, load_history]);
 
   // First visit to a source analyses it automatically; later visits show the saved result.
   useEffect(() => {
@@ -117,5 +147,5 @@ export function use_tasks(item: project, ready: boolean) {
     set_dismissed((current) => [...current, ...failures.map((job) => job.id)]);
   };
 
-  return { cache, busy, loaded, refresh, edit_task, sync, notice, clear_notice, server_offline: waiting };
+  return { cache, busy, loaded, refresh, reload: load_tasks, edit_task, undo, history, sync, notice, clear_notice, server_offline: waiting };
 }

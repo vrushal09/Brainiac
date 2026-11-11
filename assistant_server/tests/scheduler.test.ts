@@ -44,3 +44,10 @@ test("a retry waits for its time", () => {
   const later = new Date(Date.now() + 60_000).toISOString();
   assert.equal(pick_startable([job("analyze", "p", "p:plane", { not_before: later })], idle(), limits, Date.now()).length, 0);
 });
+
+test("while Claude is paused, Claude jobs wait and Plane updates still run", () => {
+  const jobs = [job("create_pr", "repo", "repo:p1"), job("analyze", "repo", "repo:plane"), job("code_check", "repo", "repo"), job("sync_to_provider", "repo", "repo:t1"), job("preview", "repo", "repo:p2")];
+  const picked = pick_startable(jobs, idle(), limits, Date.now(), true);
+  assert.deepEqual(picked.map((item) => item.type), ["sync_to_provider", "preview"]);
+  assert.equal(pick_startable(jobs, idle(), limits, Date.now(), false).length, 5);
+});
