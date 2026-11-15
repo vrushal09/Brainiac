@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../api.dart';
-import '../menu.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import 'project_screen.dart';
 
-/// Home: the same list as the dashboard. One row per project, nothing to configure here. Tap one to open its tasks.
+/// Projects: one big name per project, with a plain line under it saying whether anything needs you.
 class ProjectsScreen extends StatelessWidget {
   const ProjectsScreen({super.key, required this.store});
   final AppStore store;
@@ -17,89 +17,63 @@ class ProjectsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Tok.of(context);
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        final projects = store.projects;
-        if (projects == null) {
-          return Center(child: store.error != null ? _Message(store.error!, onRetry: store.refreshProjects) : const CircularProgressIndicator());
-        }
-        if (projects.isEmpty) {
-          return _Message('No projects yet.\nCreate one to see every task you own in one place.', action: 'Create project', onRetry: () async => showProjectForm(context, store));
-        }
-        return RefreshIndicator(
-          color: t.text,
-          onRefresh: store.refreshProjects,
-          child: ListView.separated(
-            padding: const EdgeInsets.only(bottom: 24),
-            itemCount: projects.length + (store.error != null ? 1 : 0),
-            separatorBuilder: (_, __) => Divider(color: t.border),
-            itemBuilder: (context, i) {
-              if (store.error != null && i == 0) return _Banner(store.error!, store.refreshProjects);
-              final p = projects[i - (store.error != null ? 1 : 0)];
-              return _ProjectRow(store: store, project: p);
-            },
-          ),
-        );
-      },
+    return PageFrame(
+      header: AppHeader(title: 'My', titleGrey: 'projects', trailing: [SqButton(icon: Icons.add, dark: true, tooltip: 'Add a project', onTap: () => showProjectForm(context, store))]),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final projects = store.projects;
+          if (projects == null) {
+            return Center(child: store.error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(store.error!, textAlign: TextAlign.center, style: ts(15, c: t.text4))) : const CircularProgressIndicator());
+          }
+          return RefreshIndicator(
+            color: t.text,
+            onRefresh: store.refreshProjects,
+            child: ListView(padding: const EdgeInsets.only(bottom: 24), physics: const AlwaysScrollableScrollPhysics(), children: [
+              if (projects.isEmpty) const EmptyNote('No projects yet', icon: Icons.folder_outlined),
+              Rows(children: [for (final p in projects) _ProjectItem(store: store, project: p)]),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: PlainRow(icon: Icons.add, title: 'Add a project', onTap: () => showProjectForm(context, store), chevron: false)),
+            ]),
+          );
+        },
+      ),
     );
   }
 }
 
-class _ProjectRow extends StatelessWidget {
-  const _ProjectRow({required this.store, required this.project});
+class _ProjectItem extends StatelessWidget {
+  const _ProjectItem({required this.store, required this.project});
   final AppStore store;
   final ProjectBrief project;
 
   @override
   Widget build(BuildContext context) {
     final t = Tok.of(context);
+    final p = project;
     return InkWell(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(store: store, projectId: project.id))),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ProjectAvatar(api: store.api, projectId: project.id, name: project.name, hasLogo: project.hasLogo, size: 44),
-          const SizedBox(width: 12),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProjectScreen(store: store, projectId: p.id))),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: t.border))),
+        child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w600)),
-              if (project.description.isNotEmpty) Text(project.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                if (project.needsYou > 0) Tag('${project.needsYou} need${project.needsYou == 1 ? 's' : ''} you', brandOrange, icon: Icons.priority_high),
-                if (project.working > 0) Tag('${project.working} working', brandSky, icon: Icons.bolt),
-                if (!project.setupDone) Tag('Finish setup on your computer', t.bgTertiary),
-                Text('${project.mine} to do', style: GoogleFonts.poppins(fontSize: 12, color: t.text4, height: 1.6)),
+              Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(32, w: FontWeight.w600, c: t.text, ls: -0.05, h: 1.05)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (p.needsYou > 0) StateLine(TaskState.needs, label: p.needsYou == 1 ? '1 needs you' : '${p.needsYou} need you') else StateLine(TaskState.ready, label: 'All good'),
+                if (p.working > 0) Text('·  ${p.working} working', style: ts(14, c: t.text4)),
               ]),
             ]),
           ),
-          AppMenu(
-            tooltip: 'Project options',
-            items: [
-              MenuAction('Edit', Icons.edit_outlined, () => showProjectForm(context, store, existing: project)),
-              MenuAction('Delete', Icons.delete_outline, () => _confirmDelete(context), destructive: true),
-            ],
-          ),
+          Icon(Icons.chevron_right, color: t.text4),
         ]),
       ),
     );
   }
-
-  Future<void> _confirmDelete(BuildContext context) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Delete ${project.name}?'),
-        content: const Text('This removes the project from the Assistant, and its saved tasks and chats. Your code folder is not touched.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete'))],
-      ),
-    );
-    if (yes == true && context.mounted) toast(context, await store.deleteProject(project.id) ?? 'Project deleted');
-  }
 }
 
-/// New project or edit: name and description. The folder is chosen on the computer (its own folder dialog opens there).
 Future<void> showProjectForm(BuildContext context, AppStore store, {ProjectBrief? existing}) {
   return showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => _ProjectForm(store: store, existing: existing));
 }
@@ -176,9 +150,9 @@ class _ProjectFormState extends State<_ProjectForm> {
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(creating ? 'New project' : 'Edit project', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w600)),
+          Text(creating ? 'New project' : 'Edit project', style: GoogleFonts.interTight(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text(creating ? 'A project is one folder of code. The Assistant gathers its tasks in one place.' : 'Name and description.', style: GoogleFonts.poppins(fontSize: 13, color: t.text4)),
+          Text(creating ? 'A project is one folder of code. The Assistant gathers its tasks in one place.' : 'Name and description.', style: GoogleFonts.interTight(fontSize: 13, color: t.text4)),
           const SizedBox(height: 16),
           TextField(controller: _name, maxLength: 60, textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder())),
           const SizedBox(height: 8),
@@ -191,51 +165,11 @@ class _ProjectFormState extends State<_ProjectForm> {
               onPressed: _picking ? null : _pick,
             ),
           ],
-          if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: GoogleFonts.poppins(fontSize: 13, color: t.errorText))),
+          if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: GoogleFonts.interTight(fontSize: 13, color: t.errorText))),
           const SizedBox(height: 16),
           SizedBox(width: double.infinity, child: FilledButton(onPressed: ok ? _save : null, child: Text(_saving ? 'Saving' : (creating ? 'Create project' : 'Save')))),
         ]),
       ),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text, {this.onRetry, this.action = 'Try again'});
-  final String text;
-  final Future<void> Function()? onRetry;
-  final String action;
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(text, textAlign: TextAlign.center, style: GoogleFonts.poppins(fontSize: 14, color: Tok.of(context).text3)),
-            if (onRetry != null) Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(onPressed: onRetry, child: Text(action))),
-          ]),
-        ),
-      );
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner(this.text, this.onRetry);
-  final String text;
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Tok.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-      decoration: BoxDecoration(color: t.errorBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.errorBorder)),
-      child: Row(children: [
-        Icon(Icons.error_outline, size: 16, color: t.errorText),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text, style: GoogleFonts.poppins(fontSize: 13, color: t.errorText))),
-        TextButton(onPressed: onRetry, child: const Text('Retry')),
-      ]),
     );
   }
 }

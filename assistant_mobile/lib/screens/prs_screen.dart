@@ -9,6 +9,7 @@ import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../see_build.dart';
 import 'report_screen.dart';
 
 /// Every pull request of the project's repository, whoever raised it and from whichever branch, with a Merge button on the
@@ -74,17 +75,11 @@ class _PrsScreenState extends State<PrsScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReportScreen(store: widget.store, projectId: widget.projectId, taskId: id)));
   }
 
-  // See build: starts it on the computer, then opens the report, which shows the progress and the button to open it.
+  // See build: starts it on the computer if needed, waits, opens it there, and shows the computer's screen.
   Future<void> _build(RepoPr pr) async {
     final id = pr.taskId;
     if (id == null) return;
-    final failure = await widget.store.previewStart(widget.projectId, id);
-    if (!mounted) return;
-    if (failure != null) {
-      toast(context, failure);
-      return;
-    }
-    _report(pr);
+    await seeBuildOnPc(context, widget.store, widget.projectId, id);
   }
 
   Future<void> _merge(RepoPr pr) async {
@@ -96,14 +91,14 @@ class _PrsScreenState extends State<PrsScreen> {
         builder: (c, setLocal) => AlertDialog(
           title: Text('Merge #${pr.number}?'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(pr.title, style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500)),
+            Text(pr.title, style: GoogleFonts.interTight(fontSize: 14, fontWeight: FontWeight.w500)),
             const SizedBox(height: 4),
-            Text('${pr.branch} → ${pr.base}  ·  ${pr.author}', style: GoogleFonts.poppins(fontSize: 12)),
-            if (failing) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Some checks are failing on this pull request.', style: GoogleFonts.poppins(fontSize: 13, color: Tok.of(context).errorText))),
-            if (!pr.mine) Padding(padding: const EdgeInsets.only(top: 8), child: Text('This was raised by ${pr.author}, not by the Assistant.', style: GoogleFonts.poppins(fontSize: 12))),
+            Text('${pr.branch} → ${pr.base}  ·  ${pr.author}', style: GoogleFonts.interTight(fontSize: 12)),
+            if (failing) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Some checks are failing on this pull request.', style: GoogleFonts.interTight(fontSize: 13, color: Tok.of(context).errorText))),
+            if (!pr.mine) Padding(padding: const EdgeInsets.only(top: 8), child: Text('This was raised by ${pr.author}, not by the Assistant.', style: GoogleFonts.interTight(fontSize: 12))),
             const SizedBox(height: 8),
             for (final m in const [('merge', 'Merge commit'), ('squash', 'Squash and merge'), ('rebase', 'Rebase and merge')])
-              RadioListTile<String>(contentPadding: EdgeInsets.zero, dense: true, value: m.$1, groupValue: method, title: Text(m.$2, style: GoogleFonts.poppins(fontSize: 13)), onChanged: (v) => setLocal(() => method = v ?? 'merge')),
+              RadioListTile<String>(contentPadding: EdgeInsets.zero, dense: true, value: m.$1, groupValue: method, title: Text(m.$2, style: GoogleFonts.interTight(fontSize: 13)), onChanged: (v) => setLocal(() => method = v ?? 'merge')),
           ]),
           actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(failing ? 'Merge anyway' : 'Merge'))],
         ),
@@ -122,7 +117,7 @@ class _PrsScreenState extends State<PrsScreen> {
     final prs = _prs;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Pull requests', style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.w600)),
+        title: Text('Pull requests', style: GoogleFonts.interTight(fontSize: 17, fontWeight: FontWeight.w600)),
         bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(color: t.border)),
         actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: () => _load(fresh: true))],
       ),
@@ -131,13 +126,13 @@ class _PrsScreenState extends State<PrsScreen> {
         Align(alignment: Alignment.centerLeft, child: Pills<bool>(values: const [false, true], selected: _finished, label: (f) => f ? 'Merged and closed' : 'Open', onTap: _switch)),
         Expanded(
           child: prs == null
-              ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: GoogleFonts.poppins(color: t.errorText))) : const CircularProgressIndicator())
+              ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: GoogleFonts.interTight(color: t.errorText))) : const CircularProgressIndicator())
               : RefreshIndicator(
                   color: t.text,
                   onRefresh: () => _load(fresh: true),
                   child: ListView(children: [
-                    if (_error != null) Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: GoogleFonts.poppins(fontSize: 13, color: t.errorText))),
-                    if (prs.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text('No pull requests', style: GoogleFonts.poppins(color: t.text4)))),
+                    if (_error != null) Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: GoogleFonts.interTight(fontSize: 13, color: t.errorText))),
+                    if (prs.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text('No pull requests', style: GoogleFonts.interTight(color: t.text4)))),
                     for (final pr in prs) ...[_PrTile(pr: pr, onMerge: () => _merge(pr), onReport: () => _report(pr), onBuild: () => _build(pr)), Divider(color: t.border)],
                   ]),
                 ),
@@ -167,16 +162,16 @@ class _PrTile extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('#${pr.number} ${pr.title}', maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500)),
+              Text('#${pr.number} ${pr.title}', maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.interTight(fontSize: 14, fontWeight: FontWeight.w500)),
               const SizedBox(height: 4),
-              Text('${pr.branch} → ${pr.base}  ·  ${pr.author}  ·  ${ago(pr.updatedAt)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
+              Text('${pr.branch} → ${pr.base}  ·  ${pr.author}  ·  ${ago(pr.updatedAt)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
               const SizedBox(height: 6),
               Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Tag(state, stateColor),
                 if (pr.mine) const Tag('Raised by Assistant', brandSky),
-                if (pr.isOpen) Text(checks, style: GoogleFonts.poppins(fontSize: 12, color: pr.checks == 'failing' ? t.errorText : t.text4)),
-                if (pr.isOpen && pr.mergeable == 'no') Text('Has conflicts', style: GoogleFonts.poppins(fontSize: 12, color: t.errorText)),
-                if (pr.isOpen && pr.files > 0) Text('${pr.files} files  +${pr.additions} -${pr.deletions}', style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
+                if (pr.isOpen) Text(checks, style: GoogleFonts.interTight(fontSize: 12, color: pr.checks == 'failing' ? t.errorText : t.text4)),
+                if (pr.isOpen && pr.mergeable == 'no') Text('Has conflicts', style: GoogleFonts.interTight(fontSize: 12, color: t.errorText)),
+                if (pr.isOpen && pr.files > 0) Text('${pr.files} files  +${pr.additions} -${pr.deletions}', style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
               ]),
             ]),
           ),

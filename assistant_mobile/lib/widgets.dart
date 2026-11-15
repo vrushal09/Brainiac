@@ -41,7 +41,7 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: statusColor(status, t), borderRadius: BorderRadius.circular(6), border: todo ? Border.all(color: t.border) : null),
-      child: Text(label ?? statusLabels[status] ?? status, style: GoogleFonts.poppins(color: todo ? t.text2 : Colors.black, fontSize: 12, fontWeight: FontWeight.w500)),
+      child: Text(label ?? statusLabels[status] ?? status, style: GoogleFonts.interTight(color: todo ? t.text2 : Colors.black, fontSize: 12, fontWeight: FontWeight.w500)),
     );
   }
 }
@@ -59,7 +59,7 @@ class Tag extends StatelessWidget {
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[Icon(icon, size: 12, color: Colors.black), const SizedBox(width: 4)],
-          Text(text, style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.black)),
+          Text(text, style: GoogleFonts.interTight(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.black)),
         ]),
       );
 }
@@ -95,7 +95,7 @@ class _ProjectAvatarState extends State<ProjectAvatar> {
       height: widget.size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(widget.size * 0.28)),
-      child: Text(widget.name.isEmpty ? '?' : widget.name.characters.first.toUpperCase(), style: GoogleFonts.poppins(fontSize: widget.size * 0.45, fontWeight: FontWeight.w600, color: Colors.black)),
+      child: Text(widget.name.isEmpty ? '?' : widget.name.characters.first.toUpperCase(), style: GoogleFonts.interTight(fontSize: widget.size * 0.45, fontWeight: FontWeight.w600, color: Colors.black)),
     );
     final logo = _logo;
     if (logo == null) return letter;
@@ -116,7 +116,7 @@ class MarkdownText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Tok.of(context);
-    final base = GoogleFonts.poppins(fontSize: fontSize, height: 1.45, color: color ?? t.text);
+    final base = GoogleFonts.interTight(fontSize: fontSize, height: 1.45, color: color ?? t.text);
     final mono = GoogleFonts.robotoMono(fontSize: fontSize - 1.5, color: color ?? t.text);
     return MarkdownBody(
       data: data,

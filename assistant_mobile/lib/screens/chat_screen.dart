@@ -7,6 +7,7 @@ import '../api.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../voice.dart';
 import '../widgets.dart';
 
@@ -150,31 +151,24 @@ class _ChatScreenState extends State<ChatScreen> {
     final pr = _pr;
     final running = pr?.active == true;
     final typing = _isTyping(pr);
-    final lastAssistant = _messages.lastWhere((m) => m.role == 'assistant', orElse: () => ChatMessage(id: '', role: 'assistant', kind: 'text', text: '', at: DateTime.now()));
     final hasText = _input.text.trim().isNotEmpty;
     final items = _withDays(_messages);
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w600)),
-          Text(typing ? (lastAssistant.kind == 'tool' ? 'working…' : 'typing…') : (pr?.label ?? ''), style: GoogleFonts.poppins(fontSize: 11, fontStyle: typing ? FontStyle.italic : FontStyle.normal, color: pr?.needsYou == true ? t.errorText : (typing ? brandViolet : t.text4))),
-        ]),
-        bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(color: t.border)),
-        actions: [
-          IconButton(
-            tooltip: _speaker.autoRead ? 'Read aloud is on' : 'Read aloud is off',
-            icon: Icon(_speaker.autoRead ? Icons.volume_up : Icons.volume_off_outlined),
-            onPressed: () => _speaker.setAutoRead(!_speaker.autoRead),
-          ),
-          if (running) TextButton(onPressed: () => _action('stop'), child: const Text('Stop')),
-        ],
-      ),
+      backgroundColor: t.bg,
       body: Column(children: [
-        if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: GoogleFonts.poppins(fontSize: 13, color: t.errorText))),
+        AppHeader(
+          back: true,
+          pill: widget.title,
+          pillColor: pr?.needsYou == true ? brandOrange : (typing || running ? brandYellow : null),
+          trailing: [
+            SqButton(icon: _speaker.autoRead ? Icons.volume_up : Icons.volume_off_outlined, tooltip: _speaker.autoRead ? 'Read aloud is on' : 'Read aloud is off', onTap: () => _speaker.setAutoRead(!_speaker.autoRead)),
+            if (running) SqButton(icon: Icons.stop, dark: true, tooltip: 'Stop', onTap: () => _action('stop')),
+          ],
+        ),
+        if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: GoogleFonts.interTight(fontSize: 13, color: t.errorText))),
         Expanded(
           child: _messages.isEmpty
-              ? Center(child: Text('No messages yet.', style: GoogleFonts.poppins(color: t.text4)))
+              ? Center(child: Text('No messages yet.', style: GoogleFonts.interTight(color: t.text4)))
               : ListView.builder(
                   controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -205,8 +199,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     minLines: 1,
                     maxLines: 5,
                     textCapitalization: TextCapitalization.sentences,
-                    style: GoogleFonts.poppins(fontSize: 14),
-                    decoration: InputDecoration(border: InputBorder.none, hintText: _listening ? 'Listening…' : (pr?.needsYou == true ? 'Answer Claude…' : 'Message Claude'), hintStyle: GoogleFonts.poppins(fontSize: 14, color: t.text4)),
+                    style: GoogleFonts.interTight(fontSize: 14),
+                    decoration: InputDecoration(border: InputBorder.none, hintText: _listening ? 'Listening…' : (pr?.needsYou == true ? 'Answer Claude…' : 'Message Claude'), hintStyle: GoogleFonts.interTight(fontSize: 14, color: t.text4)),
                   ),
                 ),
               ),
@@ -259,7 +253,7 @@ class _DayChip extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 10),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         decoration: BoxDecoration(color: t.bgTertiary, borderRadius: BorderRadius.circular(8)),
-        child: Text(text, style: GoogleFonts.poppins(fontSize: 11, color: t.text3)),
+        child: Text(text, style: GoogleFonts.interTight(fontSize: 11, color: t.text3)),
       ),
     );
   }
@@ -273,7 +267,7 @@ class _SystemLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 8),
-        child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: GoogleFonts.poppins(fontSize: 11, color: Tok.of(context).text4)),
+        child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: GoogleFonts.interTight(fontSize: 11, color: Tok.of(context).text4)),
       );
 }
 
@@ -341,11 +335,11 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.86),
         decoration: BoxDecoration(color: mine ? t.text : (m.kind == 'tests' ? t.bgSecondary : t.bgTertiary), borderRadius: radius, border: m.kind == 'tests' ? Border.all(color: t.border) : null),
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-          Align(alignment: Alignment.centerLeft, child: mine ? SelectableText(m.text, style: GoogleFonts.poppins(fontSize: 14, height: 1.4, color: t.bg)) : MarkdownText(m.text)),
+          Align(alignment: Alignment.centerLeft, child: mine ? SelectableText(m.text, style: GoogleFonts.interTight(fontSize: 14, height: 1.4, color: t.bg)) : MarkdownText(m.text)),
           const SizedBox(height: 2),
           Row(mainAxisSize: MainAxisSize.min, children: [
             if (!mine) InkWell(onTap: onSpeak, child: Padding(padding: const EdgeInsets.only(right: 8), child: Icon(speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined, size: 16, color: t.text4))),
-            Text(time, style: GoogleFonts.poppins(fontSize: 10, color: mine ? t.bg.withValues(alpha: 0.6) : t.text4)),
+            Text(time, style: GoogleFonts.interTight(fontSize: 10, color: mine ? t.bg.withValues(alpha: 0.6) : t.text4)),
             if (mine) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(read ? Icons.done_all : Icons.done, size: 14, color: read ? brandSky : t.bg.withValues(alpha: 0.6))),
           ]),
         ]),

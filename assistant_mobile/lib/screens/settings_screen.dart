@@ -116,13 +116,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Widget h(String text, String sub) => Padding(
           padding: const EdgeInsets.only(top: 24, bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(text, style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w600)),
+            Text(text, style: GoogleFonts.interTight(fontSize: 16, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
-            Text(sub, style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
+            Text(sub, style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
           ]),
         );
     return Scaffold(
-      appBar: AppBar(title: Text('Settings', style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.w600)), bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(color: t.border))),
+      appBar: AppBar(title: Text('Settings', style: GoogleFonts.interTight(fontSize: 17, fontWeight: FontWeight.w600)), bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(color: t.border))),
       body: s == null
           ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)) : const CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
@@ -144,15 +144,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 12),
               TextField(controller: _checks, minLines: 2, maxLines: 6, decoration: const InputDecoration(labelText: 'Checks that must pass (optional)', hintText: 'npm run lint', alignLabelWithHint: true, border: OutlineInputBorder(), helperText: 'One command per line, run together with the project\'s tests')),
               const SizedBox(height: 12),
-              Text('When a check fails', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w500, color: t.text4)),
+              Text('When a check fails', style: GoogleFonts.interTight(fontSize: 12, fontWeight: FontWeight.w500, color: t.text4)),
               const SizedBox(height: 6),
               SegmentedButton<String>(
                 segments: const [ButtonSegment(value: 'block', label: Text('Block')), ButtonSegment(value: 'warn', label: Text('Warn'))],
                 selected: {_gate},
                 onSelectionChanged: (v) => setState(() => _gate = v.first),
               ),
-              Padding(padding: const EdgeInsets.only(top: 4), child: Text(_gate == 'block' ? 'Nothing is committed, pushed or raised until every check passes.' : 'Failures are shown and you may open the pull request anyway.', style: GoogleFonts.poppins(fontSize: 12, color: t.text4))),
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('Claude writes tests for what it builds', style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500)), value: _requireTests, onChanged: (v) => setState(() => _requireTests = v)),
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text(_gate == 'block' ? 'Nothing is committed, pushed or raised until every check passes.' : 'Failures are shown and you may open the pull request anyway.', style: GoogleFonts.interTight(fontSize: 12, color: t.text4))),
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('Claude writes tests for what it builds', style: GoogleFonts.interTight(fontSize: 14, fontWeight: FontWeight.w500)), value: _requireTests, onChanged: (v) => setState(() => _requireTests = v)),
               Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _busy.isEmpty ? _saveTests : null, child: Text(_busy == 'tests' ? 'Saving' : 'Save test settings'))),
               const Divider(height: 40),
               h('Reports to Slack', 'Paste a Slack incoming webhook address. The Report screen then posts to that channel when you tap Slack.'),

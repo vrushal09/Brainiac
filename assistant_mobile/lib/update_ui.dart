@@ -46,8 +46,8 @@ class UpdateBanner extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(ready ? 'Update ready to install' : 'New update detected', style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
-                          Text('Please update your app · build ${release.build}', style: GoogleFonts.poppins(fontSize: 12, color: Colors.white70)),
+                          Text(ready ? 'Update ready to install' : 'New update detected', style: GoogleFonts.interTight(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                          Text('Please update your app · build ${release.build}', style: GoogleFonts.interTight(fontSize: 12, color: Colors.white70)),
                         ]),
                       ),
                       FilledButton(
@@ -126,7 +126,7 @@ class _UpdateSheet extends StatelessWidget {
       builder: (context, _) {
         final release = controller.latest;
         if (release == null) {
-          return Padding(padding: const EdgeInsets.all(32), child: Text('You are up to date.', textAlign: TextAlign.center, style: GoogleFonts.poppins(fontSize: 15)));
+          return Padding(padding: const EdgeInsets.all(32), child: Text('You are up to date.', textAlign: TextAlign.center, style: GoogleFonts.interTight(fontSize: 15)));
         }
         final phase = controller.phase;
         final downloading = phase == UpdatePhase.downloading;
@@ -142,11 +142,11 @@ class _UpdateSheet extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               _Ring(progress: downloading ? controller.progress : (phase == UpdatePhase.ready ? 1 : null), failed: phase == UpdatePhase.failed),
               const SizedBox(height: 12),
-              Text(label, style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w600)),
+              Text(label, style: GoogleFonts.interTight(fontSize: 18, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
-              Text('You have build $kBuildNumber · new version ${release.version}${release.size > 0 ? ' · ${_megabytes(release.size)}' : ''}', style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
+              Text('You have build $kBuildNumber · new version ${release.version}${release.size > 0 ? ' · ${_megabytes(release.size)}' : ''}', style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
               if (controller.error != null)
-                Padding(padding: const EdgeInsets.fromLTRB(24, 10, 24, 0), child: Text(controller.error!, textAlign: TextAlign.center, style: GoogleFonts.poppins(fontSize: 12, color: t.errorText))),
+                Padding(padding: const EdgeInsets.fromLTRB(24, 10, 24, 0), child: Text(controller.error!, textAlign: TextAlign.center, style: GoogleFonts.interTight(fontSize: 12, color: t.errorText))),
               const SizedBox(height: 14),
               Flexible(child: _Changelog(releases: controller.pending)),
               Padding(
@@ -236,10 +236,10 @@ class _Changelog extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 6, bottom: 6),
             child: Row(children: [
-              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: brandViolet.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)), child: Text('Build ${r.build}', style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600, color: brandViolet))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: brandViolet.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)), child: Text('Build ${r.build}', style: GoogleFonts.interTight(fontSize: 12, fontWeight: FontWeight.w600, color: brandViolet))),
               const SizedBox(width: 8),
-              Text(r.version, style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
-              if (r.builtAt != null) Text('  ·  ${r.builtAt!.day}/${r.builtAt!.month}/${r.builtAt!.year}', style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
+              Text(r.version, style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
+              if (r.builtAt != null) Text('  ·  ${r.builtAt!.day}/${r.builtAt!.month}/${r.builtAt!.year}', style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
             ]),
           ),
           for (final note in r.notes)
@@ -252,7 +252,7 @@ class _Changelog extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Padding(padding: const EdgeInsets.only(top: 7, right: 8), child: Container(width: 5, height: 5, decoration: const BoxDecoration(shape: BoxShape.circle, color: brandMint))),
-                  Expanded(child: Text(note, style: GoogleFonts.poppins(fontSize: 13, color: t.text2))),
+                  Expanded(child: Text(note, style: GoogleFonts.interTight(fontSize: 13, color: t.text2))),
                 ]),
               ),
             ),
@@ -279,9 +279,9 @@ Future<void> showWhatsNew(BuildContext context, List<AppRelease> releases) => sh
               child: Container(width: 72, height: 72, decoration: const BoxDecoration(shape: BoxShape.circle, color: brandMint), child: const Icon(Icons.check_rounded, size: 44, color: Colors.black)),
             ),
             const SizedBox(height: 12),
-            Text('Updated to build ${releases.first.build}', style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w600)),
+            Text('Updated to build ${releases.first.build}', style: GoogleFonts.interTight(fontSize: 18, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
-            Text("Here is what's new", style: GoogleFonts.poppins(fontSize: 12, color: Tok.of(context).text4)),
+            Text("Here is what's new", style: GoogleFonts.interTight(fontSize: 12, color: Tok.of(context).text4)),
             const SizedBox(height: 14),
             Flexible(child: _Changelog(releases: releases)),
             Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12), child: SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Got it')))),

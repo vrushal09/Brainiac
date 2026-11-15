@@ -1,21 +1,20 @@
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'api.dart';
 import 'background.dart';
 import 'config.dart';
-import 'menu.dart';
 import 'notifier.dart';
-import 'screens/activity_screen.dart';
-import 'screens/chat_screen.dart';
+import 'screens/app_settings_screen.dart';
 import 'screens/projects_screen.dart';
 import 'screens/screen_screen.dart';
-import 'screens/working_screen.dart';
+import 'screens/task_screen.dart';
+import 'screens/today_screen.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'update.dart';
 import 'update_ui.dart';
+import 'ui.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
@@ -70,7 +69,8 @@ class _HomeState extends State<Home> {
   final Api _api = Api();
   late final AppStore _store = AppStore(_api)..start();
   late final UpdateController _update = UpdateController(_api)..start();
-  int _tab = 0;
+  final ValueNotifier<int> _tab = ValueNotifier(0);
+  final GlobalKey<NavigatorState> _nav = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -91,6 +91,7 @@ class _HomeState extends State<Home> {
   void dispose() {
     _store.dispose();
     _update.dispose();
+    _tab.dispose();
     super.dispose();
   }
 
@@ -101,82 +102,68 @@ class _HomeState extends State<Home> {
     }
     final parts = payload.split('|');
     if (parts.length != 2 || !mounted) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(store: _store, projectId: parts[0], taskId: parts[1], title: 'Chat')));
+    openChat(context, _store, parts[0], parts[1], 'Chat');
+  }
+
+  void _openSettings() {
+    _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => AppSettingsScreen(store: _store, onCheckUpdates: () => showUpdateSheet(context, _update))));
+  }
+
+  void _goTo(int i) {
+    _nav.currentState?.popUntil((r) => r.isFirst);
+    _tab.value = i;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Tok.of(context);
-    const titles = ['Projects', 'Working', 'Activity'];
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(56),
-        child: Container(
-          decoration: BoxDecoration(color: t.bg, border: Border(bottom: BorderSide(color: t.border))),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(children: [
-                ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.asset('assets/icon.png', width: 28, height: 28)),
-                const SizedBox(width: 10),
-                Text(titles[_tab], style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w600)),
-                const Spacer(),
-                if (_tab == 0 && !_store.disconnected) IconButton(icon: const Icon(Icons.add, size: 22), tooltip: 'New project', onPressed: () => showProjectForm(context, _store)),
-                ListenableBuilder(
-                  listenable: _store,
-                  builder: (context, _) => AppMenu(
-                    icon: _store.disconnected ? Icons.link_off : Icons.link,
-                    tooltip: _store.disconnected ? 'Disconnected' : 'Connected',
-                    header: 'App build $kBuildVersion${kBuildCommit.isEmpty ? '' : ' ($kBuildCommit)'}${_store.webVersion == null ? '' : '  ·  Computer ${_store.webVersion}'}',
-                    items: [
-                      MenuAction('PC screen', Icons.desktop_windows_outlined, () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ScreenScreen(store: _store))), subtitle: 'See and control your computer'),
-                      const MenuAction.divider(),
-                      if (_store.disconnected) MenuAction('Connect', Icons.link, () => _store.setConnected(true)) else MenuAction('Disconnect', Icons.link_off, () => _store.setConnected(false), subtitle: 'Stop looking for the computer', destructive: true),
-                    ],
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
+      backgroundColor: t.bg,
+      resizeToAvoidBottomInset: false,
       body: Column(children: [
-        UpdateBanner(controller: _update),
-        ListenableBuilder(listenable: _store, builder: (context, _) => _ClaudeBanner(store: _store)),
         Expanded(
           child: ListenableBuilder(
             listenable: _store,
             builder: (context, _) => _store.disconnected
                 ? Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text('Disconnected', style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 4),
-                      Text('Not looking for your computer. No notifications.', style: GoogleFonts.poppins(fontSize: 13, color: t.text4)),
-                      const SizedBox(height: 16),
-                      FilledButton(onPressed: () => _store.setConnected(true), child: const Text('Connect')),
-                    ]),
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Disconnected', style: ts(32, w: FontWeight.w600, c: t.text, ls: -0.05)),
+                        const SizedBox(height: 8),
+                        Text('Not looking for your computer. No notifications.', textAlign: TextAlign.center, style: ts(16, c: t.text4, ls: 0)),
+                        const SizedBox(height: 24),
+                        BigButton(label: 'Connect', icon: Icons.link, onTap: () => _store.setConnected(true)),
+                      ]),
+                    ),
                   )
-                : IndexedStack(index: _tab, children: [ProjectsScreen(store: _store), WorkingScreen(store: _store), ActivityScreen(api: _api)]),
+                : NavigatorPopHandler(
+                    onPopWithResult: (_) => _nav.currentState?.maybePop(),
+                    child: Navigator(
+                      key: _nav,
+                      onGenerateRoute: (_) => MaterialPageRoute<void>(
+                        builder: (_) => ValueListenableBuilder<int>(
+                          valueListenable: _tab,
+                          builder: (context, tab, _) => IndexedStack(index: tab, children: [
+                            TodayScreen(store: _store, onSettings: _openSettings),
+                            ProjectsScreen(store: _store),
+                            ScreenScreen(store: _store, embedded: true),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ),
+        UpdateBanner(controller: _update),
+        ListenableBuilder(listenable: _store, builder: (context, _) => _ClaudeBanner(store: _store)),
+        if (!keyboard && !_store.disconnected)
+          ListenableBuilder(
+            listenable: Listenable.merge([_store, _tab]),
+            builder: (context, _) => NavPill(index: _tab.value, onTap: _goTo, badge: _store.needsYouTotal),
+          ),
       ]),
-      bottomNavigationBar: ListenableBuilder(
-        listenable: _store,
-        builder: (context, _) {
-          final working = _store.working.length;
-          final needsYou = _store.needsYouTotal;
-          Widget bolt(IconData icon) => Badge(isLabelVisible: working > 0, backgroundColor: needsYou > 0 ? brandOrange : brandViolet, textColor: needsYou > 0 ? Colors.black : Colors.white, label: Text(needsYou > 0 ? '$needsYou' : '$working'), child: Icon(icon));
-          return NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: [
-              const NavigationDestination(icon: Icon(Icons.folder_outlined), selectedIcon: Icon(Icons.folder), label: 'Projects'),
-              NavigationDestination(icon: bolt(Icons.bolt_outlined), selectedIcon: bolt(Icons.bolt), label: 'Working'),
-              const NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Activity'),
-            ],
-          );
-        },
-      ),
     );
   }
 }
@@ -192,20 +179,17 @@ class _ClaudeBanner extends StatelessWidget {
     final signedOut = claude.fix == 'login';
     final t = Tok.of(context);
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-      decoration: BoxDecoration(color: t.errorBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: t.errorBorder)),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(color: t.errorBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: t.errorBorder)),
       child: Row(children: [
-        Icon(Icons.link_off, size: 16, color: t.errorText),
-        const SizedBox(width: 8),
-        Expanded(child: Text(signedOut ? 'Claude is signed out' : 'Claude disconnected', style: GoogleFonts.poppins(fontSize: 13, color: t.errorText))),
-        OutlinedButton(
-          onPressed: () async {
-            final failure = await store.reconnectClaude(login: signedOut);
-            if (context.mounted && failure != null) toast(context, failure);
-          },
-          child: Text(signedOut ? 'Sign in again' : 'Reconnect'),
-        ),
+        Icon(Icons.link_off, size: 18, color: t.errorText),
+        const SizedBox(width: 10),
+        Expanded(child: Text(signedOut ? 'Claude is signed out' : 'Claude disconnected', style: ts(14, w: FontWeight.w600, c: t.errorText, ls: 0))),
+        RowButton(signedOut ? 'Sign in again' : 'Reconnect', color: brandOrange, onTap: () async {
+          final failure = await store.reconnectClaude(login: signedOut);
+          if (context.mounted && failure != null) toast(context, failure);
+        }),
       ]),
     );
   }

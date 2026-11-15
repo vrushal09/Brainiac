@@ -2,20 +2,20 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../api.dart';
-import '../menu.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../voice.dart';
 import '../widgets.dart';
 
 /// Your computer's screen on the phone. It is off until you start it here, starts view only, and ends by itself after
 /// 15 minutes. Tap = click, long press = right click, double tap = double click, drag = scroll (control mode).
 class ScreenScreen extends StatefulWidget {
-  const ScreenScreen({super.key, required this.store, this.startWithControl = false});
+  const ScreenScreen({super.key, required this.store, this.startWithControl = false, this.embedded = false});
+  final bool embedded; // true: it is the Computer tab, with the big title instead of a back button
   final AppStore store;
   final bool startWithControl; // See build: start at once, with control, so the build can be tapped through
 
@@ -29,6 +29,7 @@ class _ScreenScreenState extends State<ScreenScreen> {
   ScreenFrame? _frame;
   StreamSubscription<ScreenFrame>? _sub;
   Timer? _poll;
+  Timer? _clock;
   bool _starting = false;
   bool _keyboard = false;
   final _text = TextEditingController();
@@ -48,11 +49,15 @@ class _ScreenScreenState extends State<ScreenScreen> {
       _refresh();
     }
     _poll = Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && (_state?.on ?? false)) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    _clock?.cancel();
     _sub?.cancel();
     _voice.stop();
     _text.dispose();
@@ -182,42 +187,43 @@ class _ScreenScreenState extends State<ScreenScreen> {
     final t = Tok.of(context);
     final s = _state;
     final on = s?.on ?? false;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('PC screen', style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.w600)),
-        bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(color: t.border)),
-        actions: [
-          if (on) ...[
-            Center(child: Text(_left(s!.left), style: GoogleFonts.poppins(fontSize: 12, color: t.text4))),
-            AppMenu(tooltip: 'Screen options', items: [
-              MenuAction('Add 15 minutes', Icons.timer_outlined, () => _start(s.control), subtitle: 'Keeps the same mode'),
-              MenuAction('Sharp picture', Icons.high_quality_outlined, () => _send({'type': 'quality', 'width': 1400, 'quality': 70, 'fps': 5})),
-              MenuAction('Balanced picture', Icons.tune, () => _send({'type': 'quality', 'width': 1000, 'quality': 55, 'fps': 6})),
-              MenuAction('Fast picture', Icons.speed, () => _send({'type': 'quality', 'width': 640, 'quality': 40, 'fps': 8}), subtitle: 'Smaller, for a slow connection'),
-              const MenuAction.divider(),
-              MenuAction('Stop', Icons.stop_circle_outlined, _stop, destructive: true),
-            ]),
-          ],
-        ],
-      ),
-      body: s == null ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)) : const CircularProgressIndicator()) : (on ? _viewer(context, s) : _startCard(context)),
-    );
+    final header = widget.embedded ? const AppHeader(title: 'My', titleGrey: 'computer') : const AppHeader(back: true, pill: 'My computer');
+    Widget body;
+    if (s == null) {
+      body = Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: ts(15, c: t.text4))) : const CircularProgressIndicator());
+    } else if (on) {
+      body = _viewer(context, s);
+    } else {
+      body = _startCard(context);
+    }
+    Widget? dock;
+    if (s != null) {
+      dock = Dock(
+        safe: !widget.embedded,
+        child: on ? BigButton(label: 'Stop looking', icon: Icons.stop, color: brandOrange, onTap: _stop) : BigButton(label: 'Look at my computer', icon: Icons.visibility_outlined, busy: _starting, onTap: () => _start(false)),
+      );
+    }
+    return PageFrame(header: header, body: body, dock: dock);
   }
 
   Widget _startCard(BuildContext context) {
     final t = Tok.of(context);
-    return ListView(padding: const EdgeInsets.all(24), children: [
-      Icon(Icons.desktop_windows_outlined, size: 48, color: t.text4),
-      const SizedBox(height: 16),
-      Text('See your computer', style: GoogleFonts.poppins(fontSize: 20, fontWeight: FontWeight.w600)),
-      const SizedBox(height: 8),
-      Text('Shows your computer\'s main screen here, so you can check a build or anything else. It is off until you start it, and it ends by itself after 15 minutes. A message also appears on the computer when it starts.', style: GoogleFonts.poppins(fontSize: 14, color: t.text3, height: 1.5)),
-      const SizedBox(height: 24),
-      SizedBox(width: double.infinity, child: FilledButton.icon(icon: const Icon(Icons.visibility_outlined, size: 18), label: Text(_starting ? 'Starting' : 'View only'), onPressed: _starting ? null : () => _start(false))),
-      const SizedBox(height: 8),
-      SizedBox(width: double.infinity, child: OutlinedButton.icon(icon: const Icon(Icons.touch_app_outlined, size: 18), label: const Text('View and control'), onPressed: _starting ? null : () => _start(true))),
-      const SizedBox(height: 8),
-      Text('Control lets this phone click and type on the computer.', style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
+    return ListView(padding: const EdgeInsets.fromLTRB(18, 4, 18, 24), children: [
+      Container(
+        height: 190,
+        decoration: BoxDecoration(color: t.bgSecondary, borderRadius: BorderRadius.circular(26)),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.desktop_windows_outlined, size: 44, color: t.text),
+          const SizedBox(height: 10),
+          Text('Your computer', style: ts(20, w: FontWeight.w600, c: t.text)),
+          const SizedBox(height: 6),
+          const StateLine(TaskState.ready, label: 'On and ready'),
+        ]),
+      ),
+      const SizedBox(height: 26),
+      Text('See what your computer is doing', style: ts(32, w: FontWeight.w600, c: t.text, ls: -0.05, h: 1.1)),
+      const SizedBox(height: 12),
+      Text("Look at your computer's screen from here, any time. It closes by itself after 15 minutes, and your computer shows a message when it starts.", style: ts(17, c: t.text4, ls: -0.01, h: 1.4)),
     ]);
   }
 
@@ -227,53 +233,68 @@ class _ScreenScreenState extends State<ScreenScreen> {
     return Column(children: [
       Expanded(
         child: Container(
-          color: Colors.black,
+          margin: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+          decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(24)),
+          clipBehavior: Clip.antiAlias,
           alignment: Alignment.center,
           child: f == null
-              ? Column(mainAxisSize: MainAxisSize.min, children: [const CircularProgressIndicator(), const SizedBox(height: 12), Text('Waiting for the first picture…', style: GoogleFonts.poppins(fontSize: 13, color: Colors.white70))])
-              : LayoutBuilder(builder: (context, c) {
-                  return InteractiveScreen(
-                    frame: f,
-                    maxSize: Size(c.maxWidth, c.maxHeight),
-                    control: s.control,
-                    onTap: (p, box) => _send(_at('click', p, box, button: 'l')),
-                    onRight: (p, box) => _send(_at('click', p, box, button: 'r')),
-                    onDouble: (p, box) => _send(_at('dblclick', p, box)),
-                    onScroll: _scrolled,
-                  );
-                }),
-        ),
-      ),
-      Container(
-        color: t.bg,
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-        child: SafeArea(
-          top: false,
-          child: !s.control
-              ? Padding(padding: const EdgeInsets.all(8), child: Row(children: [const Icon(Icons.visibility_outlined, size: 16), const SizedBox(width: 8), Expanded(child: Text('View only. Stop and start again with control to click and type.', style: GoogleFonts.poppins(fontSize: 12, color: t.text4)))]))
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: [
-                      IconButton(tooltip: 'Keyboard', icon: Icon(_keyboard ? Icons.keyboard_hide_outlined : Icons.keyboard_outlined), onPressed: () => setState(() => _keyboard = !_keyboard)),
-                      for (final k in const [('Enter', 'enter'), ('Esc', 'esc'), ('Tab', 'tab'), ('Back', 'backspace'), ('Del', 'delete'), ('←', 'left'), ('↑', 'up'), ('↓', 'down'), ('→', 'right'), ('Home', 'home'), ('End', 'end'), ('PgUp', 'pageup'), ('PgDn', 'pagedown')])
-                        Padding(padding: const EdgeInsets.only(right: 4), child: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(44, 36), padding: const EdgeInsets.symmetric(horizontal: 10)), onPressed: () => _send({'type': 'key', 'key': k.$2}), child: Text(k.$1, style: GoogleFonts.poppins(fontSize: 12)))),
-                    ]),
-                  ),
-                  if (_keyboard)
-                    Row(children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _text,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _typeText(),
-                          decoration: InputDecoration(hintText: _listening ? 'Listening…' : 'Type or speak, then send', border: const OutlineInputBorder(), isDense: true, suffixIcon: IconButton(icon: Icon(_listening ? Icons.mic : Icons.mic_none, color: _listening ? brandOrange : null), onPressed: _dictate)),
+              ? Column(mainAxisSize: MainAxisSize.min, children: [const CircularProgressIndicator(), const SizedBox(height: 12), Text('Getting the first picture…', style: ts(14, c: Colors.white70, ls: 0))])
+              : Stack(children: [
+                  Positioned.fill(
+                    child: LayoutBuilder(builder: (context, c) {
+                      return Center(
+                        child: InteractiveScreen(
+                          frame: f,
+                          maxSize: Size(c.maxWidth, c.maxHeight),
+                          control: s.control,
+                          onTap: (p, box) => _send(_at('click', p, box, button: 'l')),
+                          onRight: (p, box) => _send(_at('click', p, box, button: 'r')),
+                          onDouble: (p, box) => _send(_at('dblclick', p, box)),
+                          onScroll: _scrolled,
                         ),
-                      ),
-                      IconButton(icon: const Icon(Icons.send), tooltip: 'Type on the computer', onPressed: _typeText),
-                    ]),
+                      );
+                    }),
+                  ),
+                  Positioned(left: 12, top: 12, child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: brandOrange, borderRadius: BorderRadius.circular(10)), child: Text('LIVE', style: ts(11, w: FontWeight.w700, c: Colors.white, ls: 0.04)))),
                 ]),
         ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Column(children: [
+          PlainRow(top: false, icon: Icons.touch_app_outlined, title: 'Let me click and type', subtitle: s.control ? 'Tap the screen to click' : 'You can only look right now', switchValue: s.control, onSwitch: _starting ? null : (v) => _start(v)),
+          if (s.control) ...[
+            Row(children: [
+              RowButton(_keyboard ? 'Hide keyboard' : 'Keyboard', icon: Icons.keyboard_outlined, color: t.bgTertiary, onTap: () => setState(() => _keyboard = !_keyboard)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    for (final k in const [('Enter', 'enter'), ('Esc', 'esc'), ('Tab', 'tab'), ('Back', 'backspace'), ('←', 'left'), ('↑', 'up'), ('↓', 'down'), ('→', 'right')])
+                      Padding(padding: const EdgeInsets.only(right: 6), child: RowButton(k.$1, color: t.bgSecondary, onTap: () => _send({'type': 'key', 'key': k.$2}))),
+                  ]),
+                ),
+              ),
+            ]),
+            if (_keyboard)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _typeText(),
+                      decoration: InputDecoration(hintText: _listening ? 'Listening…' : 'Type or speak, then send', border: const OutlineInputBorder(), isDense: true, suffixIcon: IconButton(icon: Icon(_listening ? Icons.mic : Icons.mic_none, color: _listening ? brandOrange : null), onPressed: _dictate)),
+                    ),
+                  ),
+                  IconButton(icon: const Icon(Icons.send), tooltip: 'Type on the computer', onPressed: _typeText),
+                ]),
+              ),
+          ],
+          Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Closes by itself in ${_left(s.left)}', style: ts(14, c: t.text4, ls: 0)))),
+        ]),
       ),
     ]);
   }

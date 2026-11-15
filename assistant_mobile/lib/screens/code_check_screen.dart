@@ -1,18 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../api.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 
-const _verdictLabel = {'done': 'Done in code', 'mostly_done': 'Mostly done', 'partly_done': 'Partly done', 'not_started': 'Not started', 'unclear': 'Unclear'};
+const _verdictLabel = {'done': 'Looks finished', 'mostly_done': 'Mostly finished', 'partly_done': 'Partly finished', 'not_started': 'Not started', 'unclear': 'Unclear'};
 const _shown = ['done', 'mostly_done', 'partly_done']; // the rest only counts
 
-/// "Check against code": Claude reads the project's code on the computer and says which open tasks are already built.
+/// "Find finished work": Claude reads the project's code on the computer and says which open tasks are already built.
 /// Tasks done in the code but still open get "Mark completed", which updates Plane too. Nothing changes without a tap.
 class CodeCheckScreen extends StatefulWidget {
   const CodeCheckScreen({super.key, required this.store, required this.projectId, required this.projectName});
@@ -81,12 +81,10 @@ class _CodeCheckScreenState extends State<CodeCheckScreen> {
     await _load();
   }
 
-  String _headline(CodeCheck? c) {
-    if (c == null) return '';
-    if (c.running) return c.message ?? (c.total > 0 ? 'Claude is reading the code: ${c.checked} of ${c.total} tasks checked' : 'Waiting for the computer to start it');
-    if (c.finishedAt == null) return 'Claude reads this project\'s code on your computer and says which open tasks are already built.';
-    final at = c.finishedAt!;
-    return 'Checked ${at.day}/${at.month} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+  Future<void> _completeAll(List<CodeFinding> list) async {
+    for (final f in list) {
+      if (f.canComplete && !f.applied) await _act(f, complete: true);
+    }
   }
 
   @override
@@ -95,52 +93,63 @@ class _CodeCheckScreenState extends State<CodeCheckScreen> {
     final c = _check;
     final visible = (c?.findings ?? const <CodeFinding>[]).where((f) => !(c?.dismissed.contains(f.taskId) ?? false)).toList();
     final listed = visible.where((f) => _shown.contains(f.verdict)).toList()..sort((a, b) => _shown.indexOf(a.verdict).compareTo(_shown.indexOf(b.verdict)));
-    final others = visible.length - listed.length;
     final running = c?.running ?? false;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Check against code', style: GoogleFonts.poppins(fontSize: 17, fontWeight: FontWeight.w600)),
-        bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(color: t.border)),
-      ),
-      body: c == null
-          ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: GoogleFonts.poppins(color: t.errorText))) : const CircularProgressIndicator())
-          : RefreshIndicator(
-              color: t.text,
-              onRefresh: _load,
-              child: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(widget.projectName, style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
-                    const SizedBox(height: 4),
-                    Text(_headline(c), style: GoogleFonts.poppins(fontSize: 14, color: t.text2)),
-                    if (running && c.total > 0) ...[
-                      const SizedBox(height: 10),
-                      ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: c.checked / c.total, minHeight: 4, backgroundColor: t.bgSecondary)),
-                    ],
-                    if (c.status == 'failed' && c.message != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(c.message!, style: GoogleFonts.poppins(fontSize: 13, color: t.errorText))),
-                    if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: GoogleFonts.poppins(fontSize: 13, color: t.errorText))),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: running ? null : _start,
-                      icon: running ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.fact_check_outlined, size: 18),
-                      label: Text(running ? 'Checking' : (c.finishedAt == null ? 'Start check' : 'Check again')),
-                    ),
-                  ]),
-                ),
-                Divider(color: t.border),
-                for (final f in listed) ...[_FindingTile(finding: f, busy: _busy.contains(f.taskId), onComplete: () => _act(f, complete: true), onHide: () => _act(f, complete: false)), Divider(color: t.border)],
-                if (!running && c.finishedAt != null && listed.isEmpty)
-                  Padding(padding: const EdgeInsets.all(40), child: Center(child: Text('None of the open tasks look built in the code yet.', textAlign: TextAlign.center, style: GoogleFonts.poppins(color: t.text4)))),
-                if (!running && others > 0) Padding(padding: const EdgeInsets.all(16), child: Text('$others more ${others == 1 ? 'task is' : 'tasks are'} not started or unclear in the code.', style: GoogleFonts.poppins(fontSize: 12, color: t.text4))),
-              ]),
-            ),
-    );
+    final finished = c != null && !running && c.finishedAt != null;
+    final completable = listed.where((f) => f.canComplete && !f.applied).toList();
+    final percent = c != null && c.total > 0 ? (c.checked * 100 / c.total).round() : 0;
+
+    Widget body;
+    if (c == null) {
+      body = Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: ts(15, c: t.errorText))) : const CircularProgressIndicator());
+    } else if (running) {
+      body = ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), children: [
+        BigNumber(percent, size: 120, unit: '%'),
+        const SizedBox(height: 10),
+        Text(c.message ?? (c.total > 0 ? 'Reading your project' : 'Waiting for your computer to start'), style: ts(19, c: t.text)),
+        const SizedBox(height: 16),
+        ThinBar(c.total > 0 ? c.checked / c.total : 0, height: 12, color: t.text),
+      ]);
+    } else if (!finished) {
+      body = ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), children: [
+        Text('Is anything already finished?', style: ts(34, w: FontWeight.w600, c: t.text, ls: -0.05, h: 1.1)),
+        const SizedBox(height: 14),
+        Text('Claude reads your project and tells you which open tasks are already built, so your list stays honest. Nothing changes until you say yes.', style: ts(17, c: t.text4, ls: -0.01, h: 1.4)),
+        if (c.status == 'failed' && c.message != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(c.message!, style: ts(15, c: t.errorText))),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(_error!, style: ts(15, c: t.errorText))),
+      ]);
+    } else {
+      body = RefreshIndicator(
+        color: t.text,
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.only(bottom: 24), physics: const AlwaysScrollableScrollPhysics(), children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+            child: Text(listed.isEmpty ? 'Nothing looks finished yet' : '${listed.length} ${listed.length == 1 ? 'task looks' : 'tasks look'} finished', style: ts(34, w: FontWeight.w600, c: t.text, ls: -0.05, h: 1.1)),
+          ),
+          if (listed.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 0), child: Text('Tap Yes to mark a task done.', style: ts(16, c: t.text4, ls: 0))),
+          Padding(padding: const EdgeInsets.only(top: 12), child: Rows(children: [for (final f in listed) _FindingRow(finding: f, busy: _busy.contains(f.taskId), onComplete: () => _act(f, complete: true), onHide: () => _act(f, complete: false))])),
+        ]),
+      );
+    }
+
+    Widget? dock;
+    if (c != null) {
+      dock = Dock(
+        child: running
+            ? const BigButton(label: 'Working', busy: true, onTap: null)
+            : !finished
+                ? BigButton(label: 'Start', icon: Icons.play_arrow, onTap: _start)
+                : completable.length > 1
+                    ? BigButton(label: 'Yes to all', icon: Icons.check, onTap: () => _completeAll(completable))
+                    : BigButton(label: 'Check again', icon: Icons.refresh, onTap: _start),
+      );
+    }
+    return PageFrame(header: const AppHeader(back: true, pill: 'Find finished work'), body: body, dock: dock);
   }
 }
 
-class _FindingTile extends StatelessWidget {
-  const _FindingTile({required this.finding, required this.busy, required this.onComplete, required this.onHide});
+class _FindingRow extends StatelessWidget {
+  const _FindingRow({required this.finding, required this.busy, required this.onComplete, required this.onHide});
   final CodeFinding finding;
   final bool busy;
   final VoidCallback onComplete;
@@ -150,32 +159,22 @@ class _FindingTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Tok.of(context);
     final f = finding;
-    final color = f.canComplete ? brandMint : brandYellow;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    final sure = f.confidence == 'high' ? 'Sure' : f.confidence == 'medium' ? 'Fairly sure' : 'Not sure';
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: t.border))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Tag(_verdictLabel[f.verdict] ?? f.verdict, color),
-          Text(f.origin, style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
-          if (f.confidence != 'high') Text('${f.confidence} confidence', style: GoogleFonts.poppins(fontSize: 12, color: t.text4)),
-        ]),
-        const SizedBox(height: 6),
-        Text(f.title, style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500)),
-        if (f.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(f.note, style: GoogleFonts.poppins(fontSize: 13, color: t.text3))),
-        if (f.evidence.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(f.evidence.join('  ·  '), style: GoogleFonts.robotoMono(fontSize: 11, color: t.text4))),
-        const SizedBox(height: 8),
+        Text(f.title, style: ts(17, c: t.text, ls: -0.025, h: 1.2)),
+        const SizedBox(height: 7),
+        Text('${_verdictLabel[f.verdict] ?? f.verdict}  ·  $sure', style: ts(14, c: t.text4, ls: 0)),
+        if (f.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(f.note, style: ts(14, c: t.text4, ls: 0, h: 1.35))),
+        const SizedBox(height: 12),
         if (f.applied)
-          const Tag('Marked completed', brandMint, icon: Icons.check)
+          StateLine(TaskState.done, label: 'Marked done')
         else
           Row(children: [
-            if (f.canComplete)
-              FilledButton.icon(
-                onPressed: busy ? null : onComplete,
-                icon: busy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check, size: 16),
-                label: const Text('Mark completed'),
-              ),
-            if (f.canComplete) const SizedBox(width: 8),
-            OutlinedButton(onPressed: busy ? null : onHide, child: const Text('Hide')),
+            RowButton('No', color: t.bgTertiary, onTap: busy ? () {} : onHide),
+            if (f.canComplete) ...[const SizedBox(width: 8), RowButton('Yes', icon: Icons.check, onTap: busy ? () {} : onComplete)],
           ]),
       ]),
     );

@@ -307,7 +307,8 @@ enum TaskTab {
   working('working', 'Working'),
   soon('soon', 'Due soon'),
   done('done', 'Done'),
-  assistant('assistant', 'By Assistant');
+  assistant('assistant', 'By Assistant'),
+  all('all', 'All');
 
   const TaskTab(this.wire, this.label);
   final String wire;
