@@ -77,7 +77,8 @@ try {
     build = $count; version = $build_version; commit = $build_commit; head = $head; built_at = (Get-Date).ToUniversalTime().ToString("o")
     notes = $notes; size = (Get-Item $apk).Length; sha256 = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()
   }
-  ConvertTo-Json -InputObject (@($entry) + $releases | Select-Object -First 15) -Depth 5 | Set-Content $releases_file -Encoding UTF8
+  $json = ConvertTo-Json -InputObject @((@($entry) + $releases) | Select-Object -First 15) -Depth 5
+  [IO.File]::WriteAllText($releases_file, $json, (New-Object Text.UTF8Encoding($false))) # no byte-order mark: the server reads it as JSON
   Write-Host "Published build $count for automatic updates"
   if (-not $NoInstall) { flutter install --release }
 } finally { Pop-Location }
