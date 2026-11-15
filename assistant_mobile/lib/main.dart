@@ -100,7 +100,7 @@ class _HomeState extends State<Home> {
 
   void _openChat(String payload) {
     if (payload == 'update') {
-      if (mounted) showUpdateSheet(context, _update);
+      if (mounted) openUpdatePage(context, _update);
       return;
     }
     final parts = payload.split('|');
@@ -115,7 +115,7 @@ class _HomeState extends State<Home> {
   }
 
   void _openSettings() {
-    _navs[0].currentState?.push(MaterialPageRoute<void>(builder: (_) => AppSettingsScreen(store: _store, onCheckUpdates: () => showUpdateSheet(context, _update))));
+    _navs[0].currentState?.push(MaterialPageRoute<void>(builder: (_) => AppSettingsScreen(store: _store, onCheckUpdates: () => openUpdatePage(context, _update))));
   }
 
   // Tapping another tab just shows it. Tapping the tab you are already on takes it back to its first page.

@@ -37,6 +37,7 @@ class AppRelease {
 const _readyKey = 'update_ready_build';
 const _notifiedKey = 'update_notified_build';
 const _seenKey = 'update_last_seen_build';
+const _dismissedKey = 'update_dismissed_build';
 
 /// The parts of updating that also run in the background service: look for a newer build, download it while the app is
 /// closed, and tell you it is ready. Android always asks you to confirm the install itself, so that last tap is yours.
@@ -156,6 +157,10 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
 
   UpdatePhase phase = UpdatePhase.none;
   List<AppRelease> pending = const []; // newer than this build, newest first
+  AppRelease? newest; // the newest published build, whether or not it is already installed
+  bool checking = false;
+  bool checked = false; // a check has finished at least once
+  int dismissedBuild = 0; // the banner was closed for this build
   double progress = 0;
   String? error;
   Timer? _timer;
@@ -163,8 +168,24 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
 
   AppRelease? get latest => pending.isEmpty ? null : pending.first;
 
+  /// The banner shows for a newer build you have not closed it for.
+  bool get bannerVisible => latest != null && latest!.build != dismissedBuild;
+
+  Future<void> dismiss() async {
+    final release = latest;
+    if (release == null) return;
+    dismissedBuild = release.build;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_dismissedKey, release.build);
+  }
+
   void start() {
     WidgetsBinding.instance.addObserver(this);
+    SharedPreferences.getInstance().then((prefs) {
+      dismissedBuild = prefs.getInt(_dismissedKey) ?? 0;
+      notifyListeners();
+    });
     check();
     _timer = Timer.periodic(const Duration(minutes: 2), (_) => check());
   }
@@ -183,15 +204,20 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> check() async {
     if (_busy || phase == UpdatePhase.downloading) return;
+    checking = true;
+    notifyListeners();
     try {
       final all = await UpdateService.releases(api);
-      final newest = UpdateService.newer(all);
-      pending = newest == null ? const [] : all.where((r) => r.build > kBuildNumber).toList();
-      phase = newest == null ? UpdatePhase.none : (await UpdateService.ready(newest) != null ? UpdatePhase.ready : UpdatePhase.available);
-      notifyListeners();
+      final newer = UpdateService.newer(all);
+      newest = all.isEmpty ? null : all.first;
+      pending = newer == null ? const [] : all.where((r) => r.build > kBuildNumber).toList();
+      phase = newer == null ? UpdatePhase.none : (await UpdateService.ready(newer) != null ? UpdatePhase.ready : UpdatePhase.available);
+      checked = true;
     } catch (_) {
       // not reachable right now: the connection banner already says so
     }
+    checking = false;
+    notifyListeners();
   }
 
   /// Downloads when needed, then opens the installer.
