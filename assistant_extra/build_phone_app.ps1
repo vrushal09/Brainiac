@@ -66,7 +66,8 @@ try {
   New-Item -ItemType Directory -Force $updates | Out-Null
   $releases_file = Join-Path $updates "releases.json"
   $releases = @()
-  if (Test-Path $releases_file) { $releases = @(Get-Content $releases_file -Raw | ConvertFrom-Json) }
+  # ForEach-Object spreads the list: Windows PowerShell 5.1 would otherwise hand it back as one item.
+  if (Test-Path $releases_file) { $releases = @(Get-Content $releases_file -Raw | ConvertFrom-Json | ForEach-Object { $_ }) }
   $head = (git -C $root rev-parse HEAD).Trim()
   $previous = if ($releases.Count -gt 0) { $releases[0].head } else { $null }
   $range = if ($previous -and (git -C $root cat-file -t $previous 2>$null)) { "$previous..HEAD" } else { "-8" }
