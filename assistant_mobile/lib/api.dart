@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'assistant_view.dart';
 import 'config.dart';
 import 'models.dart';
 import 'update.dart';
@@ -217,6 +218,14 @@ class Api {
       client.close();
     }
   }
+
+  /// Asks the Assistant something in your own words and gets back a custom screen. [projectId] limits it to one project.
+  /// Claude reads the tasks to answer, so it can take a little while.
+  Future<AssistantView> ask(String text, {String? projectId, ({String ask, String title})? previous}) async => AssistantView.fromJson(await _post('ask', {
+        'text': text,
+        if (projectId != null) 'project_id': projectId,
+        if (previous != null) 'previous': {'ask': previous.ask, 'title': previous.title},
+      }, timeout: const Duration(seconds: 150)));
 
   // ---- app updates ----
 

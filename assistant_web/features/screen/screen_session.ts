@@ -101,6 +101,24 @@ export function stop_screen(): ReturnType<typeof screen_status> {
   return screen_status();
 }
 
+// One picture of the screen, for "show me the screen" in an answer. It goes through the same session as PC screen: a view-only
+// session starts (a message shows on this computer), the first picture is taken, and a session this call started ends again.
+export async function capture_frame(timeout_ms = 10_000): Promise<Buffer | null> {
+  const s = state();
+  const was_on = s.until > Date.now();
+  if (!was_on || !s.child) start_screen(was_on ? s.control : false);
+  try {
+    const deadline = Date.now() + timeout_ms;
+    while (Date.now() < deadline) {
+      if (s.frame && s.frame.length > 8) return Buffer.from(s.frame.subarray(8));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return null;
+  } finally {
+    if (!was_on) end(s);
+  }
+}
+
 // A phone started watching. Returns how to stop. The newest picture is sent at once, and a keepalive keeps a quiet stream open.
 export function add_viewer(watcher: viewer): () => void {
   const s = state();

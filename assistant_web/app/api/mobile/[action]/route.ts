@@ -9,6 +9,7 @@ import { screen_status, send_input, start_screen, stop_screen, stream_response }
 import { build_pr_report } from "@/features/pr/pr_report";
 import { make_report_ticket, post_report_to_slack, redeem_report_ticket, report_text } from "@/features/pr/report_delivery";
 import { apk_response, read_releases } from "@/features/mobile/app_updates";
+import { ask_assistant } from "@/features/mobile/assistant_ask";
 import { list_repo_prs, merge_repo_pr } from "@/features/pr/repo_prs";
 import { as_build_settings, build_prompt } from "@/features/projects/build_settings";
 import { as_slack_webhook, as_test_settings, webhook_hint } from "@/features/projects/test_settings";
@@ -268,6 +269,14 @@ async function handle(request: Request, action: string): Promise<unknown> {
   if (action === "screen_start") return start_screen(body.control === true);
   if (action === "screen_stop") return stop_screen();
   if (action === "screen_input") return send_input(body);
+  if (action === "ask") {
+    const previous = body.previous && typeof body.previous === "object" ? (body.previous as { ask?: unknown; title?: unknown }) : null;
+    return ask_assistant({
+      text: require_text(body.text, "text", 600),
+      project_id: typeof body.project_id === "string" && body.project_id ? body.project_id : null,
+      previous: previous && typeof previous.ask === "string" ? { ask: previous.ask.slice(0, 300), title: typeof previous.title === "string" ? previous.title.slice(0, 80) : "" } : null,
+    });
+  }
   if (action === "auto_pr") return set_auto_pr(project_id(), body.enabled === true);
   if (action === "pr_merge") return merge_repo_pr({ project_id: project_id(), number: Number(body.number), method: body.method, force: body.force === true });
   if (action === "report_slack") return post_report_to_slack(project_id(), task_id());

@@ -4,6 +4,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../today_controller.dart';
 import '../ui.dart';
+import 'assistant_sheet.dart';
 import 'task_screen.dart';
 
 /// The first screen. It answers three questions: does anything need me, is work moving, and what is still open.
@@ -94,6 +95,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     ]),
                   ]),
                 ),
+              Padding(padding: const EdgeInsets.fromLTRB(18, 22, 18, 0), child: AskBar(store: store, hint: 'Ask about your work')),
               if (need > 0) ...[
                 Sec('Needs you', count: need, open: _open['needs'], onTap: () => setState(() => _open['needs'] = !_open['needs']!)),
                 _fold(

@@ -6,8 +6,8 @@ import '../project_controller.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
-import '../voice.dart';
 import '../widgets.dart';
+import 'assistant_sheet.dart';
 import 'code_check_screen.dart';
 import 'project_settings_screen.dart';
 import 'prs_screen.dart';
@@ -26,9 +26,6 @@ class ProjectScreen extends StatefulWidget {
 class _ProjectScreenState extends State<ProjectScreen> {
   late final ProjectController _c = ProjectController(widget.store, widget.projectId);
   final _scroll = ScrollController();
-  final _search = TextEditingController();
-  final _voice = VoiceInput();
-  bool _listening = false;
   bool _showDone = false;
   final Map<String, bool> _fold = {'needs': true, 'working': true, 'todo': true}; // which groups are unfolded
   int _tab = 0; // 0 Tasks, 1 Pull requests
@@ -46,28 +43,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   void dispose() {
     _c.dispose();
     _scroll.dispose();
-    _search.dispose();
-    _voice.stop();
     super.dispose();
-  }
-
-  Future<void> _dictate() async {
-    if (_listening) {
-      await _voice.stop();
-      return;
-    }
-    setState(() => _listening = true);
-    final ok = await _voice.start(
-      onText: (text, _) {
-        _search.text = text;
-        _c.setQuery(text);
-      },
-      onDone: () => mounted ? setState(() => _listening = false) : null,
-    );
-    if (!ok && mounted) {
-      setState(() => _listening = false);
-      toast(context, 'Voice needs the microphone and speech recognition allowed for this app.');
-    }
   }
 
   Future<void> _toggleDone() async {
@@ -149,26 +125,13 @@ class _ProjectScreenState extends State<ProjectScreen> {
                 ]),
               ),
               Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 0), child: CardRow(icon: Icons.fact_check_outlined, title: 'Find finished work', subtitle: 'See which open tasks are already built', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CodeCheckScreen(store: store, projectId: widget.projectId, projectName: name))))),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
-                child: Container(
-                  height: 48,
-                  padding: const EdgeInsets.only(left: 14, right: 4),
-                  decoration: BoxDecoration(color: t.bgSecondary, borderRadius: BorderRadius.circular(15)),
-                  child: Row(children: [
-                    Icon(Icons.search, size: 20, color: t.text4),
-                    const SizedBox(width: 10),
-                    Expanded(child: TextField(controller: _search, onChanged: _c.setQuery, style: ts(16, c: t.text), decoration: InputDecoration(hintText: 'Search tasks', hintStyle: ts(16, c: t.text4), border: InputBorder.none, isDense: true))),
-                    IconButton(icon: Icon(_listening ? Icons.mic : Icons.mic_none, size: 20, color: _listening ? brandOrange : t.text4), onPressed: _dictate),
-                  ]),
-                ),
-              ),
+              Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 0), child: AskBar(store: store, projectId: widget.projectId, projectName: name, hint: 'Ask about this project')),
               if (_c.error != null) Padding(padding: const EdgeInsets.all(18), child: Text(_c.error!, style: ts(14, c: t.errorText))),
               if (_c.loading && rows.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
               group('needs', 'Needs you', needs),
               group('working', 'Assistant is working', working),
               group('todo', 'To do', todo),
-              if (rows.isEmpty && !_c.loading) EmptyNote(_c.query.isNotEmpty ? 'Nothing matches "${_c.query}"' : 'Nothing open here'),
+              if (rows.isEmpty && !_c.loading) const EmptyNote('Nothing open here'),
               if (_c.loadingMore) const Padding(padding: EdgeInsets.all(16), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
               if (doneN > 0) ...[
                 Sec('Done', count: doneN, open: _showDone, onTap: _toggleDone),

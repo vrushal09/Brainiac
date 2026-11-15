@@ -42,6 +42,24 @@ async function rows_of(project_id: string): Promise<{ rows: row[]; tasks: Map<st
   return { rows, tasks };
 }
 
+// Every task of one project (or of all), as short items, for answering a question about them: open ones, and the ones finished today.
+export async function list_items(project_id: string | null, now: Date = new Date(), cap = 150): Promise<today_item[]> {
+  const out: today_item[] = [];
+  for (const project of await list_projects()) {
+    if (project_id && project.id !== project_id) continue;
+    const { rows, tasks } = await rows_of(project.id);
+    for (const entry of rows) {
+      if (entry.owner !== "me") continue;
+      const state = state_of(entry.status, entry.pr);
+      const task = tasks.get(entry.id);
+      if (state === "done" && !(task && matches_date(task, "today", now))) continue;
+      out.push({ project_id: project.id, project_name: project.name, id: entry.id, title: entry.title, state, phase: phase_of(state, entry.pr), progress: state === "working" ? progress_of(entry.pr) : 0, source: entry.source, due_at: entry.due_at, note: entry.pr?.message ?? null });
+    }
+  }
+  const rank: Record<string, number> = { needs: 0, stuck: 1, ready: 2, working: 3, todo: 4, done: 5 };
+  return out.sort((a, b) => rank[a.state] - rank[b.state]).slice(0, cap);
+}
+
 export async function build_today(now: Date = new Date()): Promise<today_view> {
   const day = local_day(now);
   const needs: today_item[] = [];
