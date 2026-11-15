@@ -5,7 +5,7 @@ export type task_state = "todo" | "working" | "needs" | "ready" | "stuck" | "don
 
 export const STATE_LABEL: Record<task_state, string> = {
   todo: "Not started",
-  working: "Claude is working",
+  working: "Assistant is working",
   needs: "Claude has a question",
   ready: "Ready to approve",
   stuck: "Needs your help",

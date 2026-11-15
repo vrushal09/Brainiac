@@ -70,7 +70,9 @@ class _HomeState extends State<Home> {
   late final AppStore _store = AppStore(_api)..start();
   late final UpdateController _update = UpdateController(_api)..start();
   final ValueNotifier<int> _tab = ValueNotifier(0);
-  final GlobalKey<NavigatorState> _nav = GlobalKey<NavigatorState>();
+  // One navigator per tab: switching tabs never closes the pages you opened in another one.
+  final List<GlobalKey<NavigatorState>> _navs = List.generate(3, (_) => GlobalKey<NavigatorState>());
+  final ValueNotifier<bool> _backInside = ValueNotifier(false); // the back button has something to go back to in the app
 
   @override
   void initState() {
@@ -92,6 +94,7 @@ class _HomeState extends State<Home> {
     _store.dispose();
     _update.dispose();
     _tab.dispose();
+    _backInside.dispose();
     super.dispose();
   }
 
@@ -105,14 +108,31 @@ class _HomeState extends State<Home> {
     openChat(context, _store, parts[0], parts[1], 'Chat');
   }
 
-  void _openSettings() {
-    _nav.currentState?.push(MaterialPageRoute<void>(builder: (_) => AppSettingsScreen(store: _store, onCheckUpdates: () => showUpdateSheet(context, _update))));
+  void _syncBack() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _backInside.value = _tab.value != 0 || (_navs[_tab.value].currentState?.canPop() ?? false);
+    });
   }
 
-  void _goTo(int i) {
-    _nav.currentState?.popUntil((r) => r.isFirst);
-    _tab.value = i;
+  void _openSettings() {
+    _navs[0].currentState?.push(MaterialPageRoute<void>(builder: (_) => AppSettingsScreen(store: _store, onCheckUpdates: () => showUpdateSheet(context, _update))));
   }
+
+  // Tapping another tab just shows it. Tapping the tab you are already on takes it back to its first page.
+  void _goTo(int i) {
+    if (i == _tab.value) {
+      _navs[i].currentState?.popUntil((r) => r.isFirst);
+    } else {
+      _tab.value = i;
+    }
+    _syncBack();
+  }
+
+  Widget _tabNavigator(int i, Widget root) => Navigator(
+        key: _navs[i],
+        observers: [_BackObserver(_syncBack)],
+        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => root),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -138,19 +158,26 @@ class _HomeState extends State<Home> {
                       ]),
                     ),
                   )
-                : NavigatorPopHandler(
-                    onPopWithResult: (_) => _nav.currentState?.maybePop(),
-                    child: Navigator(
-                      key: _nav,
-                      onGenerateRoute: (_) => MaterialPageRoute<void>(
-                        builder: (_) => ValueListenableBuilder<int>(
-                          valueListenable: _tab,
-                          builder: (context, tab, _) => IndexedStack(index: tab, children: [
-                            TodayScreen(store: _store, onSettings: _openSettings),
-                            ProjectsScreen(store: _store),
-                            ScreenScreen(store: _store, embedded: true),
-                          ]),
-                        ),
+                : ValueListenableBuilder<bool>(
+                    valueListenable: _backInside,
+                    builder: (context, inside, _) => NavigatorPopHandler(
+                      enabled: inside,
+                      onPopWithResult: (_) {
+                        final nav = _navs[_tab.value].currentState;
+                        if (nav != null && nav.canPop()) {
+                          nav.pop();
+                        } else if (_tab.value != 0) {
+                          _tab.value = 0;
+                        }
+                        _syncBack();
+                      },
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _tab,
+                        builder: (context, tab, _) => IndexedStack(index: tab, children: [
+                          _tabNavigator(0, TodayScreen(store: _store, onSettings: _openSettings)),
+                          _tabNavigator(1, ProjectsScreen(store: _store)),
+                          _tabNavigator(2, ScreenScreen(store: _store, embedded: true)),
+                        ]),
                       ),
                     ),
                   ),
@@ -166,6 +193,19 @@ class _HomeState extends State<Home> {
       ]),
     );
   }
+}
+
+/// Tells the shell when a tab's pages change, so the back button knows whether to go back or leave the app.
+class _BackObserver extends NavigatorObserver {
+  _BackObserver(this.changed);
+  final VoidCallback changed;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => changed();
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => changed();
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => changed();
 }
 
 class _ClaudeBanner extends StatelessWidget {

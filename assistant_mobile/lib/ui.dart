@@ -13,7 +13,7 @@ TextStyle ts(double size, {FontWeight w = FontWeight.w500, Color? c, double ls =
 enum TaskState { todo, working, needs, ready, stuck, done }
 
 extension TaskStateX on TaskState {
-  String get label => const {TaskState.todo: 'Not started', TaskState.working: 'Claude is working', TaskState.needs: 'Claude has a question', TaskState.ready: 'Ready to approve', TaskState.stuck: 'Needs your help', TaskState.done: 'Done'}[this]!;
+  String get label => const {TaskState.todo: 'Not started', TaskState.working: 'Assistant is working', TaskState.needs: 'Claude has a question', TaskState.ready: 'Ready to approve', TaskState.stuck: 'Needs your help', TaskState.done: 'Done'}[this]!;
   bool get needsYou => this == TaskState.needs || this == TaskState.ready || this == TaskState.stuck;
 
   Color dot(Tok t) => switch (this) {
@@ -77,9 +77,10 @@ String phaseOf(TaskState s, PrInfo? pr) => switch (s) {
 /// The one header, on every page: a back button (when there is somewhere to go back to), a grey pill saying where you are,
 /// and at most one action on the right. Root pages show a big title instead of the pill.
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, this.pill, this.pillColor, this.title, this.titleGrey, this.leading, this.trailing = const [], this.back = false});
+  const AppHeader({super.key, this.pill, this.pillColor, this.pillLeading, this.title, this.titleGrey, this.leading, this.trailing = const [], this.back = false});
   final String? pill;
   final Color? pillColor;
+  final Widget? pillLeading; // a project's logo, shown instead of the dot
   final String? title;
   final String? titleGrey;
   final Widget? leading;
@@ -107,7 +108,7 @@ class AppHeader extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(color: t.bgSecondary, borderRadius: BorderRadius.circular(14)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (pillColor != null) ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: pillColor, shape: BoxShape.circle)), const SizedBox(width: 8)],
+                      if (pillLeading != null) ...[pillLeading!, const SizedBox(width: 8)] else if (pillColor != null) ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: pillColor, shape: BoxShape.circle)), const SizedBox(width: 8)],
                       Flexible(child: Text(pill!, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, w: FontWeight.w600, c: t.text))),
                     ]),
                   ),

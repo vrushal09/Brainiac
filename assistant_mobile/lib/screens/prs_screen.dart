@@ -91,7 +91,7 @@ class _PrsScreenState extends State<PrsScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, setLocal) => AlertDialog(
-          title: Text('Merge #${pr.number}?'),
+          title: Text('Approve #${pr.number}?'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(pr.title, style: GoogleFonts.interTight(fontSize: 14, fontWeight: FontWeight.w500)),
             const SizedBox(height: 4),
@@ -102,14 +102,14 @@ class _PrsScreenState extends State<PrsScreen> {
             for (final m in const [('merge', 'Merge commit'), ('squash', 'Squash and merge'), ('rebase', 'Rebase and merge')])
               RadioListTile<String>(contentPadding: EdgeInsets.zero, dense: true, value: m.$1, groupValue: method, title: Text(m.$2, style: GoogleFonts.interTight(fontSize: 13)), onChanged: (v) => setLocal(() => method = v ?? 'merge')),
           ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(failing ? 'Merge anyway' : 'Merge'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(failing ? 'Approve anyway' : 'Approve'))],
         ),
       ),
     );
     if (go != true || !mounted) return;
     final failure = await widget.store.run(() => widget.store.api.mergeRepoPr(widget.projectId, pr.number, method: method, force: failing));
     if (!mounted) return;
-    toast(context, failure ?? 'Merged #${pr.number}');
+    toast(context, failure ?? 'Approved #${pr.number}');
     _load(fresh: true);
   }
 
@@ -118,21 +118,41 @@ class _PrsScreenState extends State<PrsScreen> {
     final t = Tok.of(context);
     final prs = _prs;
     final content = Column(children: [
-        const SizedBox(height: 4),
-        Align(alignment: Alignment.centerLeft, child: Pills<bool>(values: const [false, true], selected: _finished, label: (f) => f ? 'Merged and closed' : 'Open', onTap: _switch)),
-        Expanded(
-          child: prs == null
-              ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: GoogleFonts.interTight(color: t.errorText))) : const CircularProgressIndicator())
-              : RefreshIndicator(
-                  color: t.text,
-                  onRefresh: () => _load(fresh: true),
-                  child: ListView(children: [
-                    if (_error != null) Padding(padding: const EdgeInsets.all(16), child: Text(_error!, style: GoogleFonts.interTight(fontSize: 13, color: t.errorText))),
-                    if (prs.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text('No pull requests', style: GoogleFonts.interTight(color: t.text4)))),
-                    for (final pr in prs) ...[_PrTile(pr: pr, onMerge: () => _merge(pr), onReport: () => _report(pr), onBuild: () => _build(pr)), Divider(color: t.border)],
-                  ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: t.bgSecondary, borderRadius: BorderRadius.circular(16)),
+          child: Row(children: [
+            for (final o in const [(false, 'Open'), (true, 'Merged')])
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _switch(o.$1),
+                  behavior: HitTestBehavior.opaque,
+                  child: Container(
+                    height: 40,
+                    decoration: BoxDecoration(color: _finished == o.$1 ? t.text : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+                    alignment: Alignment.center,
+                    child: Text(o.$2, textAlign: TextAlign.center, style: ts(14, w: FontWeight.w600, c: _finished == o.$1 ? t.bg : t.text4)),
+                  ),
                 ),
+              ),
+          ]),
         ),
+      ),
+      Expanded(
+        child: prs == null
+            ? Center(child: _error != null ? Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: ts(15, c: t.errorText))) : const CircularProgressIndicator())
+            : RefreshIndicator(
+                color: t.text,
+                onRefresh: () => _load(fresh: true),
+                child: ListView(padding: const EdgeInsets.only(bottom: 24), physics: const AlwaysScrollableScrollPhysics(), children: [
+                  if (_error != null) Padding(padding: const EdgeInsets.all(18), child: Text(_error!, style: ts(14, c: t.errorText))),
+                  if (prs.isEmpty) EmptyNote(_finished ? 'Nothing merged yet' : 'No open pull requests', icon: Icons.call_merge),
+                  Rows(children: [for (final pr in prs) _PrTile(pr: pr, onMerge: () => _merge(pr), onReport: () => _report(pr), onBuild: () => _build(pr))]),
+                ]),
+              ),
+      ),
     ]);
     if (widget.embedded) return content;
     return PageFrame(
@@ -140,6 +160,23 @@ class _PrsScreenState extends State<PrsScreen> {
       body: content,
     );
   }
+}
+
+/// A small centred label: the text sits in the middle of its chip, in a colour that is readable on it.
+class _Chip extends StatelessWidget {
+  const _Chip(this.text, {required this.background, required this.foreground});
+  final String text;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 26,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(9)),
+        alignment: Alignment.center,
+        child: Text(text, textAlign: TextAlign.center, style: ts(12.5, w: FontWeight.w600, c: foreground, ls: 0)),
+      );
 }
 
 class _PrTile extends StatelessWidget {
@@ -152,34 +189,40 @@ class _PrTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Tok.of(context);
-    final state = pr.state == 'open' ? 'Open' : pr.state == 'draft' ? 'Draft' : pr.state == 'merged' ? 'Merged' : 'Closed';
-    final stateColor = pr.state == 'open' ? brandMint : pr.state == 'merged' ? brandViolet : t.bgTertiary;
-    final checks = {'passing': 'Checks pass', 'failing': 'Checks failing', 'pending': 'Checks running', 'none': 'No checks'}[pr.checks] ?? '';
+    // One plain status, in words and colour: what you can do about it.
+    final (String label, Color bg, Color fg) status = switch (pr.state) {
+      'merged' => ('Merged', t.text, t.bg),
+      'closed' => ('Closed', t.bgTertiary, t.text),
+      'draft' => ('Draft', t.bgTertiary, t.text),
+      _ when pr.mergeable == 'no' => ('Has conflicts', brandOrange, Colors.white),
+      _ when pr.checks == 'failing' => ('A check failed', brandOrange, Colors.white),
+      _ when pr.checks == 'pending' => ('Checks running', brandYellow, Colors.black),
+      _ => ('Ready to approve', brandMint, Colors.white),
+    };
+    final canTask = pr.mine && pr.taskId != null;
     return InkWell(
       onTap: () => launchUrl(Uri.parse(pr.url), mode: LaunchMode.externalApplication),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('#${pr.number} ${pr.title}', maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.interTight(fontSize: 14, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 4),
-              Text('${pr.branch} → ${pr.base}  ·  ${pr.author}  ·  ${ago(pr.updatedAt)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Tag(state, stateColor),
-                if (pr.mine) const Tag('Raised by Assistant', brandSky),
-                if (pr.isOpen) Text(checks, style: GoogleFonts.interTight(fontSize: 12, color: pr.checks == 'failing' ? t.errorText : t.text4)),
-                if (pr.isOpen && pr.mergeable == 'no') Text('Has conflicts', style: GoogleFonts.interTight(fontSize: 12, color: t.errorText)),
-                if (pr.isOpen && pr.files > 0) Text('${pr.files} files  +${pr.additions} -${pr.deletions}', style: GoogleFonts.interTight(fontSize: 12, color: t.text4)),
-              ]),
-            ]),
-          ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (pr.mine && pr.taskId != null) TextButton.icon(onPressed: onReport, icon: const Icon(Icons.description_outlined, size: 16), label: const Text('Report')),
-            if (pr.mine && pr.taskId != null && pr.isOpen) TextButton.icon(onPressed: onBuild, icon: const Icon(Icons.play_circle_outline, size: 16), label: const Text('See build')),
-            if (pr.isOpen) TextButton.icon(onPressed: onMerge, icon: const Icon(Icons.call_merge, size: 16), label: const Text('Merge')),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: t.border))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(pr.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(17, c: t.text, ls: -0.025, h: 1.2)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            _Chip(status.$1, background: status.$2, foreground: status.$3),
+            if (pr.mine) _Chip('By Assistant', background: t.bgSecondary, foreground: t.text),
+            Text('#${pr.number}  ·  ${ago(pr.updatedAt)}', style: ts(13, c: t.text4, ls: 0)),
           ]),
+          if (pr.isOpen && pr.files > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${pr.files} ${pr.files == 1 ? 'file' : 'files'}  +${pr.additions}  -${pr.deletions}', style: ts(13, c: t.text4, ls: 0))),
+          if (canTask || pr.isOpen)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                if (canTask) RowButton('Report', icon: Icons.description_outlined, color: t.bgTertiary, onTap: onReport),
+                if (canTask && pr.isOpen) RowButton('See build', icon: Icons.play_arrow, color: t.bgTertiary, onTap: onBuild),
+                if (pr.isOpen) RowButton('Approve', icon: Icons.check, color: brandMint, onTap: onMerge),
+              ]),
+            ),
         ]),
       ),
     );

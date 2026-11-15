@@ -30,6 +30,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   final _voice = VoiceInput();
   bool _listening = false;
   bool _showDone = false;
+  final Map<String, bool> _fold = {'needs': true, 'working': true, 'todo': true}; // which groups are unfolded
   int _tab = 0; // 0 Tasks, 1 Pull requests
   List<TaskRow>? _done;
 
@@ -123,10 +124,15 @@ class _ProjectScreenState extends State<ProjectScreen> {
         final working = rows.where((r) => stateOf(r.status, r.pr) == TaskState.working).toList();
         final todo = rows.where((r) => stateOf(r.status, r.pr) == TaskState.todo).toList();
 
-        Widget group(String title, List<TaskRow> list) => list.isEmpty ? const SizedBox.shrink() : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Sec(title, count: list.length), Rows(children: [for (final r in list) _tile(r)])]);
+        Widget group(String key, String title, List<TaskRow> list) => list.isEmpty
+            ? const SizedBox.shrink()
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Sec(title, count: list.length, open: _fold[key], onTap: () => setState(() => _fold[key] = !_fold[key]!)),
+                AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: _fold[key]! ? Rows(children: [for (final r in list) _tile(r)]) : const SizedBox(width: double.infinity)),
+              ]);
 
         return PageFrame(
-          header: AppHeader(back: true, pill: name, pillColor: brandOrange.withValues(alpha: needs.isNotEmpty ? 1 : 0), trailing: [SqButton(icon: Icons.settings_outlined, tooltip: 'Project settings', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProjectSettingsScreen(store: store, projectId: widget.projectId, projectName: name))))]),
+          header: AppHeader(back: true, pill: name, pillLeading: ProjectAvatar(api: store.api, projectId: widget.projectId, name: name, hasLogo: brief?.hasLogo ?? false, size: 26), trailing: [SqButton(icon: Icons.settings_outlined, tooltip: 'Project settings', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProjectSettingsScreen(store: store, projectId: widget.projectId, projectName: name))))]),
           dock: _ProjectTabs(index: _tab, onTap: (i) => setState(() => _tab = i)),
           body: _tab == 1 ? PrsScreen(store: store, projectId: widget.projectId, projectName: name, embedded: true) : RefreshIndicator(
             color: t.text,
@@ -159,9 +165,9 @@ class _ProjectScreenState extends State<ProjectScreen> {
               ),
               if (_c.error != null) Padding(padding: const EdgeInsets.all(18), child: Text(_c.error!, style: ts(14, c: t.errorText))),
               if (_c.loading && rows.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-              group('Needs you', needs),
-              group('Claude is working', working),
-              group('To do', todo),
+              group('needs', 'Needs you', needs),
+              group('working', 'Assistant is working', working),
+              group('todo', 'To do', todo),
               if (rows.isEmpty && !_c.loading) EmptyNote(_c.query.isNotEmpty ? 'Nothing matches "${_c.query}"' : 'Nothing open here'),
               if (_c.loadingMore) const Padding(padding: EdgeInsets.all(16), child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))),
               if (doneN > 0) ...[

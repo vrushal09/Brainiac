@@ -144,7 +144,7 @@ class _TaskScreenState extends State<TaskScreen> {
     final pr = d.pr;
     final state = stateOf(d.status, pr);
     return PageFrame(
-      header: AppHeader(back: true, pill: project?.name ?? 'Task', pillColor: state.dot(t)),
+      header: AppHeader(back: true, pill: project?.name ?? 'Task', pillColor: state.dot(t), pillLeading: project == null ? null : ProjectAvatar(api: _s.api, projectId: _p, name: project.name, hasLogo: project.hasLogo, size: 26)),
       dock: _dock(d, state),
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         Padding(

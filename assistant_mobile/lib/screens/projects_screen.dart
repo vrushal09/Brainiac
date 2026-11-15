@@ -57,10 +57,12 @@ class _ProjectItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 18),
         decoration: BoxDecoration(border: Border(top: BorderSide(color: t.border))),
         child: Row(children: [
+          ProjectAvatar(api: store.api, projectId: p.id, name: p.name, hasLogo: p.hasLogo, size: 48),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(32, w: FontWeight.w600, c: t.text, ls: -0.05, h: 1.05)),
-              const SizedBox(height: 10),
+              Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(28, w: FontWeight.w600, c: t.text, ls: -0.05, h: 1.05)),
+              const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (p.needsYou > 0) StateLine(TaskState.needs, label: p.needsYou == 1 ? '1 needs you' : '${p.needsYou} need you') else StateLine(TaskState.ready, label: 'All good'),
                 if (p.working > 0) Text('·  ${p.working} working', style: ts(14, c: t.text4)),
