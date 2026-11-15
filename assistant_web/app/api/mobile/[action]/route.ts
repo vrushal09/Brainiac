@@ -8,6 +8,7 @@ import { show_preview_on_pc } from "@/features/screen/open_preview";
 import { screen_status, send_input, start_screen, stop_screen, stream_response } from "@/features/screen/screen_session";
 import { build_pr_report } from "@/features/pr/pr_report";
 import { make_report_ticket, post_report_to_slack, redeem_report_ticket, report_text } from "@/features/pr/report_delivery";
+import { apk_response, read_releases } from "@/features/mobile/app_updates";
 import { list_repo_prs, merge_repo_pr } from "@/features/pr/repo_prs";
 import { as_build_settings, build_prompt } from "@/features/projects/build_settings";
 import { as_slack_webhook, as_test_settings, webhook_hint } from "@/features/projects/test_settings";
@@ -218,6 +219,7 @@ async function handle(request: Request, action: string): Promise<unknown> {
     }
     if (action === "report") return build_pr_report(require_text(url.searchParams.get("project_id"), "project_id", ID_MAX), require_text(url.searchParams.get("task_id"), "task_id", ID_MAX));
     if (action === "code_check") return read_code_check(require_text(url.searchParams.get("project_id"), "project_id", ID_MAX));
+    if (action === "app_update") return { releases: await read_releases() };
     if (action === "events") return long_poll_events(url);
     if (action === "chat") return chat_since(url);
     if (action === "status") return { claude: await read_claude_state(), pause: await read_pause(), server_online: await server_online(), last_event_id: (await list_events(0, 1)).last_id, web_version: web_version() };
@@ -320,6 +322,7 @@ async function route(request: Request, context: { params: Promise<{ action: stri
     }
     check_phone_token(request);
     if (request.method === "GET" && action === "screen_stream") return stream_response(request);
+    if (request.method === "GET" && action === "app_apk") return await apk_response();
     if (request.method === "GET" && action === "logo") return await logo_response(new URL(request.url));
     return json_response(await handle(request, action));
   } catch (error) {

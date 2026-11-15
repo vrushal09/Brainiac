@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
 import 'models.dart';
+import 'update.dart';
 
 class ApiError implements Exception {
   ApiError(this.message);
@@ -215,6 +216,27 @@ class Api {
     } finally {
       client.close();
     }
+  }
+
+  // ---- app updates ----
+
+  Future<List<AppRelease>> appReleases() async {
+    final j = await _get('app_update');
+    return [for (final r in (j['releases'] as List? ?? const [])) AppRelease.fromJson(r as Map<String, dynamic>)];
+  }
+
+  /// The newest APK as a download stream, with the same address lookup as every other call.
+  Future<http.StreamedResponse> openApk() async {
+    Future<http.StreamedResponse> go(String base) => _client.send(http.Request('GET', Uri.parse('$base/api/mobile/app_apk'))..headers.addAll(_headers)).timeout(const Duration(seconds: 30));
+    http.StreamedResponse r;
+    try {
+      r = await go(await _base());
+      if (r.statusCode >= 502 && r.statusCode <= 530) r = await go(await _base(lookAgain: true));
+    } catch (_) {
+      r = await go(await _base(lookAgain: true));
+    }
+    if (r.statusCode != 200) throw ApiError(r.statusCode == 404 ? 'No app build is published on the computer yet.' : 'The computer could not send the update (${r.statusCode}).');
+    return r;
   }
 
   Future<List<WorkItem>> working() async {

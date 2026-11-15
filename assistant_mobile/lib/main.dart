@@ -14,6 +14,8 @@ import 'screens/screen_screen.dart';
 import 'screens/working_screen.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'update.dart';
+import 'update_ui.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
@@ -67,6 +69,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   final Api _api = Api();
   late final AppStore _store = AppStore(_api)..start();
+  late final UpdateController _update = UpdateController(_api)..start();
   int _tab = 0;
 
   @override
@@ -77,15 +80,25 @@ class _HomeState extends State<Home> {
     Notifier.launchPayload().then((payload) {
       if (payload != null) _openChat(payload);
     });
+    // The first time the app opens after an update: what changed, with the build numbers.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final news = await UpdateService.whatsNew(_api);
+      if (news != null && mounted) await showWhatsNew(context, news);
+    });
   }
 
   @override
   void dispose() {
     _store.dispose();
+    _update.dispose();
     super.dispose();
   }
 
   void _openChat(String payload) {
+    if (payload == 'update') {
+      if (mounted) showUpdateSheet(context, _update);
+      return;
+    }
     final parts = payload.split('|');
     if (parts.length != 2 || !mounted) return;
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(store: _store, projectId: parts[0], taskId: parts[1], title: 'Chat')));
@@ -128,6 +141,7 @@ class _HomeState extends State<Home> {
         ),
       ),
       body: Column(children: [
+        UpdateBanner(controller: _update),
         ListenableBuilder(listenable: _store, builder: (context, _) => _ClaudeBanner(store: _store)),
         Expanded(
           child: ListenableBuilder(

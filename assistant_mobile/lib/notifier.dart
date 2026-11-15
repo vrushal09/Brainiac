@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'models.dart';
+import 'update.dart';
 
 /// Shows an event as a phone notification. Used by the background service, so it works with the app closed.
 class Notifier {
@@ -40,6 +41,20 @@ class Notifier {
 
   static Future<void> askPermission() async {
     await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+  }
+
+  /// "Update ready": the new build is already downloaded. Tapping opens the app, which offers the install.
+  static Future<void> showUpdate(AppRelease release) async {
+    await init();
+    await _plugin.show(
+      id: 900000 + release.build,
+      title: 'Assistant update ready',
+      body: 'Build ${release.build} is downloaded. Tap to install.${release.notes.isEmpty ? '' : ' ${release.notes.first}'}',
+      payload: 'update',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(_alerts.id, _alerts.name, channelDescription: _alerts.description, importance: _alerts.importance, priority: Priority.high, styleInformation: const BigTextStyleInformation('')),
+      ),
+    );
   }
 
   static Future<void> show(AppEvent e) async {

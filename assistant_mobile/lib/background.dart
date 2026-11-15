@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'config.dart';
 import 'notifier.dart';
+import 'update.dart';
 
 const _lastEventKey = 'last_event_id';
 const disconnectedKey = 'disconnected';
@@ -66,6 +67,7 @@ Future<void> onServiceStart(ServiceInstance service) async {
   final api = Api();
   var since = prefs.getInt(_lastEventKey) ?? -1;
   var backoff = const Duration(seconds: 2);
+  var nextUpdateCheck = DateTime.now();
 
   // Old events from before the app was installed are not replayed: the first run starts from "now".
   while (!stop) {
@@ -77,6 +79,13 @@ Future<void> onServiceStart(ServiceInstance service) async {
       if (since < 0) {
         since = (await api.events(0)).lastId;
         await prefs.setInt(_lastEventKey, since);
+      }
+      // With the app closed, a new build is downloaded here and announced once. Never lets a failed check disturb the events.
+      if (DateTime.now().isAfter(nextUpdateCheck)) {
+        nextUpdateCheck = DateTime.now().add(const Duration(minutes: 10));
+        try {
+          await UpdateService.backgroundCheck(api);
+        } catch (_) {}
       }
       final batch = await api.events(since, wait: 25);
       for (final e in batch.events) {

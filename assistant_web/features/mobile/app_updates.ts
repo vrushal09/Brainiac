@@ -1,0 +1,34 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { read_json, get_data_dir } from "@/shared/data_store";
+import { http_error } from "@/shared/route_helpers";
+
+// The phone app updates itself from the computer. Every phone build (assistant_extra/build_phone_app.ps1) copies its APK to
+// assistant_db/app_updates/assistant.apk and puts one entry at the top of releases.json: the build number, the version, and
+// what changed (the commit messages since the previous build). The app asks for the list, and downloads the APK when it is newer.
+
+export type app_release = { build: number; version: string; commit: string; built_at: string; notes: string[]; size: number; sha256: string };
+
+const RELEASES_FILE = "app_updates/releases.json";
+const APK_NAME = "assistant.apk";
+const HISTORY_SHOWN = 15;
+
+// PowerShell writes a single release as an object, not a list; accept both.
+const as_releases = (raw: unknown): app_release[] => {
+  const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
+  return list.filter((entry): entry is app_release => Number.isInteger((entry as app_release)?.build)).sort((a, b) => b.build - a.build);
+};
+
+export async function read_releases(): Promise<app_release[]> {
+  return as_releases(await read_json<unknown>(RELEASES_FILE, [])).slice(0, HISTORY_SHOWN);
+}
+
+export async function apk_response(): Promise<Response> {
+  const file = path.join(get_data_dir(), "app_updates", APK_NAME);
+  const info = await stat(file).catch(() => null);
+  if (!info) throw new http_error("no app build is published yet", 404);
+  const body = Readable.toWeb(createReadStream(file)) as ReadableStream;
+  return new Response(body, { headers: { "content-type": "application/vnd.android.package-archive", "content-length": String(info.size), "cache-control": "no-store" } });
+}

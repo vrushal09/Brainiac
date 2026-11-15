@@ -56,9 +56,28 @@ Write-Host "App build $build_version ($build_commit)"
 Push-Location (Join-Path $root "assistant_mobile")
 try {
   flutter pub get
-  flutter build apk --release --build-name=$build_version --build-number=$count "--dart-define=BUILD_VERSION=$build_version" "--dart-define=BUILD_COMMIT=$build_commit" $(if ($address) { "--dart-define=ASSISTANT_URL=$address" }) "--dart-define=ASSISTANT_TOKEN=$token"
+  flutter build apk --release --build-name=$build_version --build-number=$count "--dart-define=BUILD_VERSION=$build_version" "--dart-define=BUILD_NUMBER=$count" "--dart-define=BUILD_COMMIT=$build_commit" $(if ($address) { "--dart-define=ASSISTANT_URL=$address" }) "--dart-define=ASSISTANT_TOKEN=$token"
   if ($LASTEXITCODE -ne 0) { throw "flutter build failed" }
   $apk = Join-Path (Get-Location) "build\app\outputs\flutter-apk\app-release.apk"
   Write-Host "APK: $apk"
+
+  # Publish it for the phones: the app finds the new build by itself, downloads it and offers to install it (no cable needed).
+  $updates = Join-Path $root "assistant_dbpp_updates"
+  New-Item -ItemType Directory -Force $updates | Out-Null
+  $releases_file = Join-Path $updates "releases.json"
+  $releases = @()
+  if (Test-Path $releases_file) { $releases = @(Get-Content $releases_file -Raw | ConvertFrom-Json) }
+  $head = (git -C $root rev-parse HEAD).Trim()
+  $previous = if ($releases.Count -gt 0) { $releases[0].head } else { $null }
+  $range = if ($previous -and (git -C $root cat-file -t $previous 2>$null)) { "$previous..HEAD" } else { "-8" }
+  $notes = @(git -C $root log $range --no-merges --format=%s | Where-Object { $_ } | Select-Object -First 10)
+  if ($notes.Count -eq 0) { $notes = @("Rebuilt the app") }
+  Copy-Item $apk (Join-Path $updates "assistant.apk") -Force
+  $entry = [ordered]@{
+    build = $count; version = $build_version; commit = $build_commit; head = $head; built_at = (Get-Date).ToUniversalTime().ToString("o")
+    notes = $notes; size = (Get-Item $apk).Length; sha256 = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()
+  }
+  ConvertTo-Json -InputObject (@($entry) + $releases | Select-Object -First 15) -Depth 5 | Set-Content $releases_file -Encoding UTF8
+  Write-Host "Published build $count for automatic updates"
   if (-not $NoInstall) { flutter install --release }
 } finally { Pop-Location }

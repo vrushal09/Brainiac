@@ -121,6 +121,21 @@ try {
     }
     Set-Content $fingerprint_file $fingerprint
     Log "installed version $($version.version) ($($version.commit))"
+
+    # New phone build: when the app's own code changed since the last app build, build the APK and publish it. The phone
+    # finds it by itself and updates, so the cable is not needed. A failure here never affects the dashboard.
+    try {
+      $app_state = "$(git -C $root rev-parse HEAD:assistant_mobile 2>$null)`n$(git -C $root status --porcelain -- assistant_mobile)"
+      $app_fingerprint = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($app_state)))
+      $app_file = Join-Path $ci_dir "app_fingerprint"
+      $unchanged = (Test-Path $app_file) -and ((Get-Content $app_file -Raw).Trim() -eq $app_fingerprint)
+      if (-not $unchanged -and (Get-Command flutter -ErrorAction SilentlyContinue)) {
+        Log "phone app changed: building a new APK"
+        $app_log = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here "build_phone_app.ps1") -NoInstall 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0) { Set-Content $app_file $app_fingerprint; Log "ok     phone app published" }
+        else { Log "FAILED phone app build"; Add-Content $log_file ($app_log.TrimEnd() | Select-Object -Last 1) }
+      }
+    } catch { Log "phone app build error: $($_.Exception.Message)" }
   } while (Test-Path $pending_file)
 } finally {
   $mutex.ReleaseMutex()
