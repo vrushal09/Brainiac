@@ -322,7 +322,7 @@ async function route(request: Request, context: { params: Promise<{ action: stri
     }
     check_phone_token(request);
     if (request.method === "GET" && action === "screen_stream") return stream_response(request);
-    if (request.method === "GET" && action === "app_apk") return await apk_response();
+    if (request.method === "GET" && action === "app_apk") return await apk_response(request.headers.get("range"));
     if (request.method === "GET" && action === "logo") return await logo_response(new URL(request.url));
     return json_response(await handle(request, action));
   } catch (error) {

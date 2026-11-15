@@ -226,8 +226,9 @@ class Api {
   }
 
   /// The newest APK as a download stream, with the same address lookup as every other call.
-  Future<http.StreamedResponse> openApk() async {
-    Future<http.StreamedResponse> go(String base) => _client.send(http.Request('GET', Uri.parse('$base/api/mobile/app_apk'))..headers.addAll(_headers)).timeout(const Duration(seconds: 30));
+  /// [from] is how many bytes are already on the phone: the computer sends only the rest.
+  Future<http.StreamedResponse> openApk({int from = 0}) async {
+    Future<http.StreamedResponse> go(String base) => _client.send(http.Request('GET', Uri.parse('$base/api/mobile/app_apk'))..headers.addAll({..._headers, if (from > 0) 'range': 'bytes=$from-'})).timeout(const Duration(seconds: 30));
     http.StreamedResponse r;
     try {
       r = await go(await _base());
@@ -235,7 +236,7 @@ class Api {
     } catch (_) {
       r = await go(await _base(lookAgain: true));
     }
-    if (r.statusCode != 200) throw ApiError(r.statusCode == 404 ? 'No app build is published on the computer yet.' : 'The computer could not send the update (${r.statusCode}).');
+    if (r.statusCode != 200 && r.statusCode != 206) throw ApiError(r.statusCode == 404 ? 'No app build is published on the computer yet.' : 'The computer could not send the update (${r.statusCode}).');
     return r;
   }
 

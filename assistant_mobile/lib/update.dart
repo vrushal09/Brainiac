@@ -52,19 +52,36 @@ class UpdateService {
   static Future<File> download(Api api, AppRelease release, {void Function(double)? onProgress}) async {
     final file = await _file();
     final temp = File('${file.path}.part');
-    final response = await api.openApk();
-    final total = response.contentLength ?? release.size;
-    var got = 0;
-    final sink = temp.openWrite();
-    try {
-      await for (final chunk in response.stream) {
-        sink.add(chunk);
-        got += chunk.length;
-        if (total > 0) onProgress?.call((got / total).clamp(0, 1).toDouble());
+    // The tunnel to the computer can drop in the middle of a big file (or the computer's address can change). Keep what has
+    // arrived and ask for the rest, a few times, before giving up.
+    final total = release.size;
+    if (await temp.exists() && total > 0 && await temp.length() > total) await temp.delete();
+    Object? lastError;
+    for (var attempt = 0; attempt < 12; attempt++) {
+      var got = await temp.exists() ? await temp.length() : 0;
+      if (total > 0 && got >= total) break;
+      IOSink? sink;
+      try {
+        final response = await api.openApk(from: got);
+        if (response.statusCode == 200 && got > 0) got = 0; // the computer sent the whole file again
+        sink = temp.openWrite(mode: got == 0 ? FileMode.write : FileMode.append);
+        await for (final chunk in response.stream) {
+          sink.add(chunk);
+          got += chunk.length;
+          if (total > 0) onProgress?.call((got / total).clamp(0, 1).toDouble());
+        }
+        await sink.close();
+        sink = null;
+        if (total <= 0 || got >= total) break;
+      } catch (e) {
+        lastError = e;
+        try {
+          await sink?.close();
+        } catch (_) {}
+        await Future<void>.delayed(const Duration(seconds: 2));
       }
-    } finally {
-      await sink.close();
     }
+    if (total > 0 && (!await temp.exists() || await temp.length() < total)) throw lastError is ApiError ? lastError : ApiError('The download keeps stopping. Check the connection and try again.');
     if (release.sha256.isNotEmpty) {
       final digest = await sha256.bind(temp.openRead()).first;
       if (digest.toString() != release.sha256) {

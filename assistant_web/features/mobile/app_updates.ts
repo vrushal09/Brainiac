@@ -29,10 +29,22 @@ export async function read_releases(): Promise<app_release[]> {
   }
 }
 
-export async function apk_response(): Promise<Response> {
+// "bytes=START-" asks for the rest of the file from START. A phone on a slow tunnel uses it to carry on after a drop.
+const range_start = (header: string | null): number | null => {
+  const match = /^bytes=(\d+)-$/.exec(header ?? "");
+  return match ? Number(match[1]) : null;
+};
+
+export async function apk_response(range: string | null = null): Promise<Response> {
   const file = path.join(get_data_dir(), "app_updates", APK_NAME);
   const info = await stat(file).catch(() => null);
   if (!info) throw new http_error("no app build is published yet", 404);
+  const start = range_start(range);
+  const headers: Record<string, string> = { "content-type": "application/vnd.android.package-archive", "cache-control": "no-store", "accept-ranges": "bytes" };
+  if (start !== null && start > 0 && start < info.size) {
+    const body = Readable.toWeb(createReadStream(file, { start })) as ReadableStream;
+    return new Response(body, { status: 206, headers: { ...headers, "content-length": String(info.size - start), "content-range": `bytes ${start}-${info.size - 1}/${info.size}` } });
+  }
   const body = Readable.toWeb(createReadStream(file)) as ReadableStream;
-  return new Response(body, { headers: { "content-type": "application/vnd.android.package-archive", "content-length": String(info.size), "cache-control": "no-store" } });
+  return new Response(body, { headers: { ...headers, "content-length": String(info.size) } });
 }

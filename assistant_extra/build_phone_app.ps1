@@ -56,7 +56,7 @@ Write-Host "App build $build_version ($build_commit)"
 Push-Location (Join-Path $root "assistant_mobile")
 try {
   flutter pub get
-  flutter build apk --release --build-name=$build_version --build-number=$count "--dart-define=BUILD_VERSION=$build_version" "--dart-define=BUILD_NUMBER=$count" "--dart-define=BUILD_COMMIT=$build_commit" $(if ($address) { "--dart-define=ASSISTANT_URL=$address" }) "--dart-define=ASSISTANT_TOKEN=$token"
+  flutter build apk --release --target-platform android-arm64 --build-name=$build_version --build-number=$count "--dart-define=BUILD_VERSION=$build_version" "--dart-define=BUILD_NUMBER=$count" "--dart-define=BUILD_COMMIT=$build_commit" $(if ($address) { "--dart-define=ASSISTANT_URL=$address" }) "--dart-define=ASSISTANT_TOKEN=$token"
   if ($LASTEXITCODE -ne 0) { throw "flutter build failed" }
   $apk = Join-Path (Get-Location) "build\app\outputs\flutter-apk\app-release.apk"
   Write-Host "APK: $apk"
