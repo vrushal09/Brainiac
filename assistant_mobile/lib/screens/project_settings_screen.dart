@@ -4,7 +4,6 @@ import '../store.dart';
 import '../ui.dart';
 import '../widgets.dart';
 import 'projects_screen.dart';
-import 'prs_screen.dart';
 import 'settings_screen.dart';
 
 /// A project's settings, in plain words. Anything technical is behind "Advanced setup".
@@ -48,7 +47,6 @@ class ProjectSettingsScreen extends StatelessWidget {
               PlainRow(icon: Icons.edit_outlined, title: 'Edit project', chevron: false, onTap: () async {
                 if (brief != null) await showProjectForm(context, store, existing: brief);
               }),
-              PlainRow(icon: Icons.call_merge, title: 'All pull requests', subtitle: 'Every one in the repository, for your developer', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrsScreen(store: store, projectId: projectId, projectName: projectName)))),
               PlainRow(icon: Icons.tune, title: 'Advanced setup', subtitle: 'Build, tests and Slack. For your developer', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(store: store, projectId: projectId, projectName: projectName)))),
               PlainRow(icon: Icons.delete_outline, title: 'Delete this project', destructive: true, chevron: false, onTap: () => _delete(context)),
             ]),

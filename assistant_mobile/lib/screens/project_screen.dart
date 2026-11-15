@@ -10,6 +10,7 @@ import '../voice.dart';
 import '../widgets.dart';
 import 'code_check_screen.dart';
 import 'project_settings_screen.dart';
+import 'prs_screen.dart';
 import 'task_screen.dart';
 
 /// One project: how far along it is, one list grouped by what needs doing, and a search box. No tabs, no filters.
@@ -29,6 +30,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   final _voice = VoiceInput();
   bool _listening = false;
   bool _showDone = false;
+  int _tab = 0; // 0 Tasks, 1 Pull requests
   List<TaskRow>? _done;
 
   @override
@@ -125,7 +127,8 @@ class _ProjectScreenState extends State<ProjectScreen> {
 
         return PageFrame(
           header: AppHeader(back: true, pill: name, pillColor: brandOrange.withValues(alpha: needs.isNotEmpty ? 1 : 0), trailing: [SqButton(icon: Icons.settings_outlined, tooltip: 'Project settings', onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProjectSettingsScreen(store: store, projectId: widget.projectId, projectName: name))))]),
-          body: RefreshIndicator(
+          dock: _ProjectTabs(index: _tab, onTap: (i) => setState(() => _tab = i)),
+          body: _tab == 1 ? PrsScreen(store: store, projectId: widget.projectId, projectName: name, embedded: true) : RefreshIndicator(
             color: t.text,
             onRefresh: _c.reload,
             child: ListView(controller: _scroll, padding: const EdgeInsets.only(bottom: 24), physics: const AlwaysScrollableScrollPhysics(), children: [
@@ -169,6 +172,41 @@ class _ProjectScreenState extends State<ProjectScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// The two views of a project, always at the bottom: its tasks, and its pull requests.
+class _ProjectTabs extends StatelessWidget {
+  const _ProjectTabs({required this.index, required this.onTap});
+  final int index;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Tok.of(context);
+    const items = [(Icons.check_circle_outline, 'Tasks'), (Icons.call_merge, 'Pull requests')];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: t.bgSecondary, borderRadius: BorderRadius.circular(18)),
+        child: Row(children: [
+          for (var i = 0; i < items.length; i++)
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onTap(i),
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  height: 44,
+                  decoration: BoxDecoration(color: i == index ? t.text : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+                  alignment: Alignment.center,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(items[i].$1, size: 18, color: i == index ? t.bg : t.text4), const SizedBox(width: 8), Text(items[i].$2, style: ts(14, w: FontWeight.w600, c: i == index ? t.bg : t.text4))]),
+                ),
+              ),
+            ),
+        ]),
+      ),
     );
   }
 }

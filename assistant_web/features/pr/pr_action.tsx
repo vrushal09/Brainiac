@@ -16,7 +16,7 @@ type pr_action_props = {
   merge_error?: string;
 };
 
-const WAIT_LABEL = { input: "Needs your input", blocked: "Blocked", tests: "Tests failing" } as const;
+const WAIT_LABEL = { input: "Claude has a question", blocked: "Needs your help", tests: "A check failed" } as const;
 const wait_label = (job: pr_job) => WAIT_LABEL[job.waiting_for ?? "input"];
 
 // Icon-only version for a task row; every state carries a title so the icon says what it does on hover.
@@ -38,7 +38,7 @@ export function Pr_icon({ job, on_create, on_chat }: pr_action_props) {
     return <span className="icon_btn" title={`Creating pull request: ${step}`} aria-label={`Creating pull request: ${step}`} role="status"><span className="mini_spin" /></span>;
   }
   if (job?.status === "done" && job.pr_url) {
-    const label = job.merged_at ? "Merged. Open on GitHub" : "Review pull request on GitHub";
+    const label = job.merged_at ? "Merged. Open on GitHub" : "Ready to approve: open it on GitHub";
     return (
       <a className={`icon_btn pr_done ${job.merged_at ? "pr_merged" : ""}`} href={job.pr_url} target="_blank" rel="noopener noreferrer" title={label} aria-label={label}>
         <Icon name={job.merged_at ? "merge" : "pull_request"} />
@@ -107,18 +107,18 @@ function Test_summary({ job }: { job: pr_job }) {
 // Merging changes the main branch, so the button asks once more before it does anything.
 function Merge_button({ on_merge, merging }: { on_merge: () => void; merging?: boolean }) {
   const [confirm, set_confirm] = useState(false);
-  if (merging) return <button className="btn btn_primary btn_sm loading" disabled>Merging</button>;
+  if (merging) return <button className="btn btn_primary btn_sm loading" disabled>Approving</button>;
   if (!confirm) {
     return (
       <button className="btn btn_secondary btn_sm" onClick={() => set_confirm(true)}>
         <Icon name="merge" />
-        Merge PR
+        Approve
       </button>
     );
   }
   return (
     <span className="row" style={{ gap: 6 }}>
-      <button className="btn btn_primary btn_sm" onClick={() => { set_confirm(false); on_merge(); }}>Confirm merge into main</button>
+      <button className="btn btn_primary btn_sm" onClick={() => { set_confirm(false); on_merge(); }}>Yes, approve</button>
       <button className="btn btn_secondary btn_sm" onClick={() => set_confirm(false)}>Cancel</button>
     </span>
   );
@@ -171,7 +171,7 @@ export function Pr_action({ job, on_create, on_chat, on_report, on_merge, on_pre
     return (
       <div className="pr_action">
         <Test_summary job={job} />
-        {job.merged_at ? <span className="text_xs c_tertiary"><Icon name="merge" /> Merged into main</span> : <span className="text_xs c_tertiary">Draft pull request opened on GitHub</span>}
+        {job.merged_at ? <span className="text_xs c_tertiary"><Icon name="merge" /> Approved</span> : <span className="text_xs c_tertiary">Ready for you to approve</span>}
         {merge_error && <span className="text_xs c_error" role="alert">{merge_error}</span>}
         <button className="btn btn_secondary btn_sm" onClick={on_chat}><Icon name="chat" />Chat</button>
         {on_report && <button className="btn btn_primary btn_sm" onClick={on_report}><Icon name="tasks" />Report</button>}

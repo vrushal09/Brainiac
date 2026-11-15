@@ -8,6 +8,7 @@ import '../api.dart';
 import '../models.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 import '../widgets.dart';
 import '../see_build.dart';
 import 'report_screen.dart';
@@ -15,7 +16,8 @@ import 'report_screen.dart';
 /// Every pull request of the project's repository, whoever raised it and from whichever branch, with a Merge button on the
 /// open ones. The list comes from GitHub through the computer, so the computer must be on.
 class PrsScreen extends StatefulWidget {
-  const PrsScreen({super.key, required this.store, required this.projectId, required this.projectName});
+  const PrsScreen({super.key, required this.store, required this.projectId, required this.projectName, this.embedded = false});
+  final bool embedded; // true: it is the Pull requests tab of a project, so no page header of its own
   final AppStore store;
   final String projectId;
   final String projectName;
@@ -115,14 +117,8 @@ class _PrsScreenState extends State<PrsScreen> {
   Widget build(BuildContext context) {
     final t = Tok.of(context);
     final prs = _prs;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Pull requests', style: GoogleFonts.interTight(fontSize: 17, fontWeight: FontWeight.w600)),
-        bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Divider(color: t.border)),
-        actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: () => _load(fresh: true))],
-      ),
-      body: Column(children: [
-        const SizedBox(height: 10),
+    final content = Column(children: [
+        const SizedBox(height: 4),
         Align(alignment: Alignment.centerLeft, child: Pills<bool>(values: const [false, true], selected: _finished, label: (f) => f ? 'Merged and closed' : 'Open', onTap: _switch)),
         Expanded(
           child: prs == null
@@ -137,7 +133,11 @@ class _PrsScreenState extends State<PrsScreen> {
                   ]),
                 ),
         ),
-      ]),
+    ]);
+    if (widget.embedded) return content;
+    return PageFrame(
+      header: AppHeader(back: true, pill: 'Pull requests', trailing: [SqButton(icon: Icons.refresh, tooltip: 'Refresh', onTap: () => _load(fresh: true))]),
+      body: content,
     );
   }
 }

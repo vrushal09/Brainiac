@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { Today_page } from "@/features/today/today_page";
 
 export default function Home_route() {
-  redirect("/projects");
+  return <Today_page />;
 }

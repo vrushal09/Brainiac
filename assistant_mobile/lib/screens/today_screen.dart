@@ -18,6 +18,7 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   late final TodayController _c = TodayController(widget.store);
+  final Map<String, bool> _open = {'needs': true, 'today': true, 'earlier': false}; // which sections are unfolded
 
   @override
   void dispose() {
@@ -28,7 +29,7 @@ class _TodayScreenState extends State<TodayScreen> {
   static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   static const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-  void _open(TodayItem i) => openTask(context, widget.store, i.projectId, i.row.id, i.row.title);
+  void _openTask(TodayItem i) => openTask(context, widget.store, i.projectId, i.row.id, i.row.title);
 
   Widget _action(TodayItem i) {
     switch (i.state) {
@@ -37,7 +38,7 @@ class _TodayScreenState extends State<TodayScreen> {
       case TaskState.ready:
         return RowButton('Approve', color: brandMint, onTap: () => approveWork(context, widget.store, i.projectId, i.row.id, i.row.title));
       default:
-        return RowButton('Look', color: Tok.of(context).bgTertiary, onTap: () => _open(i));
+        return RowButton('Look', color: Tok.of(context).bgTertiary, onTap: () => _openTask(i));
     }
   }
 
@@ -94,25 +95,34 @@ class _TodayScreenState extends State<TodayScreen> {
                   ]),
                 ),
               if (need > 0) ...[
-                Sec('Needs you', count: need),
-                Rows(children: [
-                  for (final i in _c.needs)
-                    TaskTile(title: i.row.title, state: i.state, project: i.projectName, onTap: () => _open(i), trailing: _action(i), stateLabel: i.state == TaskState.stuck && i.row.pr?.waitingFor == 'tests' ? 'A check failed' : null),
-                ]),
+                Sec('Needs you', count: need, open: _open['needs'], onTap: () => setState(() => _open['needs'] = !_open['needs']!)),
+                _fold(
+                  _open['needs']!,
+                  Rows(children: [
+                    for (final i in _c.needs)
+                      TaskTile(title: i.row.title, state: i.state, project: i.projectName, onTap: () => _openTask(i), trailing: _action(i), stateLabel: i.state == TaskState.stuck && i.row.pr?.waitingFor == 'tests' ? 'A check failed' : null),
+                  ]),
+                ),
               ],
-              Sec('Today', count: _c.today.length),
-              _c.today.isEmpty
-                  ? const EmptyNote('Nothing else planned today')
-                  : Rows(children: [
-                      for (final i in _c.today)
-                        TaskTile(title: i.row.title, state: i.state, project: i.projectName, progress: i.progress, onTap: () => _open(i), extra: [if (i.row.source == 'slack') Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.tag, size: 14, color: t.text4), Text('Slack', style: ts(14, c: t.text4))])]),
-                    ]),
+              Sec('Today', count: _c.today.length, open: _open['today'], onTap: () => setState(() => _open['today'] = !_open['today']!)),
+              _fold(
+                _open['today']!,
+                _c.today.isEmpty
+                    ? const EmptyNote('Nothing else planned today')
+                    : Rows(children: [
+                        for (final i in _c.today)
+                          TaskTile(title: i.row.title, state: i.state, project: i.projectName, progress: i.progress, onTap: () => _openTask(i), extra: [if (i.row.source == 'slack') Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.tag, size: 14, color: t.text4), Text('Slack', style: ts(14, c: t.text4))])]),
+                      ]),
+              ),
               if (_c.earlier.isNotEmpty) ...[
-                Sec('Still open from earlier', count: _c.earlier.length),
-                Rows(children: [
-                  for (final i in _c.earlier)
-                    TaskTile(title: i.row.title, state: i.state, project: i.projectName, progress: i.progress, onTap: () => _open(i), extra: [if (i.row.dueAt != null) Text(_since(i.row.dueAt!), style: ts(14, c: t.text4))]),
-                ]),
+                Sec('Still open from earlier', count: _c.earlier.length, open: _open['earlier'], onTap: () => setState(() => _open['earlier'] = !_open['earlier']!)),
+                _fold(
+                  _open['earlier']!,
+                  Rows(children: [
+                    for (final i in _c.earlier)
+                      TaskTile(title: i.row.title, state: i.state, project: i.projectName, progress: i.progress, onTap: () => _openTask(i), extra: [if (i.row.dueAt != null) Text(_since(i.row.dueAt!), style: ts(14, c: t.text4))]),
+                  ]),
+                ),
               ],
             ]),
           );
@@ -120,6 +130,9 @@ class _TodayScreenState extends State<TodayScreen> {
       ),
     );
   }
+
+  // A section's rows, shown or folded away.
+  Widget _fold(bool open, Widget child) => AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: open ? child : const SizedBox(width: double.infinity));
 
   String _since(String day) {
     final d = DateTime.tryParse(day);

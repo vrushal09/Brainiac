@@ -9,6 +9,7 @@ import type { plane_state_option, pr_job, task_edit, task_item, task_status } fr
 import { status_of_group } from "@/features/plane/plane_states";
 import type { sync_state, undo_info } from "./use_tasks";
 import { describe_due, format_day, STATUS_LABEL, STATUS_ORDER } from "./task_meta";
+import { STATE_LABEL, state_of } from "@/shared/task_state";
 
 type task_row_props = {
   task: task_item;
@@ -49,6 +50,7 @@ export function Task_row({ task, job, states, sync, on_create_pr, on_chat, on_re
   const shown_state = task.state_id ? states?.find((state) => state.id === task.state_id) : undefined;
   const shown_status: task_status = shown_state ? status_of_group(shown_state.group) : task.status;
   const blocked_over_state = Boolean(shown_state) && task.status === "blocked";
+  const plain = state_of(task.status, job ? { status: job.status, waiting_for: job.waiting_for, pr_url: job.pr_url, merged: Boolean(job.merged_at), step: job.step, message: job.message } : null);
 
   return (
     <div className={`task_row ${open ? "open" : ""} ${task.status === "done" ? "is_done" : ""}`}>
@@ -60,6 +62,7 @@ export function Task_row({ task, job, states, sync, on_create_pr, on_chat, on_re
         <div className="task_main">
           <button type="button" className="task_title task_title_btn" onClick={() => set_open((value) => !value)} aria-expanded={open}>{task.title}</button>
           <p className="task_sub">
+            <span className={`state_line state_${plain}`}><i /><b>{STATE_LABEL[plain]}</b></span>
             <span title="Where it came from"><Icon name="hash" />{task.origin}</span>
             <span title="Assigned to"><Icon name="user" />{task.owner === "me" ? "Assigned to you" : "Unassigned"}</span>
             {task.updated_at && <span title="Date"><Icon name="calendar" />{format_day(task.updated_at.slice(0, 10))}</span>}

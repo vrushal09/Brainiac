@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { use_pr_jobs } from "@/features/pr/use_pr_jobs";
 import { Icon, type icon_name } from "@/shared/icons";
@@ -38,7 +39,8 @@ function Metric({ title, value, icon, hint }: { title: string; value: number; ic
 export function Task_overview({ item }: { item: project }) {
   const { cache, busy, loaded, refresh, reload, edit_task, undo, history, sync, notice, clear_notice, server_offline } = use_tasks(item, true);
   const { jobs, start: start_pr, merge, merging, merge_errors, preview, stop_preview } = use_pr_jobs(item.id);
-  const [chat_task_id, set_chat_task_id] = useState<string | null>(null);
+  // "Answer" on the Today page lands here with ?chat=<task id>, and the chat opens by itself.
+  const [chat_task_id, set_chat_task_id] = useState<string | null>(useSearchParams().get("chat"));
   const [report_task_id, set_report_task_id] = useState<string | null>(null);
   const [filter, set_filter] = useState<"all" | task_source>("all");
   const [show_unassigned, set_show_unassigned] = useState(false);
@@ -115,7 +117,7 @@ export function Task_overview({ item }: { item: project }) {
           )}
           <label className="switch_label" title="Start a pull request by itself for tasks assigned to you from now on">
             <input type="checkbox" checked={auto_pr} onChange={(event) => toggle_auto_pr(event.target.checked)} />
-            Auto PR
+            Start by itself
           </label>
           {SOURCES.filter((source) => !active_sources(item).includes(source) && source === "sessions").map((source) => (
             <button key={source} className="btn btn_secondary btn_sm" disabled={is_busy} onClick={() => refresh(source)}>
@@ -130,17 +132,8 @@ export function Task_overview({ item }: { item: project }) {
         </div>
       </div>
 
-      <div className="pills status_pills date_pills" role="tablist" aria-label="Date">
-        {DATE_FILTERS.map((option) => (
-          <button key={option.id} className="pill" role="tab" title={option.hint} aria-selected={when === option.id} onClick={() => set_when(option.id)}>
-            {option.label}
-            {option.id !== "any" && <span className="pill_count">{date_count(option.id)}</span>}
-          </button>
-        ))}
-      </div>
-
       <div className="pills status_pills" role="tablist" aria-label="Status">
-        {(["all", "working", ...STATUS_ORDER, "assistant", ...(overdue_count ? (["overdue"] as const) : [])] as status_filter[]).map((name) => (
+        {(["all", "working", ...STATUS_ORDER] as status_filter[]).map((name) => (
           <button key={name} className="pill" role="tab" aria-selected={status === name} onClick={() => set_status(name)}>
             {name === "all" ? "All" : name === "working" ? "Working" : name === "assistant" ? "By Assistant" : name === "overdue" ? "Overdue" : STATUS_LABEL[name]}
             <span className="pill_count">{count_of(name)}</span>

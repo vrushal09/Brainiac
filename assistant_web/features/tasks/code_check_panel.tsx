@@ -12,7 +12,7 @@ const VERDICT_BADGE: Record<code_verdict, string> = { done: "badge_success", mos
 const SHOWN: code_verdict[] = ["done", "mostly_done", "partly_done"]; // the rest only counts
 const can_complete = (finding: code_finding) => finding.verdict === "done" || finding.verdict === "mostly_done";
 
-// "Check against code": Claude reads the repository and says which open tasks are already built. A task that is done in
+// "Find finished work": Claude reads the repository and says which open tasks are already built. A task that is done in
 // the code but still open gets a "Mark completed" button, which updates Plane too. Nothing is changed without a click.
 export function Code_check_panel({ project_id, on_completed }: { project_id: string; on_completed: (task_id: string) => void }) {
   const [check, set_check] = useState<code_check | null>(null);
@@ -62,15 +62,15 @@ export function Code_check_panel({ project_id, on_completed }: { project_id: str
     <>
       <button className={`btn btn_secondary btn_sm ${running ? "loading" : ""}`} disabled={running} onClick={() => (check?.finished_at && !open ? set_open(true) : void start())} title="Claude reads the code and finds open tasks that are already built">
         {!running && <Icon name="eye" />}
-        {running ? "Checking code" : "Check against code"}
+        {running ? "Checking code" : "Find finished work"}
         {!running && ready > 0 && <span className="pill_count">{ready}</span>}
       </button>
       {open && (
-        <div className="overlay" role="dialog" aria-modal="true" aria-label="Check against code" onClick={(event) => event.target === event.currentTarget && set_open(false)}>
+        <div className="overlay" role="dialog" aria-modal="true" aria-label="Find finished work" onClick={(event) => event.target === event.currentTarget && set_open(false)}>
           <section className="panel code_check">
             <div className="code_check_head">
               <div>
-                <h3>Check against code</h3>
+                <h3>Find finished work</h3>
                 <p className="t">
                   {running
                     ? check?.message ?? (check?.total ? `Claude is reading the code: ${check.checked} of ${check.total} tasks checked` : "Waiting for the Assistant server")

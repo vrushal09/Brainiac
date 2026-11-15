@@ -11,6 +11,7 @@ import { Project_avatar } from "@/shared/project_avatar";
 import { Theme_toggle } from "@/shared/theme_toggle";
 import type { project, task_source } from "@/shared/types";
 import { Source_tag } from "@/shared/sources";
+import { Top_nav } from "@/features/shell/top_nav";
 import { Edit_dialog } from "./edit_dialog";
 
 type project_row_props = { item: project; on_edit: () => void; on_delete: () => void };
@@ -82,10 +83,13 @@ export function Projects_page() {
         leading={<Brand_link />}
         meta={`${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
         actions={
-          <Link className="btn btn_primary btn_sm" href="/projects/new">
-            <Icon name="plus" />
-            New project
-          </Link>
+          <>
+            <Top_nav active="projects" />
+            <Link className="btn btn_primary btn_sm" href="/projects/new">
+              <Icon name="plus" />
+              New project
+            </Link>
+          </>
         }
       />
       <div className="content content_wide">
