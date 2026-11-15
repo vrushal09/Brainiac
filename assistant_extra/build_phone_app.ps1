@@ -62,7 +62,7 @@ try {
   Write-Host "APK: $apk"
 
   # Publish it for the phones: the app finds the new build by itself, downloads it and offers to install it (no cable needed).
-  $updates = Join-Path $root "assistant_dbpp_updates"
+  $updates = Join-Path $root "assistant_db\app_updates"
   New-Item -ItemType Directory -Force $updates | Out-Null
   $releases_file = Join-Path $updates "releases.json"
   $releases = @()
