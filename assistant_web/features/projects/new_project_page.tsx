@@ -83,11 +83,22 @@ export function New_project_page() {
         </div>
 
         <div className="field">
-          <label>Folder</label>
+          <label htmlFor="project_folder">Folder (on connected Build device)</label>
           <div className={`folder_pick ${folder_path ? "picked" : ""}`}>
             <span className="icon_tile"><Icon name={folder_path ? "check" : "folder"} /></span>
-            <div className="path">
-              {folder_path ? <><b>{folder_label(folder_path)}</b>{folder_path}</> : "No folder chosen yet"}
+            <div className="path" style={{ flex: 1 }}>
+              <input
+                id="project_folder"
+                className="el"
+                style={{ width: "100%", border: "none", background: "transparent", padding: 0, outline: "none" }}
+                value={folder_path}
+                placeholder="Type folder path or click Choose folder"
+                onChange={(event) => {
+                  const val = event.target.value;
+                  set_folder_path(val);
+                  if (!name.trim() && val.trim()) set_name(folder_label(val.trim()));
+                }}
+              />
             </div>
             <button type="button" className={`btn btn_secondary btn_sm ${picking ? "loading" : ""}`} disabled={picking} onClick={choose_folder}>
               {folder_path ? "Change" : "Choose folder"}

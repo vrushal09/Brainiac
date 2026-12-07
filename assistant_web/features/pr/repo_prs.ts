@@ -35,11 +35,12 @@ export async function list_repo_prs(project_id: string, state: pr_list_state, fr
     const number = number_of(job.pr_url);
     if (number !== null) ours.set(number, task_id);
   }
+  const repo_args = item.github?.repo ? ["--repo", item.github.repo] : [];
   let listed: gh_pr[];
   try {
     listed = state === "open"
-      ? parse(await gh(item.folder_path, "pr", "list", "--state", "open", "--limit", String(OPEN_LIMIT), "--json", FIELDS))
-      : [...parse(await gh(item.folder_path, "pr", "list", "--state", "merged", "--limit", String(FINISHED_LIMIT), "--json", FIELDS)), ...parse(await gh(item.folder_path, "pr", "list", "--state", "closed", "--limit", String(FINISHED_LIMIT), "--json", FIELDS))];
+      ? parse(await gh(item.folder_path, "pr", "list", ...repo_args, "--state", "open", "--limit", String(OPEN_LIMIT), "--json", FIELDS))
+      : [...parse(await gh(item.folder_path, "pr", "list", ...repo_args, "--state", "merged", "--limit", String(FINISHED_LIMIT), "--json", FIELDS)), ...parse(await gh(item.folder_path, "pr", "list", ...repo_args, "--state", "closed", "--limit", String(FINISHED_LIMIT), "--json", FIELDS))];
   } catch (error) {
     if (error instanceof http_error) throw error;
     throw new http_error(`Could not read the pull requests: ${(error as Error).message.slice(0, 200)}`, 502);
@@ -57,8 +58,9 @@ export type merge_input = { project_id: string; number: number; method?: unknown
 export async function merge_repo_pr(input: merge_input): Promise<{ ok: true; number: number }> {
   const item = await get_project(input.project_id);
   if (!Number.isInteger(input.number) || input.number < 1) throw new http_error("pull request number is required", 400);
+  const repo_args = item.github?.repo ? ["--repo", item.github.repo] : [];
   const method: merge_method = as_merge_method(input.method);
-  const view = parse(`[${await gh(item.folder_path, "pr", "view", String(input.number), "--json", FIELDS)}]`)[0];
+  const view = parse(`[${await gh(item.folder_path, "pr", "view", String(input.number), ...repo_args, "--json", FIELDS)}]`)[0];
   if (view.state !== "OPEN") throw new http_error("this pull request is not open", 409);
   if (view.mergeable === "CONFLICTING") throw new http_error("this pull request has merge conflicts. Resolve them first.", 409);
   if (summarize_checks(view.statusCheckRollup) === "failing" && !input.force) throw new http_error("some checks are failing on this pull request", 409);
@@ -71,7 +73,7 @@ export async function merge_repo_pr(input: merge_input): Promise<{ ok: true; num
     }
   }
   if (view.isDraft) throw new http_error("this is a draft. Mark it ready for review on GitHub first.", 409);
-  await gh(item.folder_path, "pr", "merge", String(input.number), `--${method}`);
+  await gh(item.folder_path, "pr", "merge", String(input.number), ...repo_args, `--${method}`);
   cache.clear();
   emit_event({ kind: "merged", title: "Pull request merged", body: `#${input.number} ${view.title}`.slice(0, 200), project_id: input.project_id, url: view.url });
   return { ok: true, number: input.number };

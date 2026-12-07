@@ -61,29 +61,50 @@ test("a pull request belongs to the Assistant's job first, then to the task key 
   assert.equal(match_task({ url: "https://github.com/o/r/pull/9", title: "unrelated", headRefName: "main2" }, tasks, jobs), null);
 });
 
-test("first sight of a source is a baseline; later new tasks are announced", () => {
-  const empty = { baselined: {}, first_seen: {} };
-  const first = compute_seen(empty, "plane", [task({ created_at: "2026-10-01T00:00:00Z" })], "2026-11-09T09:00:00Z");
+test("first sight of a source is a baseline; later new tasks and in-progress moves are stamped", () => {
+  const empty = { baselined: {}, first_seen: {}, in_progress_seen: {} };
+  const first = compute_seen(
+    empty,
+    "plane",
+    [task({ created_at: "2026-10-01T00:00:00Z" }), task({ id: "plane:ip", status: "in_progress", updated_at: "2026-10-02T00:00:00Z" })],
+    "2026-11-09T09:00:00Z",
+  );
   assert.deepEqual(first.new_ids, []);
   assert.equal(first.store.first_seen["plane:1"], "2026-10-01T00:00:00Z");
-  const second = compute_seen(first.store, "plane", [task(), task({ id: "plane:2" }), task({ id: "plane:3", owner: "unassigned" }), task({ id: "plane:4", status: "done" })], "2026-11-09T10:00:00Z");
+  assert.equal(first.store.in_progress_seen?.["plane:ip"], "2026-10-02T00:00:00Z");
+  const second = compute_seen(
+    first.store,
+    "plane",
+    [
+      task({ status: "in_progress" }), // moved from todo to in_progress after baseline
+      task({ id: "plane:ip", status: "todo" }), // left in_progress -> cleared
+      task({ id: "plane:2" }),
+      task({ id: "plane:3", owner: "unassigned", status: "in_progress" }),
+      task({ id: "plane:4", status: "done" }),
+    ],
+    "2026-11-09T10:00:00Z",
+  );
   assert.deepEqual(second.new_ids, ["plane:2"]); // not mine yet, and already done: no announcement
   assert.equal(second.store.first_seen["plane:2"], "2026-11-09T10:00:00Z");
   assert.equal(second.store.first_seen["plane:1"], "2026-10-01T00:00:00Z"); // never rewritten
+  assert.equal(second.store.in_progress_seen?.["plane:1"], "2026-11-09T10:00:00Z");
+  assert.equal(second.store.in_progress_seen?.["plane:ip"], undefined);
+  assert.equal(second.store.in_progress_seen?.["plane:3"], undefined);
 });
 
-test("auto PR picks only new, unstarted tasks, oldest first, within the limit", () => {
+test("auto PR picks only Plane tasks assigned to me and moved to In Progress after since", () => {
   const since = "2026-11-09T08:00:00Z";
   const tasks = [
-    task({ id: "a", assigned_at: "2026-11-09T07:00:00Z" }), // before the switch: backlog
-    task({ id: "b", assigned_at: "2026-11-09T10:00:00Z" }),
-    task({ id: "c", assigned_at: "2026-11-09T09:00:00Z" }),
-    task({ id: "d", assigned_at: "2026-11-09T11:00:00Z", status: "in_progress" }),
-    task({ id: "e", assigned_at: "2026-11-09T12:00:00Z" }),
-    task({ id: "f", assigned_at: "2026-11-09T13:00:00Z", owner: "unassigned" }),
+    task({ id: "old_ip", status: "in_progress", in_progress_at: "2026-11-09T07:00:00Z" }), // before switch
+    task({ id: "todo_new", status: "todo", assigned_at: "2026-11-09T10:00:00Z" }), // still todo: ignored
+    task({ id: "slack_ip", source: "slack", status: "in_progress", in_progress_at: "2026-11-09T09:30:00Z" }), // non-Plane: ignored
+    task({ id: "unassigned_ip", owner: "unassigned", status: "in_progress", in_progress_at: "2026-11-09T09:45:00Z" }), // not mine: ignored
+    task({ id: "second", status: "in_progress", in_progress_at: "2026-11-09T10:00:00Z" }),
+    task({ id: "first", status: "in_progress", in_progress_at: "2026-11-09T09:00:00Z" }),
+    task({ id: "already", status: "in_progress", in_progress_at: "2026-11-09T08:30:00Z" }), // already has PR job
   ];
-  assert.deepEqual(pick_auto_pr_tasks(tasks, since, new Set(["e"])).map((t) => t.id), ["c", "b"]);
-  assert.deepEqual(pick_auto_pr_tasks(tasks, since, new Set(), 1).map((t) => t.id), ["c"]);
+  assert.deepEqual(pick_auto_pr_tasks(tasks, since, new Set(["already"])).map((t) => t.id), ["first", "second"]);
+  assert.deepEqual(pick_auto_pr_tasks(tasks, since, new Set(["already"]), 1).map((t) => t.id), ["first"]);
 });
 
 test("history keeps only what the change touched", () => {

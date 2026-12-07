@@ -79,8 +79,10 @@ async function preview(job: queue_job): Promise<void> {
 
 // Fetches a source and has Claude analyse it, then saves the result for the page.
 async function analyze(job: queue_job): Promise<void> {
-  await refresh_source(job.project_id, job.payload.source as task_source);
-  await run_auto_pr(job.project_id).catch(() => undefined); // tasks that just became yours start on their own, when switched on
+  const source = job.payload.source as task_source;
+  await refresh_source(job.project_id, source);
+  // Only Plane tasks assigned to you and moved to In Progress trigger automatic PRs.
+  if (source === "plane") await run_auto_pr(job.project_id).catch(() => undefined);
 }
 
 // Has Claude read the code and say which open tasks are already built. Only reads; you decide what to mark completed.

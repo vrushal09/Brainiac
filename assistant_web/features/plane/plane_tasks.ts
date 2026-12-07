@@ -55,13 +55,17 @@ export async function verify_plane(access_token: string, workspace_slugs: string
   return { workspace_slugs, user_id: me.id, user_name: me.display_name || me.email || "me", projects };
 }
 
-// Plane pages with a cursor; follow it up to a sane limit.
+// Plane pages with a cursor (and some endpoints return a plain array); handle both cleanly.
 async function get_pages<T>(api_key: string, route: string): Promise<T[]> {
   const all: T[] = [];
   let cursor = "";
   for (let page = 0; page < MAX_PLANE_PAGES; page++) {
     const separator = route.includes("?") ? "&" : "?";
-    const data = await plane_get<plane_page<T>>(api_key, `${route}${separator}per_page=${PLANE_PAGE_SIZE}${cursor}`);
+    const data = await plane_get<plane_page<T> | T[]>(api_key, `${route}${separator}per_page=${PLANE_PAGE_SIZE}${cursor}`);
+    if (Array.isArray(data)) {
+      all.push(...data);
+      break;
+    }
     all.push(...(data.results ?? []));
     if (!data.next_page_results || !data.next_cursor) break;
     cursor = `&cursor=${encodeURIComponent(data.next_cursor)}`;
@@ -69,9 +73,24 @@ async function get_pages<T>(api_key: string, route: string): Promise<T[]> {
   return all;
 }
 
+export type plane_workspace_project = { id: string; identifier: string; name: string; slug: string };
+
+export async function list_workspace_projects(api_key: string, workspace_slugs: string[]): Promise<plane_workspace_project[]> {
+  const per_slug = await Promise.all(
+    workspace_slugs.map(async (slug) => {
+      const all = await get_pages<plane_project>(api_key, `/workspaces/${slug}/projects/`);
+      return all.map((p) => ({ id: p.id, identifier: p.identifier, name: p.name, slug }));
+    }),
+  );
+  return per_slug.flat();
+}
+
 export async function load_projects(api_key: string, slug: string, project_filter: string[]): Promise<plane_project[]> {
   const all = await get_pages<plane_project>(api_key, `/workspaces/${slug}/projects/`);
   const wanted = project_filter.map((name) => name.toLowerCase());
+  if (!wanted.length && all.length > 1) {
+    throw new Error("Multiple Plane projects exist in this workspace. Select a specific Plane project in Sources so tasks do not overlap.");
+  }
   const chosen = wanted.length ? all.filter((item) => wanted.includes(item.identifier.toLowerCase())) : all;
   return chosen.slice(0, MAX_PLANE_PROJECTS);
 }
@@ -129,13 +148,22 @@ function format_items(entries: owned_item[]): string {
     .join("\n\n");
 }
 
-export async function load_plane_tasks(api_key: string, connection: plane_connection): Promise<plane_load> {
+export async function load_plane_tasks(api_key: string, connection: plane_connection, previous_items: task_item[] = []): Promise<plane_load> {
   const { entries, states } = await collect_items(api_key, connection);
   if (!entries.length) return { items: [], states };
 
-  // Ownership and state above are exact; Claude only adds the summary and a due day to open items,
-  // so a failure keeps the raw items and finished items cost nothing.
-  const open = entries.filter((entry) => status_of(entry.item) !== "done");
+  const previous_by_id = new Map(previous_items.map((item) => [item.id, item]));
+  const unchanged = (entry: owned_item): task_item | null => {
+    const prev = previous_by_id.get(`plane:${entry.item.id}`);
+    if (!prev || !prev.summary) return null;
+    const same_time = (prev.updated_at ?? null) === (entry.item.updated_at ?? null);
+    const same_title = prev.title === (as_title(entry.item.name) || "Untitled work item");
+    return same_time && same_title ? prev : null;
+  };
+
+  // Ownership and state above are exact; Claude only adds the summary and a due day to open items that are new
+  // or changed since the last refresh, so frequent Plane polling costs zero Claude tokens when nothing changed.
+  const open = entries.filter((entry) => status_of(entry.item) !== "done" && !unchanged(entry));
   const notes = open.length
     ? await ask_claude_json(`${INSTRUCTIONS}\n\nTODAY: ${today_iso()}\n\nITEMS:\n\n${format_items(open)}`).catch((error) => {
         if (as_unavailable(error)) throw error; // wait for Claude rather than save tasks without summaries
@@ -146,23 +174,24 @@ export async function load_plane_tasks(api_key: string, connection: plane_connec
 
   const tasks = entries.map((entry): task_item => {
     const note = by_entry.get(entry);
+    const prev = unchanged(entry);
     const own_priority = PLANE_PRIORITY[entry.item.priority ?? "none"] ?? "medium";
     return {
       id: `plane:${entry.item.id}`,
       source: "plane",
       title: as_title(entry.item.name) || "Untitled work item",
-      summary: as_summary(note?.summary) || as_summary(entry.item.description_stripped),
-      priority: note ? as_priority(note.priority) : own_priority,
+      summary: as_summary(note?.summary) || prev?.summary || as_summary(entry.item.description_stripped),
+      priority: note ? as_priority(note.priority) : prev?.priority ?? own_priority,
       owner: entry.owner,
       status: status_of(entry.item),
       stage: state_of(entry.item).name ?? null,
       state_id: state_id_of(entry.item),
       plane_ref: { slug: entry.slug, project_id: entry.project.id },
-      due_at: as_day(entry.item.target_date) ?? as_day(note?.due),
+      due_at: as_day(entry.item.target_date) ?? as_day(note?.due) ?? prev?.due_at ?? null,
       completed_at: as_day(entry.item.completed_at?.slice(0, 10)) ?? (status_of(entry.item) === "done" ? as_day(entry.item.updated_at?.slice(0, 10)) : null),
       created_at: entry.item.created_at ?? null,
       origin: `${key_of(entry)} · ${entry.project.name}`,
-      reason: as_text(note?.reason, 300),
+      reason: as_text(note?.reason, 300) || prev?.reason || "",
       url: `${PLANE_WEB_URL}/${entry.slug}/browse/${key_of(entry)}/`,
       updated_at: entry.item.updated_at ?? null,
     };

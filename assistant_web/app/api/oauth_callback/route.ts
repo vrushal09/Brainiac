@@ -17,13 +17,14 @@ export async function GET(request: Request) {
 
   const pending = consume_state(params.get("state") ?? "");
   if (!pending) return redirect_to(ui_url(origin, null, "Sign-in expired. Try again."));
+  const ui_origin = pending.return_origin || origin;
 
   try {
     const code = params.get("code");
     if (!code) throw new Error(params.get("error") === "access_denied" ? "Sign-in was cancelled." : "Sign-in failed.");
     await finish_oauth(pending, code, origin);
-    return redirect_to(ui_url(origin, pending.project_id));
+    return redirect_to(ui_url(ui_origin, pending.project_id));
   } catch (error) {
-    return redirect_to(ui_url(origin, pending.project_id, (error as Error).message));
+    return redirect_to(ui_url(ui_origin, pending.project_id, (error as Error).message));
   }
 }

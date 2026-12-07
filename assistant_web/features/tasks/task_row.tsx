@@ -95,7 +95,36 @@ export function Task_row({ task, job, states, sync, on_create_pr, on_chat, on_re
               <Icon name="user_plus" />
             </button>
           )}
-          <Pr_icon job={job} on_create={on_create_pr} on_chat={on_chat} on_merge={on_merge} />
+          {task.status === "done" ? (
+            job?.status === "running" || job?.status === "queued" || job?.status === "needs_input" ? (
+              <Pr_icon job={job} on_create={on_create_pr} on_chat={on_chat} on_merge={on_merge} />
+            ) : job?.status === "done" && job.pr_url ? (
+              job.merged_at ? (
+                <a className="btn btn_secondary btn_sm" href={job.pr_url} target="_blank" rel="noopener noreferrer">
+                  <Icon name="merge" />
+                  Merged
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className={`btn btn_primary btn_sm ${merging ? "loading" : ""}`}
+                  disabled={merging}
+                  onClick={on_merge}
+                  title={merge_error || "Merge pull request"}
+                >
+                  <Icon name="merge" />
+                  {merging ? "Merging" : "Merge PR"}
+                </button>
+              )
+            ) : (
+              <button type="button" className="btn btn_primary btn_sm" onClick={on_create_pr} title="Raise pull request">
+                <Icon name="pull_request" />
+                Raise PR
+              </button>
+            )
+          ) : (
+            <Pr_icon job={job} on_create={on_create_pr} on_chat={on_chat} on_merge={on_merge} />
+          )}
         </div>
       </div>
 

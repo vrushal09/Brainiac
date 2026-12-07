@@ -12,7 +12,7 @@ export const BRANDS: Record<task_source | "github", brand> = {
   github: { label: "GitHub", logo: null, icon: "github" },
 };
 
-export const SOURCES: task_source[] = ["slack", "plane", "sessions"];
+export const SOURCES: task_source[] = ["plane", "sessions"];
 export const source_label = (source: task_source) => BRANDS[source].label;
 
 // Official colors for Slack and Plane (they are images); a plain line icon for the rest.

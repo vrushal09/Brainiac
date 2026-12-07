@@ -5,20 +5,19 @@ import { useState } from "react";
 import { Page_header } from "@/features/shell/page_header";
 import { use_projects } from "@/features/shell/projects_context";
 import { Icon } from "@/shared/icons";
-import { Brand_link, Logo_mark } from "@/shared/logo_mark";
+import { Logo_mark } from "@/shared/logo_mark";
 import { Tile_pattern } from "@/shared/tile_pattern";
 import { Project_avatar } from "@/shared/project_avatar";
 import { Theme_toggle } from "@/shared/theme_toggle";
 import type { project, task_source } from "@/shared/types";
 import { Source_tag } from "@/shared/sources";
-import { Top_nav } from "@/features/shell/top_nav";
 import { Edit_dialog } from "./edit_dialog";
 
 type project_row_props = { item: project; on_edit: () => void; on_delete: () => void };
 
 function Project_row({ item, on_edit, on_delete }: project_row_props) {
   const [confirming, set_confirming] = useState(false);
-  const sources: task_source[] = [item.slack && "slack", item.plane && "plane"].filter(Boolean) as task_source[];
+  const sources: task_source[] = [item.plane && "plane"].filter(Boolean) as task_source[];
 
   return (
     <div className="project_row">
@@ -80,16 +79,12 @@ export function Projects_page() {
     <>
       <Page_header
         title="Projects"
-        leading={<Brand_link />}
         meta={`${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
         actions={
-          <>
-            <Top_nav active="projects" />
-            <Link className="btn btn_primary btn_sm" href="/projects/new">
-              <Icon name="plus" />
-              New project
-            </Link>
-          </>
+          <Link className="btn btn_primary btn_sm" href="/projects/new">
+            <Icon name="plus" />
+            New project
+          </Link>
         }
       />
       <div className="content content_wide">

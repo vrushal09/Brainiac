@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { get_data_dir, read_json, update_json, write_json } from "@/shared/data_store";
+import { delete_all_project_secrets } from "@/features/projects/project_secrets";
 import { delete_secret } from "@/shared/secret_store";
 import { delete_task_edits } from "@/features/tasks/task_edits";
 import { http_error } from "@/shared/route_helpers";
@@ -58,7 +59,7 @@ export async function delete_project(project_id: string): Promise<void> {
   await write_json(PROJECTS_FILE, remaining);
   await rm(path.join(get_data_dir(), tasks_file(project_id)), { force: true });
   await delete_task_edits(project_id);
-  await Promise.all([delete_secret(`${project_id}:slack`), delete_secret(`${project_id}:plane`)]);
+  await Promise.all([delete_secret(`${project_id}:slack`), delete_secret(`${project_id}:plane`), delete_all_project_secrets(project_id)]);
 }
 
 export const read_task_cache = (project_id: string) => read_json<task_cache>(tasks_file(project_id), {});

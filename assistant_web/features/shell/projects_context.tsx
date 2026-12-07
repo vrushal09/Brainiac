@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { use_devices } from "@/features/devices/device_context";
 import { call_api } from "@/shared/api_client";
 import type { project } from "@/shared/types";
 
@@ -16,16 +17,20 @@ const Projects_context = createContext<projects_state | null>(null);
 
 // One shared project list for the sidebar and every page, so a rename or a new project shows up everywhere at once.
 export function Projects_provider({ children }: { children: React.ReactNode }) {
+  const { device_epoch } = use_devices();
   const [projects, set_projects] = useState<project[]>([]);
   const [loaded, set_loaded] = useState(false);
   const [error, set_error] = useState("");
 
   useEffect(() => {
+    set_error("");
     call_api<project[]>("/api/projects")
       .then(set_projects)
-      .catch((failure) => set_error((failure as Error).message))
+      .catch((failure) => {
+        set_error((failure as Error).message);
+      })
       .finally(() => set_loaded(true));
-  }, []);
+  }, [device_epoch]);
 
   const upsert = useCallback((item: project) => {
     set_projects((list) => (list.some((entry) => entry.id === item.id) ? list.map((entry) => (entry.id === item.id ? item : entry)) : [...list, item]));

@@ -98,29 +98,35 @@ function summarize(output: string, code: number | null, timed_out: boolean): str
 
 const tail = (text: string) => text.trim().slice(-TEST_OUTPUT_TAIL);
 
-async function run_suite(item: suite): Promise<test_result> {
+async function run_suite(item: suite, extra_env?: Record<string, string>): Promise<test_result> {
   const started = Date.now();
+  const env: NodeJS.ProcessEnv = extra_env && Object.keys(extra_env).length ? { ...process.env, ...extra_env } : process.env;
   const done = (status: test_result["status"], summary: string, output: string): test_result => ({ name: item.name, command: item.command, status, summary, output: tail(output), duration_ms: Date.now() - started, counts: parse_counts(output) });
   if (item.install && !existsSync(path.join(item.dir, "node_modules"))) {
-    const install = await run_shell(item.install, item.dir, INSTALL_TIMEOUT_MS);
+    const install = await run_shell(item.install, item.dir, INSTALL_TIMEOUT_MS, env);
     if (install.code !== 0) return done("failed", `could not install dependencies (${item.install})`, install.output);
   }
-  const result = await run_shell(item.command, item.dir, TEST_TIMEOUT_MS);
+  const result = await run_shell(item.command, item.dir, TEST_TIMEOUT_MS, env);
   return done(result.code === 0 && !result.timed_out ? "passed" : "failed", summarize(result.output, result.code, result.timed_out), result.output);
 }
 
 // Runs every test suite the repository has, one after the other, and reports each. No suite found is a result too.
-export async function run_all_tests(root: string, on_progress?: (name: string) => void, extra_commands: string[] = []): Promise<test_report> {
+export async function run_all_tests(
+  root: string,
+  on_progress?: (name: string) => void,
+  extra_commands: string[] = [],
+  extra_env?: Record<string, string>,
+): Promise<test_report> {
   const suites = detect_suites(root);
   const results: test_result[] = [];
   for (const item of suites) {
     on_progress?.(item.name);
-    results.push(await run_suite(item));
+    results.push(await run_suite(item, extra_env));
   }
   // The commands you added for this project: each must exit with 0, like a suite.
   for (const command of extra_commands) {
     on_progress?.(command);
-    results.push(await run_suite({ name: `check: ${command.slice(0, 60)}`, dir: root, command }));
+    results.push(await run_suite({ name: `check: ${command.slice(0, 60)}`, dir: root, command }, extra_env));
   }
   if (!suites.length && !extra_commands.length) results.push({ name: "repository", command: "-", status: "skipped", summary: "no test suite found in this project", output: "", duration_ms: 0 });
   return { ran_at: new Date().toISOString(), results };

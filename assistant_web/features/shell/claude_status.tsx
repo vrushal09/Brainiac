@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { use_devices } from "@/features/devices/device_context";
 import { call_api } from "@/shared/api_client";
 import { Icon } from "@/shared/icons";
 import type { claude_pause } from "@/shared/claude_pause";
@@ -17,16 +18,17 @@ const DOWN_CHECK_MS = 10_000;
 // Is Claude connected? Shown only when it is not, with a button that checks again (and opens the sign-in when signed out).
 // While it is down the page looks again every few seconds, so it reconnects by itself once the sign-in is done.
 export function Claude_status() {
+  const { device_epoch } = use_devices();
   const [state, set_state] = useState<status_reply | null>(null);
   const [busy, set_busy] = useState(false);
 
-  const load = useCallback(() => call_api<status_reply>("/api/claude_status").then(set_state).catch(() => undefined), []);
+  const load = useCallback(() => call_api<status_reply>("/api/claude_status").then(set_state).catch(() => set_state(null)), []);
 
   useEffect(() => {
     void load();
     const timer = setInterval(() => void load(), state?.status === "down" || state?.pause ? DOWN_CHECK_MS : CHECK_MS);
     return () => clearInterval(timer);
-  }, [load, state?.status, state?.pause]);
+  }, [load, state?.status, state?.pause, device_epoch]);
 
   const reconnect = async () => {
     set_busy(true);

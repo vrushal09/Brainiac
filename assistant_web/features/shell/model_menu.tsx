@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { use_devices } from "@/features/devices/device_context";
 import { call_api } from "@/shared/api_client";
 import { Icon } from "@/shared/icons";
 
@@ -9,13 +10,14 @@ type model_state = { model: string; models: model_option[] };
 
 // Which Claude model runs the chat, analyses and pull requests. Sonnet 5.5 unless you pick another here.
 export function Model_menu() {
+  const { device_epoch, active_device } = use_devices();
   const [state, set_state] = useState<model_state | null>(null);
   const [open, set_open] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    call_api<model_state>("/api/model").then(set_state).catch(() => undefined);
-  }, []);
+    call_api<model_state>("/api/model").then(set_state).catch(() => set_state(null));
+  }, [device_epoch, active_device?.id]);
 
   useEffect(() => {
     if (!open) return;

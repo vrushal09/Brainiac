@@ -6,22 +6,30 @@ import type { task_item } from "@/shared/types";
 
 const MAX_PER_SWEEP = 2;
 
-// Tasks that qualify for an automatic pull request: yours, not started, not finished, and assigned after the switch was turned on.
+// Tasks that qualify for an automatic pull request: Plane tasks assigned to you, moved to In Progress
+// after the switch was turned on, and without an existing PR job.
 export function pick_auto_pr_tasks(tasks: task_item[], since: string, started: Set<string>, limit = MAX_PER_SWEEP): task_item[] {
   return tasks
-    .filter((task) => task.owner === "me" && task.status === "todo" && !started.has(task.id) && Boolean(task.assigned_at) && (task.assigned_at as string) > since)
-    .sort((a, b) => String(a.assigned_at).localeCompare(String(b.assigned_at)))
+    .filter((task) => {
+      if (task.source !== "plane" || task.owner !== "me" || task.status !== "in_progress") return false;
+      if (started.has(task.id)) return false;
+      const moved_at = task.in_progress_at ?? task.updated_at;
+      return Boolean(moved_at) && (moved_at as string) > since;
+    })
+    .sort((a, b) => String(a.in_progress_at ?? a.updated_at).localeCompare(String(b.in_progress_at ?? b.updated_at)))
     .slice(0, limit);
 }
 
-// After a refresh: start working on new tasks by itself when the project has Auto PR switched on. A task that already
-// has a pull request job (running, finished or failed) is never started a second time, so a failure is not retried in a loop.
+// After a Plane refresh: automatically start working on Plane tasks assigned to you and put on In Progress.
+// Once the PR is opened, the pipeline marks the task completed in Plane.
+// A task that already has a pull request job (running, finished or failed) is never started a second time.
 export async function run_auto_pr(project_id: string): Promise<string[]> {
   const item = await get_project(project_id);
-  if (!item.auto_pr?.enabled || !(await server_online())) return [];
+  if (!item.plane || !(await server_online())) return [];
   const jobs = await read_jobs(project_id);
-  const tasks = Object.values(await read_task_cache(project_id)).flatMap((result) => result?.items ?? []);
-  const chosen = pick_auto_pr_tasks(tasks, item.auto_pr.since, new Set(Object.keys(jobs)));
+  const plane_tasks = (await read_task_cache(project_id)).plane?.items ?? [];
+  const since = item.auto_pr?.since ?? item.created_at;
+  const chosen = pick_auto_pr_tasks(plane_tasks, since, new Set(Object.keys(jobs)));
   const started: string[] = [];
   for (const task of chosen) {
     try {

@@ -2,11 +2,7 @@
 
 import Link from "next/link";
 import { Icon } from "@/shared/icons";
-import { Usage_menu } from "@/features/usage/usage_menu";
-import { Theme_toggle } from "@/shared/theme_toggle";
 import { use_menu } from "./app_shell";
-import { Claude_status } from "./claude_status";
-import { Model_menu } from "./model_menu";
 
 type page_header_props = {
   title: string;
@@ -17,8 +13,7 @@ type page_header_props = {
   actions?: React.ReactNode;
 };
 
-// One fixed-height row at the top of every page, as tall as the sidebar brand row so the two hairlines line up:
-// [back] [logo] title / section   meta ........ actions, theme.
+// Clean minimal top row matching the sidebar brand height: title, section crumb, meta, and optional page action.
 export function Page_header({ title, back, leading, crumb, meta, actions }: page_header_props) {
   const menu = use_menu();
   return (
@@ -31,13 +26,7 @@ export function Page_header({ title, back, leading, crumb, meta, actions }: page
         {crumb && <span className="page_crumb"><span aria-hidden="true">/</span>{crumb}</span>}
         {meta && <span className="page_meta">{meta}</span>}
       </div>
-      <div className="page_actions">
-        {actions}
-        <Claude_status />
-        <Model_menu />
-        <Usage_menu />
-        <Theme_toggle />
-      </div>
+      {actions && <div className="page_actions">{actions}</div>}
     </header>
   );
 }

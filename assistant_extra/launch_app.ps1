@@ -6,15 +6,17 @@ $port = 3210
 $has_cert = (Test-Path (Join-Path $root "assistant_db\certs\localhost.pem")) -and (Test-Path (Join-Path $root "assistant_db\certs\localhost-key.pem"))
 $url = if ($has_cert) { "https://localhost:$port" } else { "http://localhost:$port" }
 
-function Test-Web {
+function Test-Port($p) {
   $client = New-Object Net.Sockets.TcpClient
-  try { $client.Connect("127.0.0.1", $port); return $true } catch { return $false } finally { $client.Close() }
+  try { $client.Connect("127.0.0.1", $p); return $true } catch { return $false } finally { $client.Close() }
 }
 
-if (-not (Test-Web)) {
-  Start-Process cmd.exe -ArgumentList "/c `"$here\run_server.cmd`"" -WindowStyle Hidden
+if (-not (Test-Port $port)) {
+  if (-not (Test-Port 3211)) {
+    Start-Process cmd.exe -ArgumentList "/c `"$here\run_server.cmd`"" -WindowStyle Hidden
+  }
   Start-Process cmd.exe -ArgumentList "/c `"$here\run_web.cmd`"" -WindowStyle Hidden
-  for ($i = 0; $i -lt 90 -and -not (Test-Web); $i++) { Start-Sleep -Seconds 1 }
+  for ($i = 0; $i -lt 90 -and -not (Test-Port $port); $i++) { Start-Sleep -Seconds 1 }
 }
 
 # Already open: bring that window forward instead of starting the browser again.

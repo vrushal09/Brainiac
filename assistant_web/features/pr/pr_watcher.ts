@@ -38,9 +38,10 @@ export async function watch_project(item: project): Promise<void> {
   if (!item.plane && !item.slack) return;
   let mine: gh_pr[];
   let to_review: gh_pr[] = [];
+  const repo_args = item.github?.repo ? ["--repo", item.github.repo] : [];
   try {
-    mine = await list_prs(item.folder_path, "--state", "all", "--author", "@me");
-    to_review = await list_prs(item.folder_path, "--state", "open", "--search", "review-requested:@me").catch(() => []);
+    mine = await list_prs(item.folder_path, ...repo_args, "--state", "all", "--author", "@me");
+    to_review = await list_prs(item.folder_path, ...repo_args, "--state", "open", "--search", "review-requested:@me").catch(() => []);
   } catch {
     return; // no GitHub remote, or gh is not signed in: nothing to watch
   }

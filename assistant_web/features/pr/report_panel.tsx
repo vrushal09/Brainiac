@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { call_api } from "@/shared/api_client";
+import { api_href, call_api } from "@/shared/api_client";
 import { Icon } from "@/shared/icons";
 import { Markdown_text } from "@/shared/markdown_text";
 import type { pr_job } from "@/shared/types";
@@ -34,8 +34,6 @@ function Section({ title, children, open = false }: { title: string; children: R
 export function Report_panel({ project_id, task_id, job, on_preview, on_close }: report_panel_props) {
   const [report, set_report] = useState<pr_report_view | null>(null);
   const [error, set_error] = useState("");
-  const [sending, set_sending] = useState(false);
-  const [notice, set_notice] = useState("");
 
   // Reloads when the job changes, so the page follows a rework or a preview that finishes building.
   const version = `${job?.status}|${job?.finished_at}|${job?.preview?.status}|${job?.preview?.public_url}|${job?.report?.updated_at}`;
@@ -54,26 +52,13 @@ export function Report_panel({ project_id, task_id, job, on_preview, on_close }:
   const preview = job?.preview ?? report?.preview;
   const building = preview?.status === "building";
   const ready = preview?.status === "ready" && preview.url;
-  const file = (format: "md" | "html") => `/api/pr/report/export?project_id=${encodeURIComponent(project_id)}&task_id=${encodeURIComponent(task_id)}&format=${format}`;
+  const file = (format: "md" | "html") => api_href(`/api/pr/report/export?project_id=${encodeURIComponent(project_id)}&task_id=${encodeURIComponent(task_id)}&format=${format}`);
 
   const mail = () => {
     if (!report) return "#";
     const text = to_markdown(report);
     const body = text.length > MAIL_BODY_MAX ? `${text.slice(0, MAIL_BODY_MAX)}\n\n…(shortened. Download the full report from the Assistant.)` : text;
     return `mailto:?subject=${encodeURIComponent(subject(report))}&body=${encodeURIComponent(body)}`;
-  };
-
-  const to_slack = async () => {
-    set_sending(true);
-    set_notice("");
-    try {
-      await call_api("/api/pr/report/slack", "POST", { project_id, task_id });
-      set_notice("Posted to Slack.");
-    } catch (failure) {
-      set_notice((failure as Error).message);
-    } finally {
-      set_sending(false);
-    }
   };
 
   const stats = report?.stats;
@@ -117,9 +102,7 @@ export function Report_panel({ project_id, task_id, job, on_preview, on_close }:
               <a className="btn btn_secondary btn_sm" href={file("md")} download>Download .md</a>
               <a className="btn btn_secondary btn_sm" href={file("html")} download>Download .html</a>
               <a className="btn btn_secondary btn_sm" href={mail()}>Email</a>
-              <button type="button" className={`btn btn_secondary btn_sm ${sending ? "loading" : ""}`} disabled={sending} onClick={() => void to_slack()}>Send to Slack</button>
             </div>
-            {notice && <p className="text_xs c_tertiary" role="status">{notice}</p>}
 
             <div className="report_sections">
               <Section title="What is remaining" open={Boolean(report.remaining)}>

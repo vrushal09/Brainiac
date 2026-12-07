@@ -11,7 +11,6 @@ export function Project_header({ item, section, actions }: project_header_props)
   return (
     <Page_header
       title={item.name}
-      back={{ href: "/projects", label: "All projects" }}
       leading={<Project_avatar name={item.name} logo={item.logo} size={28} />}
       crumb={section}
       meta={<code title={item.folder_path}>{item.folder_path}</code>}

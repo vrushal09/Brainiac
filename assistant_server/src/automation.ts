@@ -17,7 +17,7 @@ const minutes = (name: string, fallback: number) => {
 const CLAUDE_OK_MS = minutes("ASSISTANT_CLAUDE_CHECK_MINUTES", 5);
 const CLAUDE_DOWN_MS = 30_000; // while Claude is down, look again quickly: it reconnects by itself once you sign in
 const WATCH_MS = minutes("ASSISTANT_PR_WATCH_MINUTES", 2);
-const REFRESH_MS = minutes("ASSISTANT_SYNC_MINUTES", 20);
+const PLANE_REFRESH_MS = minutes("ASSISTANT_PLANE_POLL_MINUTES", 1);
 
 async function guarded(name: string, work: () => Promise<void>): Promise<void> {
   try {
@@ -42,14 +42,12 @@ async function watch_prs(): Promise<void> {
   });
 }
 
-// New tasks are found by refreshing: queue one refresh per connected source. A refresh already queued is not doubled.
-async function refresh_sources(): Promise<void> {
-  await guarded("source refresh", async () => {
+// Plane is polled frequently so tasks assigned to you and moved to In Progress start PRs promptly.
+async function refresh_plane(): Promise<void> {
+  await guarded("plane refresh", async () => {
     for (const item of await list_projects()) {
-      if (!item.setup_done) continue;
-      for (const source of ["slack", "plane"] as const) {
-        if (item[source]) await enqueue_job({ type: "analyze", project_id: item.id, key: `${item.id}:${source}`, payload: { source } });
-      }
+      if (!item.setup_done || !item.plane) continue;
+      await enqueue_job({ type: "analyze", project_id: item.id, key: `${item.id}:plane`, payload: { source: "plane" } });
     }
   });
 }
@@ -61,7 +59,7 @@ export function start_automation(): void {
   setInterval(() => void guarded("preview tunnels", sync_preview_tunnels), 5_000).unref();
   process.on("exit", close_preview_tunnels);
   setInterval(() => void watch_prs(), WATCH_MS).unref();
-  setInterval(() => void refresh_sources(), REFRESH_MS).unref();
+  setInterval(() => void refresh_plane(), PLANE_REFRESH_MS).unref();
   setTimeout(() => void watch_prs(), 20_000).unref();
-  setTimeout(() => void refresh_sources(), 60_000).unref(); // a minute after start, so the first sweep does not compete with recovery
+  setTimeout(() => void refresh_plane(), 15_000).unref();
 }

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { use_devices } from "@/features/devices/device_context";
+import { call_api } from "@/shared/api_client";
 import { Icon, type icon_name } from "@/shared/icons";
 import { Brand_link } from "@/shared/logo_mark";
 import { Project_avatar } from "@/shared/project_avatar";
@@ -10,7 +12,7 @@ import type { project } from "@/shared/types";
 
 type sidebar_props = {
   projects: project[];
-  current: project;
+  current: project | null;
   pathname: string;
   collapsed: boolean;
   open: boolean;
@@ -18,7 +20,7 @@ type sidebar_props = {
   on_navigate: () => void;
 };
 
-function Project_switcher({ projects, current, on_navigate }: Pick<sidebar_props, "projects" | "current" | "on_navigate">) {
+function Project_switcher({ projects, current, on_navigate }: { projects: project[]; current: project; on_navigate: () => void }) {
   const router = useRouter();
   const [menu_open, set_menu_open] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -94,8 +96,60 @@ function Build_version() {
   );
 }
 
+function App_shortcut_button() {
+  const [installed, set_installed] = useState<boolean | null>(null);
+  const [busy, set_busy] = useState(false);
+  const [feedback, set_feedback] = useState("");
+
+  useEffect(() => {
+    call_api<{ installed: boolean }>("/api/app_shortcut")
+      .then((res) => set_installed(res.installed))
+      .catch(() => set_installed(false));
+  }, []);
+
+  if (installed === null) return null;
+
+  const toggle = async () => {
+    set_busy(true);
+    set_feedback("");
+    try {
+      const res = await call_api<{ installed: boolean; message?: string }>("/api/app_shortcut", installed ? "DELETE" : "POST");
+      set_installed(res.installed);
+      set_feedback(res.installed ? "Shortcut added" : "Shortcut removed");
+      setTimeout(() => set_feedback(""), 3000);
+    } catch (failure) {
+      set_feedback((failure as Error).message);
+    } finally {
+      set_busy(false);
+    }
+  };
+
+  const label = busy
+    ? installed ? "Removing..." : "Adding..."
+    : feedback
+      ? feedback
+      : installed
+        ? "Remove app shortcut"
+        : "Add app shortcut";
+
+  return (
+    <button
+      type="button"
+      className="side_link"
+      disabled={busy}
+      onClick={() => void toggle()}
+      title={installed ? "Remove the Assistant Web app shortcut from Desktop & Start Menu" : "Add a shortcut to open Assistant Web as a standalone app"}
+    >
+      <Icon name={installed ? "check" : "arrow_up_right"} />
+      <span className="side_label">{label}</span>
+    </button>
+  );
+}
+
 export function Sidebar({ projects, current, pathname, collapsed, open, on_toggle_collapse, on_navigate }: sidebar_props) {
-  const base = `/projects/${current.id}`;
+  const base = current ? `/projects/${current.id}` : "";
+  const { device_for } = use_devices();
+  const project_device = current ? device_for(current.id) : null;
 
   return (
     <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Main">
@@ -103,21 +157,60 @@ export function Sidebar({ projects, current, pathname, collapsed, open, on_toggl
         <Brand_link on_click={on_navigate} />
       </div>
       <div className="side_body">
-        <Project_switcher projects={projects} current={current} on_navigate={on_navigate} />
-        <nav className="side_group" aria-label="Project">
-          <p className="eyebrow">Project</p>
-          <Side_link href={base} icon="tasks" label="Tasks" active={pathname === base} on_navigate={on_navigate} />
-          <Side_link href={`${base}/pulls`} icon="pull_request" label="Pull requests" active={pathname === `${base}/pulls`} on_navigate={on_navigate} />
-          <Side_link href={`${base}/usage`} icon="usage" label="Usage" active={pathname === `${base}/usage`} on_navigate={on_navigate} />
+        <nav className="side_group" aria-label="Workspace">
+          <p className="eyebrow">Workspace</p>
+          <Side_link href="/" icon="eye" label="Today" active={pathname === "/"} on_navigate={on_navigate} />
+          <Side_link href="/projects" icon="folder" label="Projects" active={pathname === "/projects"} on_navigate={on_navigate} />
         </nav>
-        <nav className="side_group" aria-label="Manage">
-          <p className="eyebrow">Manage</p>
-          <Side_link href={`${base}/sources`} icon="link" label="Sources" active={pathname === `${base}/sources`} on_navigate={on_navigate} />
-          <Side_link href={`${base}/build`} icon="settings" label="Advanced setup" active={pathname === `${base}/build`} on_navigate={on_navigate} />
-          <Side_link href={`${base}/tests`} icon="ok" label="Tests and reports" active={pathname === `${base}/tests`} on_navigate={on_navigate} />
-        </nav>
+
+        {current ? (
+          <>
+            <Project_switcher projects={projects} current={current} on_navigate={on_navigate} />
+            <nav className="side_group" aria-label="Project">
+              <p className="eyebrow">Project</p>
+              <Side_link href={base} icon="tasks" label="Tasks" active={pathname === base} on_navigate={on_navigate} />
+              <Side_link href={`${base}/pulls`} icon="pull_request" label="Pull requests" active={pathname === `${base}/pulls`} on_navigate={on_navigate} />
+            </nav>
+            <nav className="side_group" aria-label="Manage">
+              <p className="eyebrow">Manage</p>
+              <Side_link href={`${base}/sources`} icon="link" label="Sources" active={pathname === `${base}/sources`} on_navigate={on_navigate} />
+              <Link
+                href={`${base}/devices`}
+                className={`side_link ${pathname === `${base}/devices` ? "active" : ""}`}
+                onClick={on_navigate}
+                aria-current={pathname === `${base}/devices` ? "page" : undefined}
+                title={project_device ? `Devices · ${project_device.name}` : "Devices"}
+              >
+                <Icon name="devices" />
+                <span className="side_label side_device_label">
+                  <span>Devices</span>
+                  <span className="side_device_sub">
+                    <i className={`device_dot ${project_device ? "on" : ""}`} aria-hidden="true" />
+                    {project_device ? project_device.name : "Local"}
+                  </span>
+                </span>
+              </Link>
+              <Side_link href={`${base}/secrets`} icon="lock" label="Secrets" active={pathname === `${base}/secrets`} on_navigate={on_navigate} />
+              <Side_link href={`${base}/build`} icon="settings" label="Advanced setup" active={pathname === `${base}/build`} on_navigate={on_navigate} />
+              <Side_link href={`${base}/tests`} icon="ok" label="Tests and reports" active={pathname === `${base}/tests`} on_navigate={on_navigate} />
+            </nav>
+          </>
+        ) : (
+          projects.length > 0 && (
+            <nav className="side_group" aria-label="Projects">
+              <p className="eyebrow">Projects</p>
+              {projects.map((item) => (
+                <Link key={item.id} href={`/projects/${item.id}`} className="side_link" onClick={on_navigate} title={item.name}>
+                  <Project_avatar name={item.name} logo={item.logo} size={20} />
+                  <span className="side_label">{item.name}</span>
+                </Link>
+              ))}
+            </nav>
+          )
+        )}
       </div>
       <div className="side_foot">
+        <App_shortcut_button />
         <button className="side_link side_collapse" onClick={on_toggle_collapse} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
           <Icon name={collapsed ? "chev_right2" : "chev_left2"} />
           <span className="side_label">Collapse</span>

@@ -7,6 +7,7 @@ import { as_unavailable } from "@/shared/claude_pause";
 import { as_safe_url, as_text } from "@/features/tasks/task_parse";
 import { start_claude_session, type claude_session, type session_event } from "@/shared/claude_session";
 import { get_data_dir } from "@/shared/data_store";
+import { load_project_secret_values, materialize_secret_files } from "@/features/projects/project_secrets";
 import { emit_event } from "@/shared/events";
 import { auto_move } from "@/features/tasks/auto_status";
 import type { chat_action, chat_kind, pr_job, pr_report, pr_test_stats, pr_step, pr_wait, project, task_item, test_report } from "@/shared/types";
@@ -49,7 +50,11 @@ async function check_repo(repo: string): Promise<void> {
   });
 }
 
-async function find_base(repo: string): Promise<string> {
+async function find_base(repo: string, preferred_branch?: string): Promise<string> {
+  if (preferred_branch) {
+    const candidate = `origin/${preferred_branch}`;
+    if (await git(repo, "rev-parse", "--verify", candidate).catch(() => "")) return candidate;
+  }
   const from_head = await git(repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").catch(() => "");
   if (from_head) return from_head;
   for (const guess of ["origin/main", "origin/master"]) {
@@ -59,8 +64,9 @@ async function find_base(repo: string): Promise<string> {
 }
 
 // A separate worktree on a new branch: your own working folder and branch are never touched.
-async function create_workspace(repo: string, task: task_item, job_id: string): Promise<workspace> {
-  const base = await find_base(repo);
+async function create_workspace(repo: string, task: task_item, job_id: string, preferred_branch?: string): Promise<workspace> {
+  if (preferred_branch) await git(repo, "fetch", "origin", preferred_branch).catch(() => undefined);
+  const base = await find_base(repo, preferred_branch);
   await git(repo, "fetch", "origin", base.replace(/^origin\//, ""));
   const branch = `${PR_BRANCH_PREFIX}${slugify(task.title) || "task"}-${job_id}`;
   const worktree = path.join(get_data_dir(), "worktrees", job_id);
@@ -194,6 +200,8 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
   const { move, input, link, say, converse, wait_for_user, events, flush, last_done } = open_run(item, task);
   const extra_checks = item.tests?.commands ?? [];
   const blocked_by_tests = item.tests?.gate === "block";
+  const secrets = await load_project_secret_values(item.id).catch(() => ({ env: {}, files: [] }));
+  let cleanup_secrets: (() => Promise<void>) | null = null;
   let space: workspace | null = null;
   let session: claude_session | null = null;
 
@@ -204,7 +212,7 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
     emit_event({ kind: "working", title: "Working on it", body: task.title, project_id: item.id, task_id: task.id });
     await auto_move(item.id, task.id, "in_progress", "Pull request started");
     await check_repo(item.folder_path);
-    space = await one_at_a_time(item.folder_path, () => create_workspace(item.folder_path, task, job_id));
+    space = await one_at_a_time(item.folder_path, () => create_workspace(item.folder_path, task, job_id, item.github?.default_branch));
     await update_job(item.id, task.id, { branch: space.branch });
 
     await move("analyzing");
@@ -212,12 +220,14 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
     const summary = await converse(session, build_agent_prompt(task, item.tests));
     await update_job(item.id, task.id, { message: summary });
 
-    // Tests run on the finished change. Failures go back to Claude to fix; what still fails is your call.
+    // Tests run on the finished change with the project's saved env vars & service key files materialized.
+    // Secret files are always removed before committing so they can never enter a PR.
+    cleanup_secrets = await materialize_secret_files(space.worktree, secrets.files);
     let report: test_report;
     for (let round = 0; ; round++) {
       await move("testing", "Running the project's tests");
       say("status", "Running the project's tests…");
-      report = await run_all_tests(space.worktree, undefined, extra_checks);
+      report = await run_all_tests(space.worktree, undefined, extra_checks, secrets.env);
       await update_job(item.id, task.id, { tests: report });
       say("tests", describe_report(report));
       if (!tests_failed(report)) break;
@@ -236,12 +246,14 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
       await converse(session, input.take_texts().join("\n\n"));
     }
 
+    await cleanup_secrets?.();
+    cleanup_secrets = null;
     await move("committing");
     await commit_changes(task, summary, space);
     await move("pushing");
     await git(space.worktree, "push", "-u", "origin", space.branch);
     await move("opening_pr");
-    const pr_url = await open_pr(task, summary, space, report);
+    const pr_url = await open_pr(item, task, summary, space, report);
     say("status", `Draft pull request opened: ${pr_url}`);
     await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: null, pr_url, finished_at: new Date().toISOString(), report: await build_report(space, report, 1, last_done()) });
     // The pull request is raised, so the task counts as done. Rework on it moves it back to in progress, then done again.
@@ -265,6 +277,7 @@ export async function run_pr_job(item: project, task: task_item, job_id: string)
     if (message !== STOPPED) emit_event({ kind: "failed", title: "Pull request failed", body: `${task.title}: ${message}`, project_id: item.id, task_id: task.id });
   } finally {
     session?.kill();
+    await cleanup_secrets?.();
     await flush();
     await clean_up(item.folder_path, space);
   }
@@ -276,6 +289,8 @@ export async function run_follow_up(item: project, task: task_item, pr: pr_job, 
   const { move, input, say, converse, events, flush, last_done } = open_run(item, task);
   const extra_checks = item.tests?.commands ?? [];
   const blocked_by_tests = item.tests?.gate === "block";
+  const secrets = await load_project_secret_values(item.id).catch(() => ({ env: {}, files: [] }));
+  let cleanup_secrets: (() => Promise<void>) | null = null;
   const branch = pr.branch;
   let space: workspace | null = null;
   let session: claude_session | null = null;
@@ -292,7 +307,7 @@ export async function run_follow_up(item: project, task: task_item, pr: pr_job, 
     const base = await one_at_a_time(item.folder_path, async () => {
       await git(item.folder_path, "fetch", "origin", branch);
       await git(item.folder_path, "worktree", "add", "-B", branch, worktree, `origin/${branch}`);
-      return find_base(item.folder_path);
+      return find_base(item.folder_path, item.github?.default_branch);
     });
     space = { base, branch, worktree };
 
@@ -306,13 +321,16 @@ export async function run_follow_up(item: project, task: task_item, pr: pr_job, 
       if (await git(worktree, "status", "--porcelain")) {
         await move("testing", "Running the project's tests");
         say("status", "Running the project's tests…");
-        let report = await run_all_tests(worktree, undefined, extra_checks);
+        cleanup_secrets = await materialize_secret_files(worktree, secrets.files);
+        let report = await run_all_tests(worktree, undefined, extra_checks, secrets.env);
         for (let round = 0; tests_failed(report) && round < TEST_FIX_ROUNDS; round++) {
           say("tests", describe_report(report));
           await move("coding", "Fixing failing tests");
           await converse(session, build_fix_prompt(describe_report(report)));
-          report = await run_all_tests(worktree, undefined, extra_checks);
+          report = await run_all_tests(worktree, undefined, extra_checks, secrets.env);
         }
+        await cleanup_secrets?.();
+        cleanup_secrets = null;
         say("tests", describe_report(report));
         await update_job(item.id, task.id, { tests: report });
         if (tests_failed(report) && blocked_by_tests) {
@@ -349,6 +367,7 @@ export async function run_follow_up(item: project, task: task_item, pr: pr_job, 
     if (message !== STOPPED) emit_event({ kind: "failed", title: "Follow-up failed", body: `${task.title}: ${message}`, project_id: item.id, task_id: task.id });
   } finally {
     session?.kill();
+    await cleanup_secrets?.();
     await flush();
     await update_job(item.id, task.id, { status: "done", step: null, waiting_for: null, message: waiting_for_claude ? "Waiting for Claude to handle your message." : null });
     await auto_move(item.id, task.id, "done", "Rework finished"); // the pull request is still open, so the task is done again whatever happened
@@ -397,9 +416,10 @@ function pr_body(task: task_item, plan: string, report: test_report): string {
   return `## What\n${plan}\n\n## Task\n${task.title}\nFrom ${task.source}: ${source}\n\n## Tests\n${tests}\n\n## Notes\nOpened by Assistant using Claude, as a draft. Read the diff before merging.`;
 }
 
-async function open_pr(task: task_item, plan: string, space: workspace, report: test_report): Promise<string> {
+async function open_pr(item: project, task: task_item, plan: string, space: workspace, report: test_report): Promise<string> {
   const base = space.base.replace(/^origin\//, "");
-  const output = await gh(space.worktree, "pr", "create", "--draft", "--title", task.title, "--body", pr_body(task, plan, report), "--base", base, "--head", space.branch);
+  const repo_args = item.github?.repo ? ["--repo", item.github.repo] : [];
+  const output = await gh(space.worktree, "pr", "create", ...repo_args, "--draft", "--title", task.title, "--body", pr_body(task, plan, report), "--base", base, "--head", space.branch);
   const url = as_safe_url(output.split("\n").pop()?.trim());
   if (!url) throw new Error("The PR was created but GitHub did not return its link.");
   return url;

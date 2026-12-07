@@ -2,6 +2,7 @@ import { as_build_settings } from "@/features/projects/build_settings";
 import { as_slack_webhook, as_test_settings, webhook_hint } from "@/features/projects/test_settings";
 import { create_project, delete_project, get_project, list_projects, set_auto_pr, update_project } from "@/features/projects/project_store";
 import { PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX_CHARS, PROJECT_NAME_MAX } from "@/config/constants";
+import { get_active_device } from "@/shared/device_store";
 import { handle_route, http_error, read_body, require_text } from "@/shared/route_helpers";
 import type { project } from "@/shared/types";
 
@@ -52,7 +53,19 @@ export const PATCH = (request: Request) =>
     if (webhook !== undefined) change.slack_webhook = as_slack_webhook(webhook);
     const auto_pr = (body as { auto_pr?: unknown }).auto_pr; // the page sends true or false
     if (typeof auto_pr === "boolean") await set_auto_pr(id_of(request), auto_pr);
-    return Object.keys(change).length ? update_project(id_of(request), change) : get_project(id_of(request));
+    const saved = Object.keys(change).length ? await update_project(id_of(request), change) : await get_project(id_of(request));
+    // Mirror updated project settings (e.g., auto_pr, build, tests) to this project's bound Build device.
+    const bound = await get_active_device(saved.id).catch(() => null);
+    if (bound) {
+      await fetch(`${bound.url}/api/build/sync_project`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${bound.token}` },
+        body: JSON.stringify(saved),
+        cache: "no-store",
+        signal: AbortSignal.timeout(4_000),
+      }).catch(() => undefined);
+    }
+    return saved;
   });
 
 export const DELETE = (request: Request) =>

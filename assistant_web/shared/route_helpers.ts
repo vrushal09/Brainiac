@@ -1,4 +1,5 @@
 import { LOCAL_HOST_PATTERN } from "@/config/constants";
+import { verify_build_token } from "@/shared/build_auth";
 
 export class http_error extends Error {
   constructor(
@@ -13,9 +14,10 @@ export function json_response(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: { "cache-control": "no-store" } });
 }
 
-// This server can read local files and run claude, so only the local UI may call it.
+// This server can read local files and run claude, so only the local UI or an authenticated Build client may call it.
 // Checking Host blocks DNS rebinding; checking Origin blocks other websites.
 export function check_local_request(request: Request): void {
+  if (verify_build_token(request)) return;
   const host = request.headers.get("host") ?? "";
   if (!LOCAL_HOST_PATTERN.test(host)) throw new http_error("forbidden host", 403);
   const origin = request.headers.get("origin");

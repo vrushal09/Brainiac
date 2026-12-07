@@ -4,6 +4,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
 import path from "node:path";
 import { INSTALL_TIMEOUT_MS, PREVIEW_BUILD_TIMEOUT_MS, PREVIEW_PROBE_MS, PREVIEW_START_MS, PREVIEW_TAIL } from "@/config/constants";
+import { load_project_secret_values, materialize_secret_files } from "@/features/projects/project_secrets";
 import { get_data_dir } from "@/shared/data_store";
 import type { pr_job, pr_preview, project } from "@/shared/types";
 import { git, one_at_a_time, run_command } from "./command_runner";
@@ -54,9 +55,9 @@ export function detect_app(root: string): preview_app | null {
   return found.reduce<(typeof found)[number] | null>((best, item) => (!best || item.score > best.score ? item : best), null)?.app ?? null;
 }
 
-// The preview gets an empty data folder and no git or port settings from this server, so it can never touch the real one.
-function preview_env(worktree: string, port?: number): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, BROWSER: "none", ASSISTANT_DATA_DIR: path.join(worktree, "assistant_db") };
+// The preview gets an empty data folder, the project's saved secret env vars, and no git/port settings from this server.
+function preview_env(worktree: string, port?: number, extra_env?: Record<string, string>): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...(extra_env ?? {}), BROWSER: "none", ASSISTANT_DATA_DIR: path.join(worktree, "assistant_db") };
   for (const name of Object.keys(env)) if (name.startsWith("GIT_") || name === "NODE_ENV" || name === "PORT") delete env[name];
   return port ? { ...env, PORT: String(port) } : env;
 }
@@ -137,21 +138,21 @@ async function needs_install(app: preview_app, worktree: string, built_sha: stri
   return changed.split("\n").some((file) => DEPENDENCY_FILES.test(file));
 }
 
-async function run_step(command: string, cwd: string, worktree: string, timeout_ms: number, what: string): Promise<void> {
-  const result = await run_shell(command, cwd, timeout_ms, preview_env(worktree));
+async function run_step(command: string, cwd: string, worktree: string, timeout_ms: number, what: string, extra_env?: Record<string, string>): Promise<void> {
+  const result = await run_shell(command, cwd, timeout_ms, preview_env(worktree, undefined, extra_env));
   if (result.code === 0 && !result.timed_out) return;
   throw new Error(`${what} failed (${command}): ${result.timed_out ? "timed out" : result.output.trim().slice(-PREVIEW_TAIL)}`);
 }
 
 // Each service keeps running after this job ends, with its output in one log beside the worktree. The first one is the
 // app you open, and the only one given PORT. On Windows `detached` would give every service its own console window.
-async function serve(cwd: string, worktree: string, commands: (port: number) => string[], fixed_port: number | null): Promise<{ pid: number; helper_pids: number[]; port: number }> {
+async function serve(cwd: string, worktree: string, commands: (port: number) => string[], fixed_port: number | null, extra_env?: Record<string, string>): Promise<{ pid: number; helper_pids: number[]; port: number }> {
   if (fixed_port && (await port_open(fixed_port))) throw new Error(`Port ${fixed_port} from the build settings is already in use. Stop whatever is using it, such as another preview.`);
   const port = fixed_port ?? (await free_port());
   const log = openSync(log_of(worktree), "w");
   let exited = false;
   const children = commands(port).map((command, index) => {
-    const child = spawn(command, { cwd, shell: true, detached: process.platform !== "win32", windowsHide: true, stdio: ["ignore", log, log], env: preview_env(worktree, index === 0 ? port : undefined) });
+    const child = spawn(command, { cwd, shell: true, detached: process.platform !== "win32", windowsHide: true, stdio: ["ignore", log, log], env: preview_env(worktree, index === 0 ? port : undefined, extra_env) });
     child.once("exit", () => (exited = true));
     child.once("error", () => (exited = true));
     child.unref();
@@ -181,6 +182,8 @@ export async function run_preview(item: project, pr: pr_job, job_id: string): Pr
     await progress("Getting the latest push");
     const sha = await prepare_worktree(item, branch, worktree);
     copy_env_files(item.folder_path, worktree);
+    const secrets = await load_project_secret_values(item.id).catch(() => ({ env: {}, files: [] }));
+    await materialize_secret_files(worktree, secrets.files);
 
     const settings = item.build?.services.length ? item.build : null;
     const built_settings = settings ? JSON.stringify([settings.setup, settings.services, settings.port]) : null;
@@ -189,23 +192,23 @@ export async function run_preview(item: project, pr: pr_job, job_id: string): Pr
     if (settings) {
       for (const command of unchanged ? [] : settings.setup) {
         await progress(`Running ${command.slice(0, COMMAND_LABEL_MAX)}`);
-        await run_step(command, worktree, worktree, PREVIEW_BUILD_TIMEOUT_MS, "A build step");
+        await run_step(command, worktree, worktree, PREVIEW_BUILD_TIMEOUT_MS, "A build step", secrets.env);
       }
       await progress("Starting");
-      running = await serve(worktree, worktree, (port) => settings.services.map((command) => command.replaceAll("{port}", String(port))), settings.port);
+      running = await serve(worktree, worktree, (port) => settings.services.map((command) => command.replaceAll("{port}", String(port))), settings.port, secrets.env);
     } else {
       const app = detect_app(worktree);
       if (!app) throw new Error("No web app found. Tell Preview how to run this project in Build settings.");
       if (await needs_install(app, worktree, last.built_sha, sha)) {
         await progress("Installing dependencies");
-        await run_step(app.install, app.dir, worktree, INSTALL_TIMEOUT_MS, "Installing dependencies");
+        await run_step(app.install, app.dir, worktree, INSTALL_TIMEOUT_MS, "Installing dependencies", secrets.env);
       }
       if (app.build && !unchanged) {
         await progress("Building");
-        await run_step(app.build, app.dir, worktree, PREVIEW_BUILD_TIMEOUT_MS, "The build");
+        await run_step(app.build, app.dir, worktree, PREVIEW_BUILD_TIMEOUT_MS, "The build", secrets.env);
       }
       await progress("Starting");
-      running = await serve(app.dir, worktree, (port) => [app.serve(port)], null);
+      running = await serve(app.dir, worktree, (port) => [app.serve(port)], null, secrets.env);
     }
     const { pid, helper_pids, port } = running;
     await update_job(item.id, pr.task_id, { preview: { status: "ready", message: null, url: `http://localhost:${port}`, port, pid, helper_pids, sha, built_sha: sha, built_settings, worktree, outdated: false } });

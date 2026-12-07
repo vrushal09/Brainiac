@@ -29,14 +29,22 @@ function list_dirs(parent: string): string[] {
   }
 }
 
-// The Claude desktop app keeps claude.exe at claude-code/<version>/<hash>/claude.exe.
+// The Claude desktop app keeps claude at claude-code/<version>/<hash>/claude(.exe).
 function find_desktop_binary(): string | null {
-  const root = path.join(process.env.APPDATA ?? "", "Claude", "claude-code");
-  const versions = list_dirs(root).sort().reverse();
-  for (const version_dir of versions) {
-    for (const build_dir of list_dirs(version_dir)) {
-      const candidate = path.join(build_dir, "claude.exe");
-      if (existsSync(candidate)) return candidate;
+  const roots =
+    process.platform === "win32"
+      ? [path.join(process.env.APPDATA ?? "", "Claude", "claude-code")]
+      : [path.join(homedir(), "Library", "Application Support", "Claude", "claude-code")];
+  const exe = process.platform === "win32" ? "claude.exe" : "claude";
+  for (const root of roots) {
+    const versions = list_dirs(root).sort().reverse();
+    for (const version_dir of versions) {
+      for (const build_dir of list_dirs(version_dir)) {
+        const candidate = path.join(build_dir, exe);
+        if (existsSync(candidate)) return candidate;
+      }
+      const direct = path.join(version_dir, exe);
+      if (existsSync(direct)) return direct;
     }
   }
   return null;
@@ -44,7 +52,8 @@ function find_desktop_binary(): string | null {
 
 function find_on_path(): string | null {
   const names = process.platform === "win32" ? ["claude.exe", "claude.cmd"] : ["claude"];
-  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+  const extra_dirs = process.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin", path.join(homedir(), ".npm-global", "bin")] : [];
+  for (const dir of [...(process.env.PATH ?? "").split(path.delimiter), ...extra_dirs]) {
     for (const name of names) {
       const candidate = path.join(dir, name);
       if (dir && existsSync(candidate)) return candidate;

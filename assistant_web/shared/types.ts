@@ -36,6 +36,7 @@ export type task_item = {
   due_at: string | null; // YYYY-MM-DD, found in the source or in the text
   created_at?: string | null; // when the source created it (ISO)
   assigned_at?: string | null; // when it first became yours, as seen by the Assistant (ISO)
+  in_progress_at?: string | null; // when it entered In Progress while assigned to you (ISO)
   completed_at: string | null; // YYYY-MM-DD
   origin: string;
   reason: string;
@@ -55,6 +56,13 @@ export type plane_connection = {
   user_id: string;
   user_name: string;
   projects: string[];
+  project_name?: string | null;
+};
+
+export type github_connection = {
+  repo: string; // owner/repo
+  url: string;
+  default_branch: string;
 };
 
 export type project = {
@@ -67,13 +75,14 @@ export type project = {
   logo?: string | null; // small image as a data URL, kept in projects.json
   slack: slack_connection | null;
   plane: plane_connection | null;
+  github?: github_connection | null;
   build?: build_settings | null;
   tests?: test_settings | null;
   slack_webhook?: string | null; // a Slack incoming webhook, a secret: never sent back in full
   auto_pr?: auto_pr_setting | null;
 };
 
-// Start a pull request by itself for tasks assigned to you after `since`. Off unless switched on.
+// Start a pull request by itself for Plane tasks assigned to you and put on In Progress after `since`. Off unless switched on.
 export type auto_pr_setting = { enabled: boolean; since: string };
 
 // How Preview builds and runs a project. With no services, a Node web app is detected instead.

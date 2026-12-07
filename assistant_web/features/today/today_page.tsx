@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { use_devices } from "@/features/devices/device_context";
 import { Page_header } from "@/features/shell/page_header";
-import { Top_nav } from "@/features/shell/top_nav";
 import type { today_item, today_view } from "@/features/tasks/today_view";
 import { call_api } from "@/shared/api_client";
 import { Icon } from "@/shared/icons";
-import { Brand_link } from "@/shared/logo_mark";
 import { Project_avatar } from "@/shared/project_avatar";
 import { STATE_LABEL, type task_state } from "@/shared/task_state";
 
@@ -93,6 +92,7 @@ function Section({ title, count, start_open = true, children }: { title: string;
 }
 
 export function Today_page() {
+  const { device_epoch } = use_devices();
   const [view, set_view] = useState<today_view | null>(null);
   const [error, set_error] = useState("");
 
@@ -104,7 +104,7 @@ export function Today_page() {
     load();
     const timer = setInterval(load, POLL_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, device_epoch]);
 
   const need = view?.needs.length ?? 0;
   const working = view ? view.today.filter((item) => item.state === "working").length + view.earlier.filter((item) => item.state === "working").length : 0;
@@ -120,7 +120,7 @@ export function Today_page() {
 
   return (
     <>
-      <Page_header title="Today" leading={<Brand_link />} actions={<Top_nav active="today" />} />
+      <Page_header title="Today" />
       <div className="content today">
         {error && <div className="notice notice_error" role="alert"><Icon name="alert" /><div className="m">{error}</div></div>}
         <div className="today_hero">

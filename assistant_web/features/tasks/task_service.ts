@@ -17,10 +17,10 @@ type loaded = { items: task_item[]; states?: Record<string, plane_state_option[]
 
 const running = new Set<string>();
 
-async function load_source(item: project, source: task_source): Promise<loaded> {
+async function load_source(item: project, source: task_source, previous: task_item[] = []): Promise<loaded> {
   if (source === "sessions") return { items: await load_session_tasks(item.folder_path) };
   if (source === "slack" && item.slack) return { items: await load_slack_tasks(await get_access_token(item.id, "slack"), item.slack) };
-  if (source === "plane" && item.plane) return load_plane_tasks(await get_access_token(item.id, "plane"), item.plane);
+  if (source === "plane" && item.plane) return load_plane_tasks(await get_access_token(item.id, "plane"), item.plane, previous);
   throw new http_error(`${source} is not connected for this project`, 400);
 }
 
@@ -36,7 +36,7 @@ export async function refresh_source(project_id: string, source: task_source): P
     let result: source_result;
     let new_tasks: task_item[] = [];
     try {
-      const fresh = await load_source(item, source);
+      const fresh = await load_source(item, source, cache[source]?.items ?? []);
       const seen = await track_seen(project_id, source, fresh.items);
       new_tasks = seen.new_tasks;
       result = { fetched_at: new Date().toISOString(), items: seen.items, error: null, ...(fresh.states ? { states: fresh.states } : {}) };
