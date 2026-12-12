@@ -1,0 +1,23 @@
+{
+  "name": "@yg/runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "YG device runner: connects a machine to YG, claims agent runs and starts them through Paradev or a configured command.",
+  "bin": {
+    "yg-runner": "bin/yg-runner.js"
+  },
+  "main": "dist/index.js",
+  "types": "src/index.ts",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@yg/domain": "*"
+  }
+}

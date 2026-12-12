@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useMatch, useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { UserRound } from 'lucide-react';
+import { PRIORITY_LABEL, type Priority } from '@yg/domain';
+import { useWorkspace } from '@/data/workspace';
+import { createIssue } from '@/data/issues';
+import { errorMessage } from '@/lib/api';
+import { modKey } from '@/lib/utils';
+import { useUi } from '@/stores/ui';
+import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/Button';
+import { Picker } from '../ui/Picker';
+import { LabelDot, PriorityIcon, StatusIcon } from '../ui/icons';
+import { Avatar } from '../ui/Avatar';
+import { PRIORITY_ORDER } from './properties';
+
+export function CreateIssueDialog() {
+  const ws = useWorkspace();
+  const navigate = useNavigate();
+  const { createOpen, createDefaults, closeCreate } = useUi();
+  // The project you are looking at: its own pages, or the one named in the address.
+  const inRoute = useMatch('/:workspaceId/team/:teamId/*')?.params.teamId;
+  const inQuery = new URLSearchParams(useLocation().search).get('project') ?? undefined;
+  const here = inRoute ?? inQuery;
+  const writableTeams = useMemo(
+    () => ws.teams.filter((t) => ws.can('issues.create') && (ws.isAdmin || ws.me.teamIds.includes(t.id) || (ws.me.role === 'member' && !t.private))),
+    [ws],
+  );
+  const [teamId, setTeamId] = useState('');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [statusId, setStatusId] = useState<string | undefined>();
+  const [priority, setPriority] = useState<Priority>(0);
+  const [assigneeIds, setAssignees] = useState<string[]>([]);
+  const [labelIds, setLabels] = useState<string[]>([]);
+  const [projectId, setProject] = useState<string | null>(null);
+  const [dueDate, setDue] = useState<string | null>(null);
+  const [createMore, setCreateMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!createOpen) return;
+    const t = createDefaults.teamId ?? (writableTeams.find((x) => x.id === here) ?? writableTeams.find((x) => ws.me.teamIds.includes(x.id)) ?? writableTeams[0])?.id ?? '';
+    setTeamId(t);
+    setStatusId(createDefaults.statusId);
+    setPriority(createDefaults.priority ?? 0);
+    setAssignees(createDefaults.assigneeIds ?? []);
+    setProject(createDefaults.projectId ?? null);
+    setLabels([]);
+    setDue(null);
+    setTitle('');
+    setDescription('');
+    // Only when the dialog opens: live workspace updates must not undo what was typed or picked.
+  }, [createOpen, createDefaults]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const statuses = ws.statusesByTeam.get(teamId) ?? [];
+  const status = (statusId && ws.statusById.get(statusId)) || statuses.find((s) => s.category === 'unstarted') || statuses[0];
+
+  const submit = async () => {
+    if (!title.trim() || !teamId || busy) return;
+    setBusy(true);
+    try {
+      const issue = await createIssue(ws, {
+        teamId, title, description, statusId: status?.id, priority, assigneeIds, labelIds, projectId, dueDate,
+        parentId: createDefaults.parentId ?? null,
+      });
+      toast.success(`Created ${issue.identifier}`, {
+        action: { label: 'Open', onClick: () => navigate(`/${ws.workspace.id}/issue/${issue.identifier}`) },
+      });
+      if (createMore) {
+        setTitle('');
+        setDescription('');
+        titleRef.current?.focus();
+      } else closeCreate();
+    } catch (e) {
+      toast.error(`Couldn't create issue: ${errorMessage(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const chip = 'inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg';
+  const team = ws.teamById.get(teamId);
+  return (
+    <Dialog open={createOpen} onOpenChange={(o) => !o && closeCreate()} title="New issue" hideTitle>
+      <form
+        onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); } }}
+        className="flex flex-col"
+      >
+        <div className="flex items-center gap-2 px-4 pt-3 text-sm text-fg-muted">
+          {!ws.singleTeam && (<>
+          <Picker
+            placeholder="Project…"
+            value={teamId}
+            onChange={(v) => { setTeamId(v); setStatusId(undefined); }}
+            options={writableTeams.map((t) => ({ value: t.id, label: t.name, icon: <span className="font-mono text-xs">{t.key}</span> }))}
+            trigger={<button type="button" className="rounded-md border border-border px-2 py-0.5 font-medium hover:bg-hover">{team?.name ?? 'Project'}</button>}
+          />
+          <span>›</span>
+          </>)}
+          <span>New issue</span>
+        </div>
+        <input
+          ref={titleRef}
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Issue title"
+          aria-label="Issue title"
+          maxLength={255}
+          className="mx-4 mt-3 bg-transparent text-xl font-semibold outline-none placeholder:text-fg-subtle"
+        />
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Add description… (Markdown supported)"
+          aria-label="Description"
+          rows={5}
+          className="mx-4 mt-2 resize-none bg-transparent text-base outline-none placeholder:text-fg-subtle"
+        />
+        <div className="flex flex-wrap gap-1.5 px-4 py-3">
+          <Picker
+            placeholder="Status…"
+            value={status?.id ?? null}
+            onChange={setStatusId}
+            options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusIcon category={s.category} color={s.color} /> }))}
+            trigger={<button type="button" className={chip}>{status && <StatusIcon category={status.category} color={status.color} />}{status?.name ?? 'Status'}</button>}
+          />
+          <Picker
+            placeholder="Priority…"
+            value={String(priority)}
+            onChange={(v) => setPriority(Number(v) as Priority)}
+            options={PRIORITY_ORDER.map((p) => ({ value: String(p), label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} /> }))}
+            trigger={<button type="button" className={chip}><PriorityIcon priority={priority} />{PRIORITY_LABEL[priority]}</button>}
+          />
+          <Picker
+            multi
+            placeholder="Assignees…"
+            value={assigneeIds}
+            onChange={(v) => setAssignees((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v].slice(0, 10)))}
+            options={ws.members.map((m) => ({ value: m.userId, label: m.displayName, keywords: [m.email], icon: <Avatar id={m.userId} name={m.displayName} photoURL={m.photoURL} /> }))}
+            trigger={<button type="button" className={chip}><UserRound size={14} />{assigneeIds.length ? assigneeIds.map((id) => ws.memberById.get(id)?.displayName).join(', ') : 'Assignee'}</button>}
+          />
+          <Picker
+            multi
+            placeholder="Labels…"
+            value={labelIds}
+            onChange={(v) => setLabels((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]))}
+            options={ws.labels.filter((l) => !l.teamId || l.teamId === teamId).map((l) => ({ value: l.id, label: l.name, icon: <LabelDot color={l.color} /> }))}
+            trigger={<button type="button" className={chip}>{labelIds.length ? labelIds.map((id) => ws.labelById.get(id)?.name).join(', ') : 'Labels'}</button>}
+          />
+          <input type="date" value={dueDate ?? ''} onChange={(e) => setDue(e.target.value || null)} aria-label="Due date" className={`${chip} bg-transparent`} />
+        </div>
+        <div className="flex items-center justify-between border-t border-border px-4 py-2.5">
+          <label className="flex items-center gap-2 text-sm text-fg-muted">
+            <input type="checkbox" checked={createMore} onChange={(e) => setCreateMore(e.target.checked)} className="accent-[var(--yg-accent)]" />
+            Create more
+          </label>
+          <Button type="submit" variant="primary" disabled={!title.trim() || !teamId || busy}>
+            {busy ? 'Creating…' : 'Create issue'} <span className="kbd border-white/40 bg-transparent text-white">{modKey}↵</span>
+          </Button>
+        </div>
+        {!writableTeams.length && <p className="px-4 pb-3 text-sm text-danger">You don't have access to any project you can create issues in.</p>}
+      </form>
+    </Dialog>
+  );
+}

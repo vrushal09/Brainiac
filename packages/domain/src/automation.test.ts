@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { mergeBlocker } from './agents.js';
+import { briefFromIssue, parseRepositoryPick, pickRepository, repositoryPickPrompt, repoSlug } from './automation.js';
+
+const repo = (id: string, name: string, over: { teamIds?: string[]; keywords?: string[] } = {}) =>
+  ({ id, name, repoUrl: `https://github.com/acme/${name}`, teamIds: [], keywords: [], description: '', ...over });
+const task = (description: string, labels: string[] = [], title = 'Fix it') => ({ teamId: 't1', title, description, labels });
+
+describe('pickRepository', () => {
+  const repos = [repo('w', 'web', { keywords: ['login page'] }), repo('a', 'web-admin'), repo('m', 'mobile')];
+
+  it('takes the only repository of the project', () => {
+    expect(pickRepository(task(''), [repo('w', 'web'), repo('o', 'other', { teamIds: ['t2'] })])).toMatchObject({ repoId: 'w' });
+    expect(pickRepository(task(''), [repo('o', 'other', { teamIds: ['t2'] })])).toEqual({ repoId: null, candidates: [] });
+  });
+  it('reads a label, a link, a name or a keyword, matching whole words', () => {
+    expect(pickRepository(task('', ['repo:mobile']), repos)).toMatchObject({ repoId: 'm' });
+    expect(pickRepository(task('see https://github.com/acme/web-admin/pull/3'), repos)).toMatchObject({ repoId: 'a' });
+    expect(pickRepository(task('the Login page is broken'), repos)).toMatchObject({ repoId: 'w' });
+    expect(pickRepository(task('the webhooks fail on mobile'), repos)).toMatchObject({ repoId: 'm' });
+  });
+  it('never guesses between several', () => {
+    expect(pickRepository(task('change web and mobile'), repos)).toEqual({ repoId: null, candidates: ['w', 'm'] });
+    expect(pickRepository(task('something is slow'), repos)).toEqual({ repoId: null, candidates: ['w', 'a', 'm'] });
+  });
+});
+
+describe('asking the agent', () => {
+  it('lists the repositories and accepts only one of them', () => {
+    const prompt = repositoryPickPrompt({ identifier: 'ENG-1', title: 'T', description: 'D' }, [repo('w', 'web')]);
+    expect(prompt).toContain('id w: web (acme/web)');
+    expect(parseRepositoryPick('Sure.\n{"repoId":"w","reason":"UI"}', ['w'])).toEqual({ repoId: 'w', reason: 'UI' });
+    expect(parseRepositoryPick('{"repoId":"zzz"}', ['w'])).toBeNull();
+    expect(parseRepositoryPick('{"repoId":null}', ['w'])).toBeNull();
+  });
+});
+
+describe('briefFromIssue', () => {
+  it('uses checklists as criteria and always passes the readiness goal', () => {
+    const brief = briefFromIssue({ title: 'Login redirect', description: 'Users lose their page.\n\n- [ ] Keeps the URL\n- [x] Has a test' });
+    expect(brief.goal).toBe('Login redirect. Users lose their page.');
+    expect(brief.acceptanceCriteria).toEqual(['Keeps the URL', 'Has a test']);
+    expect(briefFromIssue({ title: 'Bug', description: '' }).goal.length).toBeGreaterThanOrEqual(20);
+    expect(briefFromIssue({ title: 'Bug', description: '' }).acceptanceCriteria).toHaveLength(1);
+  });
+});
+
+describe('merging', () => {
+  it('explains why a pull request cannot merge', () => {
+    expect(mergeBlocker({ state: 'open', checks: 'passing', mergeableState: 'clean' })).toBeNull();
+    expect(mergeBlocker({ state: 'open', checks: 'failing', mergeableState: 'unstable' })).toBe('Checks are failing');
+    expect(mergeBlocker({ state: 'open', checks: 'none', mergeableState: 'dirty' })).toMatch(/conflicts/);
+    expect(mergeBlocker({ state: 'merged', checks: 'none', mergeableState: 'unknown' })).toBe('Already merged');
+    expect(repoSlug('https://github.com/Acme/Web.git')).toBe('acme/web');
+  });
+});

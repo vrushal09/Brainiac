@@ -1,0 +1,190 @@
+/**
+ * The YG server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
+ * It listens on the loopback address only and refuses requests from other web pages.
+ */
+import express, { type NextFunction } from 'express';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { DbError, getDatabase, type DocumentData } from '@yg/localdb/admin';
+import type { Write } from '@yg/localdb/engine';
+import { allowedOrigins } from './api/auth.js';
+import * as exported from './index.js';
+import { auth, owner, ownerToken } from './platform/auth.js';
+import { startSchedules, startTriggers, sweepExpired } from './platform/events.js';
+import { HttpsError, type Callable, type Request, type Response } from './platform/https.js';
+import { BUCKET, bucket } from './platform/storage.js';
+import { decode as decodeValue, encode as encodeValue, type QuerySpec } from '@yg/localdb/values';
+
+export interface ServerOptions {
+  /** The built web app (apps/web/dist); leave out when something else serves the page. */
+  webDir?: string;
+  port?: number;
+}
+
+export interface YgServer { origin: string; close(): void }
+
+const MAX_UPLOAD = 100 * 1024 * 1024;
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+};
+
+/** Records only the server itself may touch, whatever the page asks for. */
+const internal = (path: string) => path.startsWith('_');
+
+export async function startServer(options: ServerOptions = {}): Promise<YgServer> {
+  const port = options.port ?? (Number(process.env.YG_PORT) || 47100);
+  const db = getDatabase();
+  const stopTriggers = startTriggers(exported, db);
+  const stopSchedules = startSchedules(exported, db);
+  sweepExpired(db);
+  const sweep = setInterval(() => sweepExpired(db), 3_600_000);
+  sweep.unref();
+  await db.doc(`users/${owner().uid}`).get().then((snap) => (snap.exists ? undefined : snap.ref.set({
+    id: owner().uid, displayName: owner().displayName, email: owner().email, photoURL: null,
+    createdAt: Date.now(), updatedAt: Date.now(), defaultWorkspaceId: null,
+  })));
+
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.use((req, res, next) => {
+    // Only this address: a web page that points its own domain at 127.0.0.1, or posts across origins, gets nothing.
+    const host = req.headers.host?.replace(/:\d+$/, '');
+    const origin = req.headers.origin;
+    const external = req.path.startsWith('/hooks/');
+    if (!external && host !== 'localhost' && host !== '127.0.0.1') return void res.status(403).send('Forbidden');
+    if (origin && !allowedOrigins.has(origin) && /^\/(local|db|callable|files)\b/.test(req.path)) return void res.status(403).send('Forbidden');
+    res.set(SECURITY_HEADERS);
+    next();
+  });
+
+  const session = async (req: Request) => {
+    const token = /^Bearer ([^\s,]+)$/i.exec(req.get('Authorization') ?? '')?.[1] ?? (typeof req.query.token === 'string' ? req.query.token : '');
+    return auth.verifyIdToken(token, true).catch(() => null);
+  };
+  const signedIn = (req: Request, res: Response, next: NextFunction) => {
+    void session(req).then((user) => (user ? next() : res.status(401).json({ error: { code: 'unauthenticated', message: 'Sign in required' } })));
+  };
+
+  app.get('/local/session', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ ...owner(), token: ownerToken() });
+  });
+
+  // ---------------------------------------------------------------- data
+  const json = express.json({ limit: '10mb' });
+
+  app.post('/db/get', signedIn, json, (req, res) => {
+    const path = String(req.body?.path);
+    const rec = internal(path) ? null : db.engine.get(path);
+    res.json(rec && { path: rec.path, data: encodeValue(rec.data), version: rec.version });
+  });
+
+  app.post('/db/query', signedIn, json, (req, res) => {
+    const spec = decodeValue(req.body) as QuerySpec;
+    const rows = internal(spec.path) ? [] : db.engine.query(spec);
+    res.json(rows.map((r) => ({ path: r.path, data: encodeValue(r.data), version: r.version })));
+  });
+
+  app.post('/db/commit', signedIn, json, (req, res) => {
+    const { writes, reads } = req.body as { writes: Write[]; reads?: { doc: string; version: number }[] };
+    if (writes.some((w) => internal(w.path)) || reads?.some((r) => internal(r.doc))) return void res.status(403).json({ error: { code: 'permission-denied', message: 'Not allowed' } });
+    try {
+      db.engine.commit(writes.map((w) => (w.type === 'update'
+        ? { ...w, fields: w.fields.map(([k, v]) => [k, decodeValue(v)] as [string[], unknown]) }
+        : w.type === 'delete' ? w : { ...w, data: decodeValue(w.data) as DocumentData })), reads);
+      res.json({});
+    } catch (error) {
+      if (!(error instanceof DbError)) throw error;
+      const code = error.code === 10 ? 'aborted' : error.code === 5 ? 'not-found' : 'already-exists';
+      res.status(error.code === 5 ? 404 : 409).json({ error: { code, message: error.message } });
+    }
+  });
+
+  /** Which collections changed, as server-sent events; the page re-reads the ones it is showing. */
+  app.get('/db/changes', signedIn, (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+    res.write('retry: 1000\n\n');
+    const stop = db.engine.onChange((changes) => {
+      const names = new Set<string>();
+      for (const { path } of changes) {
+        if (internal(path)) continue;
+        const collection = path.slice(0, path.lastIndexOf('/'));
+        names.add(collection).add(collection.slice(collection.lastIndexOf('/') + 1));
+      }
+      if (names.size) res.write(`data: ${JSON.stringify([...names])}\n\n`);
+    });
+    const keepAlive = setInterval(() => res.write(': ping\n\n'), 25_000);
+    res.on('close', () => { stop(); clearInterval(keepAlive); });
+  });
+
+  // ---------------------------------------------------------------- actions
+  app.post('/callable/:name', json, async (req: Request, res: Response) => {
+    const handler = (exported as Record<string, unknown>)[String(req.params.name)] as Callable | undefined;
+    if (typeof handler !== 'function' || !('callable' in handler)) return void res.status(404).json({ error: { code: 'not-found', message: 'Unknown action' } });
+    const user = await session(req);
+    try {
+      const result = await handler({ data: req.body?.data, auth: user ? { uid: user.uid } : undefined, rawRequest: req });
+      res.json({ result: result ?? null });
+    } catch (error) {
+      const failure = error instanceof HttpsError ? error : new HttpsError('internal', 'Internal error');
+      if (!(error instanceof HttpsError)) console.error(req.params.name, error);
+      res.status(failure.httpStatus).json({ error: { code: failure.code, message: failure.message, details: failure.details ?? null } });
+    }
+  });
+
+  // ---------------------------------------------------------------- files
+  const rawBytes = express.raw({ type: () => true, limit: MAX_UPLOAD });
+
+  app.put('/files', signedIn, rawBytes, async (req, res) => {
+    const name = String(req.query.path ?? '');
+    if (!/^workspaces\/[A-Za-z0-9_-]+\/(issues|chats)\//.test(name) || name.includes('..')) return void res.status(400).send('Bad path');
+    await bucket.file(name).save(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), {
+      metadata: { contentType: req.get('Content-Type') ?? 'application/octet-stream', contentDisposition: 'attachment' },
+    });
+    res.json({ bucket: BUCKET, name });
+  });
+
+  // ---------------------------------------------------------------- APIs
+  const raw = express.raw({ type: () => true, limit: '10mb' });
+  /** Keeps the exact bytes (webhook signatures) and hands handlers the parsed body. */
+  const body = (req: Request, _res: Response, next: NextFunction) => {
+    const bytes = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    req.rawBody = bytes;
+    const type = req.get('Content-Type') ?? '';
+    if (type.includes('application/x-www-form-urlencoded')) req.body = Object.fromEntries(new URLSearchParams(bytes.toString('utf8')));
+    else if (type.includes('json')) {
+      try { req.body = bytes.length ? JSON.parse(bytes.toString('utf8')) : {}; } catch { req.body = bytes; }
+    }
+    next();
+  };
+  app.all(/^\/api\//, raw, body, (req, res) => exported.api(req as Request, res));
+  app.all(/^\/(mcp|oauth\/(authorize|token|revoke)|\.well-known\/oauth-)/, raw, body, (req, res) => exported.mcp(req as Request, res));
+  app.all(/^\/hooks\/integrations\//, raw, body, (req, res) => exported.integrationHook(req as Request, res));
+
+  // ---------------------------------------------------------------- the app itself
+  const webDir = options.webDir;
+  if (webDir && existsSync(webDir)) {
+    app.use(express.static(webDir, { index: false }));
+    app.get(/^(?!\/assets\/)/, (_req, res) => res.sendFile(join(webDir, 'index.html')));
+  }
+
+  const server = createServer(app);
+  await new Promise<void>((done, fail) => { server.once('error', fail); server.listen(port, '127.0.0.1', done); });
+  const address = server.address();
+  return {
+    origin: `http://localhost:${typeof address === 'object' && address ? address.port : port}`,
+    close: () => {
+      stopTriggers();
+      stopSchedules();
+      clearInterval(sweep);
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}

@@ -1,0 +1,150 @@
+# Agent runs: YG controls coding devices
+
+YG is where the team writes a task, and where that task is sent to a coding agent on one of the team's own machines. The agent works on a branch; a person raises and merges the pull request from the issue. Linear is not involved. Paradev is one way a device runs work (see Adapters).
+
+```
+ Issue + agent brief ──Start agent / automation──▶ agentRuns/{id} (queued, prompt rendered)
+                                                        │  device polls (outbound HTTPS only)
+                                    yg-runner on Mac mini ◀─┘ claim (10-min lease)
+                                        │ adapter: paradev workspace │ command in a git worktree
+                                        ▼
+                         agent works → yg-runner report (running, PR, preview, review/failed)
+                                        ▼
+                 issue → "In Review", comment + PR/preview links, inbox notification
+```
+
+## Concepts
+
+| Thing | Where | What |
+|---|---|---|
+| Device | Settings → Device settings; `workspaces/{ws}/devices/{id}` | A machine running `yg-runner`. Name, adapter, runs at the same time (1–8), paused, allowed developers, repository mapping. Its status (online, agents found, Paradev projects, developer identities) comes from the runner's check-ins. |
+| Device token | shown once; hash in `deviceSecrets/{id}` (no client access) | `ygd_<workspace>.<device>.<secret>`. Lets the device take and update runs in this workspace only. Rotate or delete the device to revoke. |
+| Repository | Settings → Integrations; `agentRepos/{id}` | Where code goes: repo URL, default branch, branch prefix (`yg/`), team limits, instructions for the agent, setup/test commands, preview URL pattern, the status to move the issue to on review (default "In Review"). |
+| Agent brief | issue page → Agent brief; `agentBriefs/{issueId}` | The task: goal, acceptance criteria, context, how to verify, out of scope, links, repository, device (or any free device), works for (developer), agent (Claude Code or Codex), model, effort, base branch. A readiness checklist gates Start: clear title, goal of 20+ characters, at least one criterion, a repository. |
+| Run | `agentRuns/{id}` (+ `events`, `prompt/current`) | One attempt. Status: queued → starting → running → review, or failed / canceled. |
+
+## Starting a run
+
+- **By hand**: the Start agent button on the issue (permission `agents.run`, members and up). Run again starts a new run with the current brief.
+- **Automation**: action "Start coding agent" (`start_agent_run`, optional device). Issues without a ready brief are skipped, so a rule like "status changes to In Progress → start coding agent" replaces the old Linear + Paradev automation.
+- **API / MCP**: `POST /api/v1/issues/{id}/agent-runs`; MCP `start_agent_run`. From an MCP agent it needs a human approval in the inbox (approval action `agent.run`).
+
+One active run per issue. On dispatch the server picks devices that can take it, and stores them as the run's candidates. A device can take the run when it is not paused, has the repository mapped (a Paradev project for the Paradev adapter, or a checkout path for the command adapter), has the agent installed, allows the developer, and has an identity for the developer (or `allowAnyUser`). If the brief names a device, only that device is a candidate. Online devices with free slots come first.
+
+The prompt is rendered on the server at dispatch, from the issue, the brief, the repository instructions and its setup/test commands. It ends with the exact `yg-runner report` commands the agent runs when the PR is open. Anyone who can see the issue can read the prompt under the run's details.
+
+## Assigned tasks (automatic start)
+
+Each person chooses under **Settings → Linked accounts → AI agent**: *Off* (default), *Ask me first* or *Start automatically*, and Claude Code or Codex. It applies to tasks assigned to them afterwards, in YG or synced from Plane or Linear.
+
+- The brief is written from the task (title, description, `- [ ]` lines as acceptance criteria). A description under 20 characters only sends a notification.
+- Repository: the only candidate, else a repository URL, `owner/name` or `repo:name` label in the task, else its name and keywords. Still unclear: the person's own online PC is asked (no tools allowed); unsure, or no PC online, the issue shows "Which repository is this about?".
+- Unassigning cancels a queued run. Imports, account linking and restores start nothing. At most 5 automatic runs wait in a person's queue, and one automatic attempt is made per task.
+
+## Raise PR and Merge
+
+When a run is in review the branch is pushed and the issue shows **Raise PR**: choose the branch to merge into, edit title and description. If that branch is not the one the agent started from, YG lists the extra commits that would come along and offers **Redo on this branch** (the agent rebases). **Merge** (squash, merge or rebase) is disabled with a reason while checks fail or run, on conflicts or when GitHub blocks it; **Fix with agent** sends the branch back.
+
+Permission `agents.merge`: the developer the run worked for, or an admin. YG merges with its GitHub App token, so use branch protection where a repository needs more than that. A repository must have been listed with **Add from GitHub** by someone who can push to it.
+
+## Automations page and chat
+
+**Automations** (workspace, and inside each project) lists the work going on now: tasks in an In progress status and agent runs, under *In progress*, *Ready for review* and *Finished*, filterable by person. Moving a task to In progress only shows it; it does not start an agent. Rules made earlier stay editable under **Rules**; the page has no button to add new ones (REST and MCP still can).
+
+Each agent run has a chat: what the agent says, the files and commands it used (never tool output), and your replies. When it needs an answer it ends its turn with `QUESTION:` (or finishes without changes); the run waits, you are notified, and your reply resumes the same session on that PC. After review you can keep talking and it pushes more commits. Only the developer the run works for, or an admin, can reply. Waiting runs don't count against the PC's run limit.
+
+Chat needs the runner's built-in Claude Code command. Codex, Paradev and custom `command` runs have no live chat.
+
+## Devices: installing the runner
+
+A member connects their own PC under Settings → Linked accounts → **Connect my PC** (it only runs their tasks); admins can connect shared devices. A command device needs no repository mapping: it clones into `~/.yg-runner/repos` with this PC's git sign-in. Work happens in a new worktree per branch, the agent is not allowed to push, and `yg-runner` pushes the branch when the agent finishes.
+
+To run from a checkout of this repository instead:
+
+On the device:
+
+```bash
+npm install && npm run build -w packages/domain -w packages/runner
+node packages/runner/bin/yg-runner.js login --url https://yg-project-management.web.app --token ygd_…
+node packages/runner/bin/yg-runner.js status          # one check-in; the device shows Online in Settings
+node packages/runner/bin/yg-runner.js install-service # macOS: launchd agent, keeps it running; prints the bootstrap command
+```
+
+Config lives in `~/.yg-runner/config.json` (mode 0600; `YG_RUNNER_HOME` moves it). For example:
+
+```json
+{
+  "apiUrl": "https://yg-project-management.web.app",
+  "token": "ygd_…",
+  "pollSeconds": 30,
+  "allowAnyUser": false,
+  "identities": {
+    "dev@example.com": { "paradevApiKeyEnv": "PARADEV_KEY_DEV", "gitName": "Dev Name", "gitEmail": "dev@example.com" }
+  },
+  "command": ["claude", "-p", "--permission-mode", "acceptEdits", "--allowedTools", "Read,Edit,Write,Grep,Glob,Bash(npm:*),Bash(npx:*),Bash(git:*),Bash(node:*)", "--disallowedTools", "Bash(git push:*)"],
+  "worktreesDir": "~/yg-worktrees"
+}
+```
+
+- `identities`: which YG members this machine can work for, keyed by their YG email. `paradevApiKeyEnv` names an environment variable holding that developer's Paradev API key (the key itself never goes in the file or to YG). `gitName`/`gitEmail` set the commit author for the command adapter.
+- `allowAnyUser`: work for any allowed member using the machine's own Paradev and git login.
+- `command`, `worktreesDir`: command adapter only. Optional: by default YG runs Claude Code (`claude -p`, the command above) or Codex (`codex exec`) with the run's agent. The prompt goes to stdin unless the command contains `{prompt}` or `{promptFile}`. The command runs unattended, so allow the tools the agent needs to test and commit. Its output goes to `~/.yg-runner/runs/<run>/agent.log`. Don't put `{model}` after a flag unless every brief sets a model, since an empty value is passed as is.
+- Placeholders: `{prompt}`, `{promptFile}`, `{worktree}`, `{branch}`, `{baseBranch}`, `{runId}`, `{model}`, `{effort}`. Arguments go to the program directly (no shell). The process also gets `YG_RUN_ID`, `YG_ISSUE`, `YG_BRANCH`, `YG_BASE_BRANCH` and `YG_PROMPT_FILE`.
+
+The runner reports which agents (`claude`, `codex`) are on the PATH and, with the Paradev CLI, the local Paradev projects. Settings then offers those projects in each repository's dropdown.
+
+## AI accounts
+
+Settings → Integrations → AI integration → **Connect to Claude Code** / **Connect to Codex** (admins) chooses whose AI sign-in automations use, one per agent. YG never signs in to Claude or Codex itself and never receives their credentials: the runner asks the CLIs on its machine (`claude auth status`, `codex login status`) and reports who is signed in. The choice is stored as `selectedAccounts` on that device. Automatic start uses the person's own PC.
+
+**Device settings is turned off in the UI** (owner, 2026-12-11), so devices and repository mappings can't be edited and the setup steps below that use that page don't apply for now. To connect, the popup shows one command to run on your PC: `yg-runner connect --agent claude|codex --url … --token …`. It signs in with the CLI's own page if needed, links the PC and keeps running; the popup then shows the connected account.
+
+To offer more than one account from the same machine, sign in to another directory (`CLAUDE_CONFIG_DIR=~/.claude-work claude auth login`, or `CODEX_HOME`) and list it in the runner config:
+
+```json
+{ "accountDirs": { "claude": ["~/.claude-work"], "codex": ["~/.codex-work"] } }
+```
+
+Codex does not report an email, so its accounts are told apart by device and directory. Update Functions before runners: an older server rejects the `accounts` field.
+
+## Adapters
+
+| Adapter | Starts work with | Finished when |
+|---|---|---|
+| `paradev` (default) | `paradev workspaces create --local --project <mapped project> --branch <branch> --skip-branch-prefix --base-branch <base> --agent <claude|codex> --prompt <prompt> --tag yg --json`, with the developer's `PARADEV_API_KEY` | The agent runs `yg-runner report --status review` (the prompt says how). The runner also finds the PR with `gh pr list --head <branch>` and reports it. |
+| `command` | `git fetch`, `git worktree add -B <branch>` from the mapped checkout, then the configured command in that worktree | The command exits: `yg-runner` commits what is left, pushes the branch and reports review; failed if the command failed or changed nothing. |
+
+Devices can use different adapters, so each machine can have its own flow. A new adapter goes in `packages/runner/src/adapters/` and `DEVICE_ADAPTERS` in the domain package.
+
+## Runner protocol
+
+All calls are `POST /api/v1/runner/…` with `Authorization: Bearer ygd_…`. Requests with an `Origin` header are rejected (no browser use), and each device is rate-limited to 240 calls a minute.
+
+| Endpoint | Does |
+|---|---|
+| `heartbeat` | Saves status (version, host, platform, agents, Paradev projects, identities, active runs). Extends the lease of runs that are starting. Returns the device config and a `stop` list of runs that were canceled or reassigned. |
+| `claim` | In a transaction: if the device has a free slot, takes the oldest queued run it is a candidate for, sets a 10-minute lease and returns the run and its prompt. If the repository isn't mapped on this device after all, the device is dropped from the run (or the run fails when no device is left). |
+| `runs/{id}/report` | `status` (running / review / failed), `message`, `prUrl`, `previewUrl`, `summary`, `error`, `externalId`, `externalUrl`. Only allowed transitions are accepted. Reports for runs that are already canceled or failed are ignored. |
+
+A run left in `starting` past its lease is queued again by `agentRunsSweep` (every 5 minutes), up to 3 attempts, then failed.
+
+## On review
+
+The run gets the PR and preview links. If the agent didn't report a preview, YG builds one from the repository's preview URL pattern (`{branch}`, `{branchSlug}`, `{pr}`, `{identifier}`, `{identifierLower}`; https only). The issue moves to the repository's review status (matched by name in the issue's team). "YG Agent" comments with the summary and links. The person who started the run and the developer it worked for get an inbox notification. Failures comment and notify the same way.
+
+## Security
+
+- Device tokens: 32 random bytes; only a SHA-256 hash is stored, in a collection no client can read; compared in constant time. A token only works for its own workspace and device, and only on the runner endpoints.
+- The server checks every run, repository, device and developer against the workspace. Devices only see runs they are a candidate for. Developers must be active members, and the device must allow them.
+- Firestore rules: devices are readable by members and up; repositories by members; briefs, runs, events and prompts only by people who can see the issue's team (private teams stay private). All client writes are denied, so everything goes through Functions with the authz helpers.
+- Permissions: `agents.manage` (admins: devices, repositories) and `agents.run` (members: briefs, start, cancel). API tokens need the `admin` scope for `agents.manage` and `issues:write` for `agents.run`. MCP agents can write briefs but need a human approval to start a run.
+- The runner never uses a shell for commands, keeps its config at mode 0600, accepts only https (or http on localhost) API URLs, and keeps Paradev API keys in the device's environment.
+- Links (PR, preview, workspace) are shown only when they are https.
+
+## Costs
+
+Each online device checks in every `pollSeconds` (default 30 s, allowed 10–300), plus a claim call when it has a free slot: a few Firestore reads and one write each time. A run adds a few dozen reads and writes in total. One device costs well under the Blaze free tier. The sweeper runs a single bounded query every 5 minutes.
+
+## Not done yet
+
+See `docs/PROGRESS.md` (T-AGENT-RUNS) for limitations and follow-ups.

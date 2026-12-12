@@ -1,0 +1,22 @@
+{
+  "name": "@yg/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Official YG MCP server (stdio). Talks to the YG REST API with a scoped token.",
+  "bin": {
+    "yg-mcp": "bin/yg-mcp.js"
+  },
+  "main": "dist/index.js",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@yg/domain": "*",
+    "zod": "^4.6.7"
+  }
+}

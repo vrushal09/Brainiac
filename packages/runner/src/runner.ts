@@ -1,0 +1,312 @@
+import { mkdir, readFile } from 'node:fs/promises';
+import { hostname, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
+import { findAccounts } from './accounts.js';
+import type { HeartbeatResult, RunnerApi } from './api.js';
+import { commandAdapter, NoChange, publishBranch, resumeAgent } from './adapters/command.js';
+import { paradevAdapter } from './adapters/paradev.js';
+import type { Adapter, TrackedRun } from './adapters/types.js';
+import { STATE_FILE, writePrivateJson, type RunnerConfig } from './config.js';
+import { which, type Exec, type SpawnDetached } from './exec.js';
+import { parseStream } from './stream.js';
+
+export const RUNNER_VERSION = '0.1.0';
+/** Finished runs whose agent session can still take replies. */
+const KEPT_SESSIONS = 50;
+
+export interface RunnerDeps {
+  api: RunnerApi;
+  exec: Exec;
+  spawn: SpawnDetached;
+  config: RunnerConfig;
+  homeDir: string;
+  env?: NodeJS.ProcessEnv;
+  adapters?: Partial<Record<DeviceAdapter, Adapter>>;
+  log?: (message: string) => void;
+  statePath?: string | null;
+  now?: () => number;
+}
+
+const tail = (text: string, max = 1500) => (text.length > max ? `…${text.slice(-max)}` : text);
+
+export class Runner {
+  readonly tracked = new Map<string, TrackedRun>();
+  readonly sessions = new Map<string, TrackedRun>();
+  private agents: AgentKind[] | null = null;
+  private projects: { at: number; list: LocalProject[] } | null = null;
+  private accounts: { at: number; list: DeviceAccount[] } | null = null;
+  private readonly adapters: Record<DeviceAdapter, Adapter>;
+  private readonly log: (message: string) => void;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly now: () => number;
+  lastHeartbeat: HeartbeatResult | null = null;
+
+  constructor(private readonly deps: RunnerDeps) {
+    this.adapters = { paradev: paradevAdapter, command: commandAdapter, ...deps.adapters };
+    this.log = deps.log ?? ((m) => console.log(`[yg-runner] ${new Date().toISOString()} ${m}`));
+    this.env = deps.env ?? process.env;
+    this.now = deps.now ?? Date.now;
+  }
+
+  async loadState() {
+    if (!this.deps.statePath) return;
+    try {
+      const saved = JSON.parse(await readFile(this.deps.statePath, 'utf8')) as { runs?: TrackedRun[]; sessions?: TrackedRun[] };
+      for (const run of saved.sessions ?? []) this.sessions.set(run.runId, run);
+      for (const run of saved.runs ?? []) this.tracked.set(run.runId, run);
+      if (this.tracked.size) this.log(`Resumed tracking ${this.tracked.size} run(s)`);
+    } catch { /* first start */ }
+  }
+
+  private async saveState() {
+    if (!this.deps.statePath) return;
+    await writePrivateJson(this.deps.statePath, { runs: [...this.tracked.values()], sessions: [...this.sessions.values()] });
+  }
+
+  private async detectAgents(): Promise<AgentKind[]> {
+    if (!this.agents) {
+      const found: AgentKind[] = [];
+      if (await which(this.deps.exec, 'claude')) found.push('claude');
+      if (await which(this.deps.exec, 'codex')) found.push('codex');
+      // Paradev starts its own agents; it can run either.
+      if (!found.length && await which(this.deps.exec, 'paradev')) found.push('claude', 'codex');
+      this.agents = found;
+    }
+    return this.agents;
+  }
+
+  /** Paradev projects on this machine, so admins can map repositories in YG (refreshed every 5 minutes). */
+  private async localProjects(): Promise<LocalProject[]> {
+    if (this.projects && this.now() - this.projects.at < 300_000) return this.projects.list;
+    let list: LocalProject[] = [];
+    const result = await this.deps.exec('paradev', ['projects', 'list', '--json'], { env: this.env, timeoutMs: 30_000 }).catch(() => null);
+    if (result?.code === 0) {
+      try {
+        const raw = JSON.parse(result.stdout) as { id?: string; name?: string; repo?: string }[];
+        list = raw.filter((p) => typeof p.id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(p.id) && p.name)
+          .slice(0, 100).map((p) => ({ id: p.id!, name: String(p.name).slice(0, 160), repoUrl: p.repo && p.repo !== '-' ? String(p.repo).slice(0, 500) : null }));
+      } catch { /* not JSON */ }
+    }
+    this.projects = { at: this.now(), list };
+    return list;
+  }
+
+  /** Who the agent CLIs are signed in as (refreshed every 5 minutes). */
+  private async signedInAccounts(): Promise<DeviceAccount[]> {
+    if (this.accounts && this.now() - this.accounts.at < 300_000) return this.accounts.list;
+    const list = await findAccounts(await this.detectAgents(), { exec: this.deps.exec, env: this.env, homeDir: this.deps.homeDir, dirs: this.deps.config.accountDirs });
+    this.accounts = { at: this.now(), list };
+    return list;
+  }
+
+  async describe(): Promise<RunnerHeartbeat> {
+    return {
+      runnerVersion: RUNNER_VERSION,
+      hostname: hostname().slice(0, 120) || 'device',
+      platform: process.platform,
+      agents: await this.detectAgents(),
+      localProjects: await this.localProjects(),
+      accounts: await this.signedInAccounts(),
+      runAsEmails: Object.keys(this.deps.config.identities).filter((e) => e.includes('@')),
+      allowAnyUser: this.deps.config.allowAnyUser,
+      activeRunIds: [...this.tracked.keys()],
+    };
+  }
+
+  /** One cycle: check in, stop what YG ended, watch running work, then claim new work while there is capacity. */
+  async tick() {
+    const hb = await this.deps.api.heartbeat(await this.describe());
+    this.lastHeartbeat = hb;
+    for (const stop of hb.stop) {
+      const run = this.tracked.get(stop.runId);
+      if (!run) continue;
+      this.tracked.delete(stop.runId);
+      this.log(stop.cancel
+        ? `${run.identifier}: canceled in YG. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
+        : `${run.identifier}: ${stop.status} in YG, no longer tracking`);
+    }
+    for (const run of [...this.tracked.values()]) await this.watch(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
+    for (const pick of hb.picks ?? []) await this.answerPick(pick).catch((e: unknown) => this.log(`repository question: ${errorText(e)}`));
+    for (const id of hb.inputs ?? []) await this.reply(id).catch((e: unknown) => this.log(`reply: ${errorText(e)}`));
+    while (!hb.device.paused && [...this.tracked.values()].filter((r) => !r.waiting).length < hb.device.maxConcurrent) {
+      const claim = await this.deps.api.claim();
+      if (!claim) break;
+      await this.launch(claim, hb.device.adapter);
+    }
+    await this.saveState();
+  }
+
+  /** Asks the agent which repository a task belongs to. It runs in an empty folder with no tools. */
+  private async answerPick(pick: { issueId: string; agent: AgentKind; prompt: string }) {
+    const cwd = join(tmpdir(), 'yg-runner-pick');
+    await mkdir(cwd, { recursive: true });
+    const args = pick.agent === 'codex' ? ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '-'] : ['-p', '--disallowedTools', 'Bash,Read,Edit,Write,Grep,Glob,WebFetch,WebSearch'];
+    const result = await this.deps.exec(pick.agent, args, { cwd, env: this.env, input: pick.prompt, timeoutMs: 120_000 });
+    // Always answer, so a failing agent ends with a question to the person instead of asking forever.
+    await this.deps.api.pick(pick.issueId, result.stdout.slice(-4000));
+  }
+
+  /** True while a chat may move: check in often. */
+  get chatting() {
+    return [...this.tracked.values()].some((r) => r.chat);
+  }
+
+  /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in YG. */
+  private async reply(runId: string) {
+    const current = this.tracked.get(runId);
+    if (current && !current.waiting) return;
+    const run = current ?? this.sessions.get(runId);
+    const { text } = await this.deps.api.input(runId);
+    if (!text) return;
+    try {
+      if (!run) throw new Error('This PC no longer has the run’s session. Start the agent again');
+      const child = await resumeAgent(run, text, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+      // A reviewed run is working again.
+      if (!current) await this.deps.api.report(runId, { status: 'running' });
+      const next: TrackedRun = { ...run, waiting: false, pid: child.pid };
+      delete next.exitCode;
+      delete next.result;
+      this.sessions.delete(runId);
+      this.tracked.set(runId, next);
+      void child.exited.then((code) => { next.exitCode = code; });
+      this.log(`${run.identifier}: replied to the agent`);
+    } catch (e) {
+      await this.deps.api.messages(runId, { messages: [{ role: 'activity', text: errorText(e) }] });
+      this.log(errorText(e));
+    }
+  }
+
+  /** Sends what the agent wrote since the last check-in to the run's chat. */
+  private async forward(run: TrackedRun) {
+    if (!run.logFile) return;
+    const all = await readFile(run.logFile).catch(() => null);
+    if (!all) return;
+    const from = run.logOffset ?? 0;
+    // Only whole lines; a finished process has nothing more to add.
+    const end = run.exitCode !== undefined ? all.length : all.lastIndexOf(10) + 1;
+    if (end <= from) return;
+    const parsed = parseStream(all.subarray(from, end).toString('utf8'), run.worktree);
+    for (let i = 0; i < parsed.messages.length; i += 50) await this.deps.api.messages(run.runId, { messages: parsed.messages.slice(i, i + 50) });
+    run.logOffset = end;
+    if (parsed.sessionId) run.sessionId = parsed.sessionId;
+    if (parsed.result) run.result = parsed.result;
+    else if (parsed.other.length) run.result = { ok: false, text: parsed.other.join('\n') };
+  }
+
+  /** The agent stopped to ask: keep the run open until someone replies. */
+  private async wait(run: TrackedRun) {
+    await this.deps.api.messages(run.runId, { messages: [], waiting: true });
+    run.waiting = true;
+    delete run.pid;
+    delete run.exitCode;
+    this.log(`${run.identifier}: waiting for a reply`);
+  }
+
+  private keepSession(run: TrackedRun) {
+    this.sessions.set(run.runId, run);
+    for (const id of [...this.sessions.keys()].slice(0, -KEPT_SESSIONS)) this.sessions.delete(id);
+  }
+
+  async launch(claim: ClaimedRun, adapterName: DeviceAdapter) {
+    const { run } = claim;
+    const email = run.runAsEmail?.toLowerCase() ?? '';
+    const identity = this.deps.config.identities[email] ?? null;
+    this.log(`${run.identifier}: claimed (${adapterName}, for ${email || 'unknown developer'})`);
+    try {
+      if (!identity && !this.deps.config.allowAnyUser && !run.own) throw new Error(`This device has no identity for ${email || 'this developer'} (identities in ~/.yg-runner/config.json)`);
+      const started = await this.adapters[adapterName].start(claim, {
+        exec: this.deps.exec, spawn: this.deps.spawn, config: this.deps.config, identity, homeDir: this.deps.homeDir, env: this.env,
+      });
+      const tracked: TrackedRun = {
+        runId: run.id, identifier: run.identifier, adapter: adapterName, branch: run.branch, baseBranch: run.baseBranch, startedAt: this.now(),
+        ...(started.externalId ? { externalId: started.externalId } : {}), ...(started.externalUrl ? { externalUrl: started.externalUrl } : {}),
+        ...(started.worktree ? { worktree: started.worktree } : {}), ...(started.pid ? { pid: started.pid } : {}),
+        ...(started.logFile ? { logFile: started.logFile } : {}), ...(run.followUp === 'rebase' ? { rebase: true } : {}),
+        ...(started.chat ? { chat: true, agent: run.agent, model: run.model, effort: run.effort } : {}),
+      };
+      this.tracked.set(run.id, tracked);
+      started.exited?.then((code) => { tracked.exitCode = code; });
+      await this.deps.api.report(run.id, {
+        status: 'running', message: started.message,
+        ...(started.externalId ? { externalId: started.externalId } : {}), ...(started.externalUrl ? { externalUrl: started.externalUrl } : {}),
+      });
+      if (started.chat) await this.deps.api.messages(run.id, { messages: [], chat: true });
+      this.log(`${run.identifier}: ${started.message}`);
+    } catch (e) {
+      this.tracked.delete(run.id);
+      this.log(`${run.identifier}: could not start: ${errorText(e)}`);
+      await this.deps.api.report(run.id, { status: 'failed', error: tail(errorText(e), 1900) }).catch((r: unknown) => this.log(`report failed: ${errorText(r)}`));
+    }
+  }
+
+  private async watch(run: TrackedRun) {
+    if (run.waiting) return;
+    const refresh = this.adapters[run.adapter].refresh;
+    if (refresh) Object.assign(run, await refresh(run, { exec: this.deps.exec, env: this.env }));
+    if (!run.prUrl) {
+      const pr = await this.findPullRequest(run);
+      if (pr) {
+        run.prUrl = pr;
+        await this.deps.api.report(run.runId, { prUrl: pr });
+        this.log(`${run.identifier}: pull request ${pr}`);
+      }
+    }
+    if (run.adapter === 'command' && run.exitCode === undefined && run.pid && !processAlive(run.pid)) run.exitCode = -1; // runner restarted
+    if (run.chat) {
+      await this.forward(run);
+      // Restarted runner: the turn's own result says how it went.
+      if (run.exitCode === -1 && run.result?.ok) run.exitCode = 0;
+      // It ended between reading the log and noticing: read the rest next time.
+      if (run.exitCode === 0 && !run.result) await this.forward(run);
+      if (run.exitCode === 0 && run.result && !run.result.ok) run.exitCode = 1;
+      if (run.exitCode === 0 && run.result?.text.split('\n').some((l) => l.replace(/^[\s*_#>]+/, '').startsWith(QUESTION_PREFIX))) return this.wait(run);
+    }
+    if (run.exitCode !== undefined) {
+      const log = run.chat ? run.result?.text.trim() ?? '' : run.logFile ? (await readFile(run.logFile, 'utf8').catch(() => '')).trim() : '';
+      let why = run.exitCode === -1 ? 'The agent process stopped while the runner was not watching' : run.exitCode === 0 ? '' : `The agent exited with code ${run.exitCode}`;
+      if (!why) {
+        try {
+          await publishBranch(run, { exec: this.deps.exec, env: this.env });
+        } catch (e) {
+          // Nothing to push yet, but the agent can be answered.
+          if (run.chat && e instanceof NoChange) return this.wait(run);
+          why = errorText(e);
+        }
+      }
+      this.tracked.delete(run.runId);
+      if (run.chat && !why) this.keepSession(run);
+      if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
+      else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
+      this.log(`${run.identifier}: agent process ended (${run.exitCode})`);
+    }
+  }
+
+  /** Looks up the PR for the run's branch with the GitHub CLI, if it is installed and signed in. */
+  private async findPullRequest(run: TrackedRun): Promise<string | null> {
+    if (!run.worktree) return null;
+    const result = await this.deps.exec('gh', ['pr', 'list', '--head', run.branch, '--state', 'all', '--json', 'url', '--limit', '1'], { cwd: run.worktree, env: this.env, timeoutMs: 30_000 }).catch(() => null);
+    if (result?.code !== 0) return null;
+    try {
+      const url = (JSON.parse(result.stdout) as { url?: string }[])[0]?.url;
+      return url && /^https:\/\//.test(url) ? url : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+function processAlive(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function errorText(e: unknown) {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export { STATE_FILE };

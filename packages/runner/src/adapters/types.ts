@@ -1,0 +1,64 @@
+import type { AgentKind, ClaimedRun, DeviceAdapter } from '@yg/domain';
+import type { Identity, RunnerConfig } from '../config.js';
+import type { Exec, SpawnDetached } from '../exec.js';
+
+/** A run this device is working on (persisted in state.json so a restart keeps tracking it). */
+export interface TrackedRun {
+  runId: string;
+  identifier: string;
+  adapter: DeviceAdapter;
+  branch: string;
+  baseBranch: string;
+  startedAt: number;
+  externalId?: string;
+  externalUrl?: string;
+  /** Checkout the agent works in (where the runner looks for the pull request). */
+  worktree?: string;
+  pid?: number;
+  prUrl?: string;
+  /** The branch was rewritten on purpose (rebase onto another base), so the push replaces it. */
+  rebase?: boolean;
+  /** Command adapter: set when the agent process exits. */
+  exitCode?: number;
+  logFile?: string;
+  /** The agent's output is read into the run's chat, and replies continue its session. */
+  chat?: boolean;
+  agent?: AgentKind;
+  model?: string | null;
+  effort?: string | null;
+  sessionId?: string;
+  /** Bytes of the log already sent to the chat. */
+  logOffset?: number;
+  /** How the current turn ended, once its result event was read. */
+  result?: { ok: boolean; text: string };
+  /** The agent asked something; its process has ended until someone replies. */
+  waiting?: boolean;
+}
+
+export interface AdapterContext {
+  exec: Exec;
+  spawn: SpawnDetached;
+  config: RunnerConfig;
+  identity: Identity | null;
+  homeDir: string;
+  env: NodeJS.ProcessEnv;
+}
+
+export interface Started {
+  externalId?: string;
+  externalUrl?: string;
+  worktree?: string;
+  pid?: number;
+  logFile?: string;
+  /** Resolves with the exit code when the agent process ends (command adapter). */
+  exited?: Promise<number>;
+  message: string;
+  /** Output is stream-json, so people can follow and reply. */
+  chat?: boolean;
+}
+
+export interface Adapter {
+  start(claim: ClaimedRun, ctx: AdapterContext): Promise<Started>;
+  /** Fills in details that appear later, e.g. the worktree path of a Paradev workspace. */
+  refresh?(run: TrackedRun, ctx: Pick<AdapterContext, 'exec' | 'env'>): Promise<Partial<TrackedRun>>;
+}

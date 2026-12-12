@@ -1,0 +1,49 @@
+# Every push to main builds the Windows app and publishes it as the latest release, which installed apps
+# pick up by themselves (apps/desktop/src/updates.ts, docs/DESKTOP.md).
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+env:
+  VERSION: 0.1.${{ github.run_number }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build -w packages/domain
+      - run: npm run build -w packages/mcp
+      - name: Build the web app
+        run: npm run build -w apps/web
+        env: { VITE_BUILD_NUMBER: '${{ github.run_number }}' }
+      - name: Build the desktop app
+        run: npm run build -w apps/desktop
+        env: { YG_UPDATE_REPO: '${{ github.repository }}' }
+      - name: Package the installer
+        working-directory: apps/desktop
+        run: >
+          npx electron-builder --win --publish never
+          -c.electronVersion="$(node -p "require('electron/package.json').version")"
+          -c.extraMetadata.version="$VERSION"
+          -c.publish.provider=github -c.publish.owner="${GITHUB_REPOSITORY%/*}" -c.publish.repo="${GITHUB_REPOSITORY#*/}"
+          -c.publish.private=true
+      - name: Publish as the latest release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        working-directory: apps/desktop/release
+        run: >
+          gh release create "v$VERSION" YG-*.exe YG-*.exe.blockmap latest.yml --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA" --latest --title "YG $VERSION" --notes "Commit $GITHUB_SHA"

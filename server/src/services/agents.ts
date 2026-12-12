@@ -1,0 +1,694 @@
+/**
+ * Agent runs (docs/AGENT_RUNS.md): devices, repositories, agent briefs, dispatch and the runner protocol.
+ *
+ * Collections (all under workspaces/{ws}):
+ *   devices/{deviceId}           — registered machines (members read; server writes)
+ *   deviceSecrets/{deviceId}     — sha256 of the device token (server only)
+ *   agentRepos/{repoId}          — repositories agents work on (members read; server writes)
+ *   agentBriefs/{issueId}        — agent-ready task spec per issue (team-visible read; server writes)
+ *   agentRuns/{runId}            — one attempt (team-visible read; server writes)
+ *     events/{eventId}           — timeline
+ *     prompt/current             — the rendered prompt the device received
+ *
+ * Users act through the `agents` callable, REST and MCP with the usual authz. Devices authenticate with
+ * their own `ygd_` token and can only see and update runs assigned to them.
+ */
+import type { DocumentData } from '@yg/localdb/admin';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { FieldValue, type DocumentReference, type Transaction } from '@yg/localdb/admin';
+import {
+  agentActionSchema, agentBranchName, agentBriefInputSchema, briefReadiness, canTransitionRun,
+  DEVICE_TOKEN_PREFIX, isActiveRunStatus, isRole, MAX_AGENT_REPOS, MAX_DEVICES, MAX_RUN_ATTEMPTS, memberCanSeeTeam,
+  previewUrlFor, prNumberFromUrl, rankDevices, renderAgentPrompt, RUN_CLAIM_LEASE_MS, runnerHeartbeatSchema,
+  runnerReportSchema, statusTransitionPatch, STATUS_CATEGORIES,
+  type AgentBriefFields, type AgentKind, type AgentRepo, type AgentRun, type AgentRunEvent, type AgentRunStatus,
+  type ClaimedRun, type Device, type FollowUpKind, type Issue,
+} from '@yg/domain';
+import { db, now } from '../core/admin.js';
+import { audit } from '../core/audit.js';
+import { assertCanSeeTeam, authorize, canSeeTeam, loadWorkspaceContext, require as requirePermission, type Actor, type ServerMember, type WorkspaceContext, isWorkspacePaused } from '../core/authz.js';
+import { AppError, parse } from '../core/errors.js';
+import { publicHookBase } from '../integrations/service.js';
+import { pickRequests, setAutoStart } from './auto-start.js';
+import { sendMessage } from './run-chat.js';
+import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
+
+export const AGENT_ACTOR_ID = 'yg-agent';
+export const AGENT_ACTOR_NAME = 'YG Agent';
+
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const wsPath = (ws: string) => `workspaces/${ws}`;
+export const devicesCol = (ws: string) => db.collection(`${wsPath(ws)}/devices`);
+const secretsCol = (ws: string) => db.collection(`${wsPath(ws)}/deviceSecrets`);
+export const reposCol = (ws: string) => db.collection(`${wsPath(ws)}/agentRepos`);
+export const briefsCol = (ws: string) => db.collection(`${wsPath(ws)}/agentBriefs`);
+export const runsCol = (ws: string) => db.collection(`${wsPath(ws)}/agentRuns`);
+const issueRef = (ws: string, id: string) => db.doc(`${wsPath(ws)}/issues/${id}`);
+const promptRef = (run: DocumentReference) => run.collection('prompt').doc('current');
+
+type StoredIssue = Issue & { teamPrivate?: boolean };
+
+function deviceFrom(id: string, d: DocumentData | undefined): Device | null {
+  if (!d) return null;
+  return {
+    id, name: String(d.name ?? ''), adapter: d.adapter === 'command' ? 'command' : 'paradev',
+    maxConcurrent: Number(d.maxConcurrent ?? 1), allowedUserIds: d.allowedUserIds ?? [], repos: d.repos ?? {},
+    paused: d.paused === true, createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt,
+    tokenPrefix: d.tokenPrefix ?? '', lastSeenAt: d.lastSeenAt ?? null, runnerVersion: d.runnerVersion ?? null,
+    personal: d.personal === true, hostname: d.hostname ?? null, platform: d.platform ?? null, agents: d.agents ?? [], localProjects: d.localProjects ?? [],
+    accounts: d.accounts ?? [], selectedAccounts: d.selectedAccounts ?? {},
+    runAsEmails: d.runAsEmails ?? [], allowAnyUser: d.allowAnyUser === true, activeRunIds: d.activeRunIds ?? [],
+  };
+}
+
+function requireWeb(actor: Actor, what: string) {
+  if (actor.token) throw new AppError('permission-denied', `${what} needs a signed-in YG session`);
+}
+
+// ---------------------------------------------------------------- devices
+
+/**
+ * Admins manage every device. A member may connect, re-key and remove their own PC: a `personal` command
+ * device that only ever runs that member's tasks.
+ */
+async function deviceAccess(actor: Actor, ws: string, device: { createdBy?: string; personal?: boolean } | null) {
+  const ctx = await loadWorkspaceContext(actor, ws);
+  const own = !!device && device.createdBy === actor.uid && device.personal === true;
+  requirePermission(ctx, !ctx.permissions.has('agents.manage') && own ? 'agents.run' : 'agents.manage');
+  return ctx;
+}
+
+function newDeviceToken(ws: string, deviceId: string) {
+  const secret = randomBytes(32).toString('base64url');
+  return { token: `${DEVICE_TOKEN_PREFIX}${ws}.${deviceId}.${secret}`, hash: sha256(secret), prefix: `${DEVICE_TOKEN_PREFIX}${deviceId.slice(0, 6)}` };
+}
+
+async function createDevice(actor: Actor, ws: string, input: { name: string; adapter: Device['adapter']; maxConcurrent: number }) {
+  requireWeb(actor, 'Registering a device');
+  const ctx = await deviceAccess(actor, ws, input.adapter === 'command' ? { createdBy: actor.uid, personal: true } : null);
+  const personal = !ctx.permissions.has('agents.manage');
+  const ref = devicesCol(ws).doc();
+  const { token, hash, prefix } = newDeviceToken(ws, ref.id);
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.get(devicesCol(ws).limit(MAX_DEVICES));
+    if (existing.size >= MAX_DEVICES) throw new AppError('resource-exhausted', `A workspace can register up to ${MAX_DEVICES} devices`);
+    const t = now();
+    tx.create(ref, {
+      id: ref.id, ...input, personal, allowedUserIds: [], repos: {}, paused: false, createdBy: actor.uid, createdAt: t, updatedAt: t,
+      tokenPrefix: prefix, lastSeenAt: null, runnerVersion: null, hostname: null, platform: null, agents: [],
+      localProjects: [], accounts: [], selectedAccounts: {}, runAsEmails: [], allowAnyUser: false, activeRunIds: [],
+    });
+    tx.create(secretsCol(ws).doc(ref.id), { hash, createdAt: t });
+  });
+  await audit(ws, actor, 'device.created', 'device', ref.id, { adapter: input.adapter });
+  return { deviceId: ref.id, token }; // shown once
+}
+
+async function updateDevice(actor: Actor, ws: string, deviceId: string, patch: Record<string, unknown> & { repos?: Record<string, unknown>; allowedUserIds?: string[] }) {
+  await authorize(actor, ws, 'agents.manage');
+  const ref = devicesCol(ws).doc(deviceId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new AppError('not-found', 'Device not found');
+    if (patch.repos) {
+      const repoIds = Object.keys(patch.repos);
+      const repos = repoIds.length ? await tx.getAll(...repoIds.map((id) => reposCol(ws).doc(id))) : [];
+      if (repos.some((r) => !r.exists)) throw new AppError('invalid-argument', 'Unknown repository');
+    }
+    if (patch.allowedUserIds?.length) {
+      const members = await tx.getAll(...patch.allowedUserIds.map((id) => db.doc(`${wsPath(ws)}/members/${id}`)));
+      if (members.some((m) => !m.exists || m.get('deactivated'))) throw new AppError('invalid-argument', 'Unknown member');
+    }
+    tx.update(ref, { ...patch, updatedAt: now() });
+  });
+  await audit(ws, actor, 'device.updated', 'device', deviceId, { fields: Object.keys(patch) });
+  return { ok: true as const };
+}
+
+async function rotateDeviceToken(actor: Actor, ws: string, deviceId: string) {
+  requireWeb(actor, 'Rotating a device token');
+  const ref = devicesCol(ws).doc(deviceId);
+  await deviceAccess(actor, ws, (await ref.get()).data() ?? null);
+  const { token, hash, prefix } = newDeviceToken(ws, deviceId);
+  await db.runTransaction(async (tx) => {
+    if (!(await tx.get(ref)).exists) throw new AppError('not-found', 'Device not found');
+    tx.update(ref, { tokenPrefix: prefix, updatedAt: now() });
+    tx.set(secretsCol(ws).doc(deviceId), { hash, createdAt: now() });
+  });
+  await audit(ws, actor, 'device.token_rotated', 'device', deviceId);
+  return { deviceId, token };
+}
+
+async function deleteDevice(actor: Actor, ws: string, deviceId: string) {
+  const ref = devicesCol(ws).doc(deviceId);
+  const device = deviceFrom(deviceId, (await ref.get()).data());
+  await deviceAccess(actor, ws, device);
+  if (!device) throw new AppError('not-found', 'Device not found');
+  const working = await runsCol(ws).where('deviceId', '==', deviceId).where('status', 'in', ['starting', 'running']).limit(1).get();
+  if (!working.empty) throw new AppError('failed-precondition', 'The device is working on a run. Cancel it first.');
+  // Queued runs that could only go to this device fail; others drop it from their candidates.
+  const queued = await runsCol(ws).where('candidateDeviceIds', 'array-contains', deviceId).where('status', '==', 'queued').limit(200).get();
+  const t = now();
+  for (const run of queued.docs) {
+    await db.runTransaction(async (tx) => {
+      const current = (await tx.get(run.ref)).data() as AgentRun | undefined;
+      if (!current || current.status !== 'queued') return;
+      const left = current.candidateDeviceIds.filter((id) => id !== deviceId);
+      if (left.length) tx.update(run.ref, { candidateDeviceIds: left, updatedAt: t });
+      else await finishRunTx(tx, ws, run.ref, current, { status: 'failed', error: 'The device was removed before it started this run' }, t, null);
+    });
+  }
+  const batch = db.batch();
+  batch.delete(ref);
+  batch.delete(secretsCol(ws).doc(deviceId));
+  await batch.commit();
+  await audit(ws, actor, 'device.deleted', 'device', deviceId);
+  return { ok: true as const };
+}
+
+/** Picks which signed-in account automations use for an agent (null disconnects it). */
+async function selectAiAccount(actor: Actor, ws: string, agent: AgentKind, selection: { deviceId: string; accountId: string } | null) {
+  requireWeb(actor, 'Choosing an AI account');
+  await authorize(actor, ws, 'agents.manage');
+  await db.runTransaction(async (tx) => {
+    const devices = (await tx.get(devicesCol(ws).limit(MAX_DEVICES))).docs;
+    if (selection) {
+      const target = devices.find((d) => d.id === selection.deviceId);
+      const account = deviceFrom(selection.deviceId, target?.data())?.accounts.find((a) => a.id === selection.accountId && a.agent === agent);
+      if (!account) throw new AppError('not-found', 'That account is no longer signed in on the device');
+    }
+    for (const d of devices) {
+      if (d.id === selection?.deviceId) tx.update(d.ref, { [`selectedAccounts.${agent}`]: selection.accountId, updatedAt: now() });
+      else if (d.get(`selectedAccounts.${agent}`) !== undefined) tx.update(d.ref, { [`selectedAccounts.${agent}`]: FieldValue.delete(), updatedAt: now() });
+    }
+  });
+  await audit(ws, actor, selection ? 'ai_account.selected' : 'ai_account.disconnected', 'device', selection?.deviceId ?? ws, { agent });
+  return { ok: true as const };
+}
+
+// ---------------------------------------------------------------- repositories
+
+async function createRepo(actor: Actor, ws: string, repo: Omit<AgentRepo, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>) {
+  await authorize(actor, ws, 'agents.manage');
+  const ref = reposCol(ws).doc();
+  await db.runTransaction(async (tx) => {
+    const existing = await tx.get(reposCol(ws).limit(MAX_AGENT_REPOS));
+    if (existing.size >= MAX_AGENT_REPOS) throw new AppError('resource-exhausted', `A workspace can have up to ${MAX_AGENT_REPOS} repositories`);
+    const t = now();
+    tx.create(ref, { id: ref.id, ...repo, createdBy: actor.uid, createdAt: t, updatedAt: t });
+  });
+  await audit(ws, actor, 'agent_repo.created', 'agentRepo', ref.id);
+  return { repoId: ref.id };
+}
+
+async function updateRepo(actor: Actor, ws: string, repoId: string, patch: Record<string, unknown>) {
+  await authorize(actor, ws, 'agents.manage');
+  const ref = reposCol(ws).doc(repoId);
+  await db.runTransaction(async (tx) => {
+    if (!(await tx.get(ref)).exists) throw new AppError('not-found', 'Repository not found');
+    tx.update(ref, { ...patch, updatedAt: now() });
+  });
+  await audit(ws, actor, 'agent_repo.updated', 'agentRepo', repoId, { fields: Object.keys(patch) });
+  return { ok: true as const };
+}
+
+async function deleteRepo(actor: Actor, ws: string, repoId: string) {
+  await authorize(actor, ws, 'agents.manage');
+  const ref = reposCol(ws).doc(repoId);
+  if (!(await ref.get()).exists) throw new AppError('not-found', 'Repository not found');
+  const devices = await devicesCol(ws).limit(MAX_DEVICES).get();
+  const batch = db.batch();
+  for (const d of devices.docs) if (d.get(`repos.${repoId}`) !== undefined) batch.update(d.ref, { [`repos.${repoId}`]: FieldValue.delete() });
+  batch.delete(ref);
+  await batch.commit();
+  await audit(ws, actor, 'agent_repo.deleted', 'agentRepo', repoId);
+  return { ok: true as const };
+}
+
+// ---------------------------------------------------------------- briefs
+
+async function visibleIssueFor(ctx: WorkspaceContext, issueId: string, tx?: Transaction) {
+  const ref = issueRef(ctx.workspaceId, issueId);
+  const snap = await (tx ? tx.get(ref) : ref.get());
+  const issue = snap.data() as StoredIssue | undefined;
+  if (!issue || issue.draft || issue.deletedAt != null) throw new AppError('not-found', 'Issue not found');
+  assertCanSeeTeam(ctx, issue.teamId, issue.teamPrivate !== false);
+  return { ref, issue: { ...issue, id: snap.id } };
+}
+
+function briefFields(data: DocumentData | undefined): AgentBriefFields {
+  const parsed = agentBriefInputSchema.safeParse(Object.fromEntries(Object.keys(agentBriefInputSchema.shape).filter((k) => data && k in data).map((k) => [k, data![k]])));
+  return parsed.success ? parsed.data : agentBriefInputSchema.parse({});
+}
+
+export async function getBrief(actor: Actor, ws: string, issueId: string) {
+  const ctx = await authorize(actor, ws, 'issues.read');
+  const { issue } = await visibleIssueFor(ctx, issueId);
+  const snap = await briefsCol(ws).doc(issue.id).get();
+  const brief = briefFields(snap.data());
+  return {
+    issueId: issue.id, identifier: issue.identifier, ...brief,
+    activeRunId: snap.get('activeRunId') ?? null, lastRunId: snap.get('lastRunId') ?? null,
+    readiness: briefReadiness(brief, issue),
+  };
+}
+
+export async function saveBrief(actor: Actor, ws: string, issueId: string, input: AgentBriefFields) {
+  const ctx = await authorize(actor, ws, 'issues.update');
+  return db.runTransaction(async (tx) => {
+    const { issue } = await visibleIssueFor(ctx, issueId, tx);
+    if (input.repoId && !(await tx.get(reposCol(ws).doc(input.repoId))).exists) throw new AppError('invalid-argument', 'Unknown repository');
+    if (input.deviceId && !(await tx.get(devicesCol(ws).doc(input.deviceId))).exists) throw new AppError('invalid-argument', 'Unknown device');
+    if (input.runAsUserId) {
+      const m = (await tx.get(db.doc(`${wsPath(ws)}/members/${input.runAsUserId}`))).data() as ServerMember | undefined;
+      if (!m || !isRole(m.role) || !memberCanSeeTeam(m, issue.teamId, issue.teamPrivate !== false)) {
+        throw new AppError('invalid-argument', 'That developer cannot see this issue');
+      }
+    }
+    const ref = briefsCol(ws).doc(issue.id);
+    const t = now();
+    tx.set(ref, { ...input, ...(input.repoId ? { repoQuestion: null } : {}), issueId: issue.id, teamId: issue.teamId, teamPrivate: issue.teamPrivate !== false, updatedAt: t, updatedBy: actor.uid }, { merge: true });
+    return { issueId: issue.id, readiness: briefReadiness(input, issue) };
+  });
+}
+
+// ---------------------------------------------------------------- dispatch
+
+export interface DispatchOptions {
+  deviceId?: string | null;
+  via: AgentRun['via'];
+  requestedBy: string;
+  /** Automations: issues without a brief are not agent work — skip quietly instead of failing. */
+  skipWithoutBrief?: boolean;
+  /** A second pass over an earlier run's branch: same repository, developer and pull request. */
+  followUp?: { kind: FollowUpKind; previous: AgentRun; baseBranch: string };
+}
+
+/**
+ * Validates and stages a new run inside a transaction (reads only). Call the returned `write` after all
+ * other reads of the transaction. Used by the callable, REST/MCP and the automation action.
+ */
+export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, issue: StoredIssue & { id: string }, opts: DispatchOptions & { skipWithoutBrief: true }): Promise<Dispatch | null>;
+export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, issue: StoredIssue & { id: string }, opts: DispatchOptions): Promise<Dispatch>;
+export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, issue: StoredIssue & { id: string }, opts: DispatchOptions): Promise<Dispatch | null> {
+  const ws = ctx.workspaceId;
+  if (!ctx.permissions.has('agents.run')) throw new AppError('permission-denied', 'Missing permission: agents.run');
+  if (issue.archivedAt != null || issue.deletedAt != null || issue.draft) throw new AppError('failed-precondition', 'Archived, deleted and draft issues cannot be sent to an agent');
+  const teamPrivate = issue.teamPrivate !== false;
+  const briefRef = briefsCol(ws).doc(issue.id);
+  const briefSnap = await tx.get(briefRef);
+  if (!briefSnap.exists) {
+    if (opts.skipWithoutBrief) return null;
+    throw new AppError('failed-precondition', 'Write the agent brief first');
+  }
+  const brief = briefFields(briefSnap.data());
+  const readiness = briefReadiness(brief, issue);
+  if (!readiness.ready) {
+    throw new AppError('failed-precondition', `The agent brief is not ready: ${readiness.checks.filter((c) => c.required && !c.ok).map((c) => c.label).join('; ')}`);
+  }
+  const activeRunId = briefSnap.get('activeRunId') as string | null | undefined;
+  if (activeRunId) {
+    const active = (await tx.get(runsCol(ws).doc(activeRunId))).data() as AgentRun | undefined;
+    if (active && isActiveRunStatus(active.status)) throw new AppError('already-exists', 'An agent is already working on this issue');
+  }
+  const previous = opts.followUp?.previous;
+  const repoId = previous?.repoId ?? brief.repoId!;
+  const repoSnap = await tx.get(reposCol(ws).doc(repoId));
+  const repo = repoSnap.data() as AgentRepo | undefined;
+  if (!repo) throw new AppError('failed-precondition', 'The brief’s repository no longer exists');
+
+  const runAsUserId = previous?.runAsUserId ?? brief.runAsUserId ?? issue.assigneeIds?.[0] ?? opts.requestedBy;
+  const [runAsSnap, requesterSnap] = await tx.getAll(db.doc(`${wsPath(ws)}/members/${runAsUserId}`), db.doc(`${wsPath(ws)}/members/${opts.requestedBy}`));
+  const runAs = runAsSnap!.data() as ServerMember | undefined;
+  if (!runAs || !isRole(runAs.role) || !memberCanSeeTeam(runAs, issue.teamId, teamPrivate)) {
+    throw new AppError('failed-precondition', 'The developer this run is for is not an active member who can see the issue');
+  }
+  const requesterName = (requesterSnap!.get('displayName') as string | undefined) || (opts.via === 'automation' ? 'an automation' : 'a teammate');
+
+  const deviceSnaps = await tx.get(devicesCol(ws).limit(MAX_DEVICES));
+  const devices = deviceSnaps.docs.map((d) => deviceFrom(d.id, d.data())!).filter(Boolean);
+  const pinned = opts.deviceId !== undefined ? opts.deviceId : brief.deviceId;
+  if (pinned && !devices.some((d) => d.id === pinned)) throw new AppError('failed-precondition', 'That device is not registered');
+  const t = now();
+  const { candidates, rejected } = rankDevices(devices, {
+    repoId, runAsUserId, runAsEmail: runAs.email ?? null, agent: brief.agent, deviceId: pinned ?? null,
+  }, t);
+  if (!candidates.length) {
+    const why = rejected.map((r) => `${r.device.name}: ${r.reason}`).join('; ');
+    throw new AppError('failed-precondition', devices.length ? `No device can take this run (${why})` : 'Connect your PC first: Settings → Linked accounts → AI agent');
+  }
+
+  const runRef = runsCol(ws).doc();
+  const branch = previous?.branch ?? agentBranchName(repo.branchPrefix, issue.identifier, issue.title);
+  const baseBranch = opts.followUp?.baseBranch ?? brief.baseBranch ?? repo.defaultBranch;
+  const followUp = opts.followUp?.kind ?? null;
+  const base = publicHookBase();
+  const prompt = renderAgentPrompt({
+    issue, brief, repo, run: { id: runRef.id, branch, baseBranch, followUp },
+    issueUrl: base ? `${base}/${ws}/issue/${issue.identifier}` : null, requestedBy: requesterName,
+  });
+  const run: AgentRun = {
+    id: runRef.id, issueId: issue.id, identifier: issue.identifier, issueTitle: issue.title, teamId: issue.teamId, teamPrivate,
+    repoId, repoName: repo.name, followUp, pr: previous?.pr ?? null, candidateDeviceIds: candidates.map((d) => d.id), deviceId: null, deviceName: null,
+    requestedBy: opts.requestedBy, runAsUserId, runAsEmail: runAs.email ?? null, agent: brief.agent, model: brief.model, effort: brief.effort,
+    branch, baseBranch, status: 'queued', attempt: 1, prUrl: previous?.prUrl ?? null, previewUrl: null, summary: null, error: null,
+    externalId: null, externalUrl: null, via: opts.via, createdAt: t, updatedAt: t, claimedAt: null, startedAt: null,
+    finishedAt: null, leaseExpiresAt: null, cancelRequestedAt: null,
+  };
+  const target = pinned ? candidates[0]!.name : candidates.length === 1 ? candidates[0]!.name : `the first free of ${candidates.length} devices`;
+  return {
+    run,
+    write() {
+      tx.create(runRef, run);
+      tx.create(promptRef(runRef), { prompt, createdAt: t });
+      tx.set(briefRef, { activeRunId: runRef.id, lastRunId: runRef.id }, { merge: true });
+      addEvent(tx, runRef, { kind: 'status', status: 'queued', message: `Queued for ${target}` }, t);
+      agentComment(tx, ws, issue.id, `Agent run queued for **${target}** on \`${branch}\` (requested by ${requesterName}).`, t);
+    },
+  };
+}
+
+interface Dispatch { run: AgentRun; write(): void }
+
+export async function startRun(actor: Actor, ws: string, issueId: string, deviceId: string | null | undefined, via: AgentRun['via']) {
+  const ctx = await authorize(actor, ws, 'agents.run');
+  const run = await db.runTransaction(async (tx) => {
+    const { issue } = await visibleIssueFor(ctx, issueId, tx);
+    const plan = await prepareDispatch(tx, ctx, issue, { deviceId, via, requestedBy: actor.uid });
+    plan.write();
+    return plan.run;
+  });
+  await audit(ws, actor, 'agent_run.started', 'agentRun', run.id, { issueId: run.issueId, candidates: run.candidateDeviceIds.length });
+  return publicRun(run);
+}
+
+async function cancelRun(actor: Actor, ws: string, runId: string) {
+  const ctx = await authorize(actor, ws, 'agents.run');
+  const ref = runsCol(ws).doc(runId);
+  await db.runTransaction(async (tx) => {
+    const run = (await tx.get(ref)).data() as AgentRun | undefined;
+    if (!run) throw new AppError('not-found', 'Run not found');
+    assertCanSeeTeam(ctx, run.teamId, run.teamPrivate);
+    if (run.status === 'canceled' || run.status === 'failed') return;
+    const t = now();
+    await finishRunTx(tx, ws, ref, run, { status: 'canceled', cancelRequestedAt: t }, t, `Agent run canceled.`);
+  });
+  await audit(ws, actor, 'agent_run.canceled', 'agentRun', runId);
+  return { ok: true as const };
+}
+
+export function publicRun(run: AgentRun) {
+  const { leaseExpiresAt: _lease, ...rest } = run;
+  return rest;
+}
+
+export async function listRuns(actor: Actor, ws: string, input: { issueId?: string; limit: number }) {
+  const ctx = await authorize(actor, ws, 'issues.read');
+  let q = runsCol(ws).orderBy('createdAt', 'desc');
+  if (input.issueId) {
+    const { issue } = await visibleIssueFor(ctx, input.issueId);
+    q = runsCol(ws).where('issueId', '==', issue.id).orderBy('createdAt', 'desc');
+  }
+  const snap = await q.limit(Math.min(input.limit * 3, 300)).get();
+  return snap.docs.map((d) => d.data() as AgentRun)
+    .filter((r) => canSeeTeam(ctx, r.teamId, r.teamPrivate))
+    .slice(0, input.limit).map(publicRun);
+}
+
+/** Devices and repositories, for agents choosing where work goes (no machine details). */
+export async function listAgentTargets(actor: Actor, ws: string) {
+  await authorize(actor, ws, 'issues.read');
+  const [devices, repos] = await Promise.all([devicesCol(ws).limit(MAX_DEVICES).get(), reposCol(ws).limit(MAX_AGENT_REPOS).get()]);
+  const t = now();
+  return {
+    repositories: repos.docs.map((r) => ({ id: r.id, name: r.get('name'), repoUrl: r.get('repoUrl'), defaultBranch: r.get('defaultBranch'), teamIds: r.get('teamIds') ?? [] })),
+    devices: devices.docs.map((d) => deviceFrom(d.id, d.data())!).map((d) => ({
+      id: d.id, name: d.name, adapter: d.adapter, online: d.lastSeenAt != null && t - d.lastSeenAt <= 90_000, paused: d.paused,
+      repositoryIds: Object.keys(d.repos), busy: d.activeRunIds.length >= d.maxConcurrent,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- shared write helpers
+
+export function addEvent(tx: Transaction, runRef: DocumentReference, e: Omit<AgentRunEvent, 'id' | 'at'>, at: number) {
+  const ref = runRef.collection('events').doc();
+  tx.create(ref, { id: ref.id, at, ...e });
+}
+
+export function agentComment(tx: Transaction, ws: string, issueId: string, body: string, at: number) {
+  const ref = issueRef(ws, issueId).collection('comments').doc();
+  tx.create(ref, {
+    id: ref.id, issueId, authorId: AGENT_ACTOR_ID, authorName: AGENT_ACTOR_NAME, via: 'agent', body, mentions: [], reactions: {},
+    createdAt: at, updatedAt: at, editedAt: null, deletedAt: null,
+  });
+}
+
+export function notify(tx: Transaction, ws: string, uids: Iterable<string>, run: Pick<AgentRun, 'issueId' | 'identifier'>, title: string, at: number) {
+  for (const uid of new Set(uids)) {
+    if (!uid || uid === AGENT_ACTOR_ID) continue;
+    const ref = db.collection(`users/${uid}/notifications`).doc();
+    tx.create(ref, {
+      id: ref.id, workspaceId: ws, kind: 'agent_run', issueId: run.issueId, issueIdentifier: run.identifier, title,
+      actorId: AGENT_ACTOR_ID, createdAt: at, readAt: null, archivedAt: null,
+    });
+  }
+}
+
+/** Ends a run (failed/canceled) and frees the issue for a new one. Reads first: call before other writes. */
+async function finishRunTx(tx: Transaction, ws: string, ref: DocumentReference, run: AgentRun, patch: Partial<AgentRun> & { status: 'failed' | 'canceled' }, at: number, comment: string | null) {
+  const briefRef = briefsCol(ws).doc(run.issueId);
+  const brief = await tx.get(briefRef);
+  tx.update(ref, { ...patch, waiting: false, pendingInput: false, updatedAt: at, finishedAt: at, leaseExpiresAt: null });
+  if (brief.get('activeRunId') === run.id) tx.update(briefRef, { activeRunId: null });
+  addEvent(tx, ref, { kind: patch.status === 'failed' ? 'error' : 'status', status: patch.status, message: patch.error ?? (patch.status === 'canceled' ? 'Canceled' : 'Failed') }, at);
+  if (comment) agentComment(tx, ws, run.issueId, comment, at);
+  else if (patch.status === 'failed') agentComment(tx, ws, run.issueId, `Agent run failed: ${patch.error ?? 'unknown error'}`, at);
+  if (patch.status === 'failed') notify(tx, ws, [run.requestedBy, run.runAsUserId], run, `Agent run failed on ${run.identifier}`, at);
+}
+
+// ---------------------------------------------------------------- callable
+
+export async function agentAction(actor: Actor, raw: unknown) {
+  const input = parse(agentActionSchema, raw);
+  const ws = input.workspaceId;
+  switch (input.action) {
+    case 'createDevice': return createDevice(actor, ws, input.device);
+    case 'updateDevice': return updateDevice(actor, ws, input.deviceId, input.patch);
+    case 'rotateDeviceToken': return rotateDeviceToken(actor, ws, input.deviceId);
+    case 'deleteDevice': return deleteDevice(actor, ws, input.deviceId);
+    case 'createRepo': return createRepo(actor, ws, input.repo);
+    case 'updateRepo': return updateRepo(actor, ws, input.repoId, input.patch);
+    case 'selectAiAccount': return selectAiAccount(actor, ws, input.agent, input.selection);
+    case 'deleteRepo': return deleteRepo(actor, ws, input.repoId);
+    case 'saveBrief': return saveBrief(actor, ws, input.issueId, input.brief);
+    case 'startRun': return startRun(actor, ws, input.issueId, input.deviceId, 'web');
+    case 'cancelRun': return cancelRun(actor, ws, input.runId);
+    case 'listBranches': return listBranches(actor, ws, input.runId);
+    case 'compareBranch': return compareBranch(actor, ws, input.runId, input.base);
+    case 'raisePr': return raisePr(actor, ws, input);
+    case 'refreshPr': return refreshPr(actor, ws, input.runId);
+    case 'mergePr': return mergePr(actor, ws, input);
+    case 'followUpRun': return followUpRun(actor, ws, input);
+    case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text);
+    case 'setAutoStart': return setAutoStart(actor, ws, input.mode, input.agent);
+  }
+}
+
+// ---------------------------------------------------------------- runner protocol (device token)
+
+export interface DeviceActor { workspaceId: string; deviceId: string }
+
+export async function authenticateDevice(authorization: string | undefined): Promise<DeviceActor> {
+  const bearer = /^Bearer ([^\s,]+)$/i.exec(authorization ?? '')?.[1] ?? '';
+  const m = /^ygd_([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{20,100})$/.exec(bearer);
+  const fail = () => new AppError('unauthenticated', 'Invalid device token');
+  if (!m) throw fail();
+  const [, workspaceId, deviceId, secret] = m as unknown as [string, string, string, string];
+  const stored = await secretsCol(workspaceId).doc(deviceId).get();
+  if (!stored.exists) throw fail();
+  const a = Buffer.from(sha256(secret), 'hex');
+  const b = Buffer.from(String(stored.get('hash')), 'hex');
+  if (a.length !== b.length || !timingSafeEqual(a, b)) throw fail();
+  return { workspaceId, deviceId };
+}
+
+async function loadDevice(d: DeviceActor, tx?: Transaction) {
+  const ref = devicesCol(d.workspaceId).doc(d.deviceId);
+  const device = deviceFrom(d.deviceId, (await (tx ? tx.get(ref) : ref.get())).data());
+  if (!device) throw new AppError('unauthenticated', 'Device was removed');
+  return { ref, device };
+}
+
+/** Device check-in: records what the runner has, keeps leases alive, and says which runs to stop. */
+export async function heartbeat(d: DeviceActor, raw: unknown) {
+  const input = parse(runnerHeartbeatSchema, raw);
+  const { ref, device } = await loadDevice(d);
+  const t = now();
+  const mine = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('status', 'in', ['starting', 'running']).limit(32).get();
+  const active = new Set(mine.docs.map((r) => r.id));
+  const reported = [...new Set(input.activeRunIds)];
+  const stop: string[] = [];
+  for (const id of reported) if (!active.has(id)) stop.push(id);
+  const batch = db.batch();
+  for (const r of mine.docs) {
+    if (reported.includes(r.id) && r.get('status') === 'starting') batch.update(r.ref, { leaseExpiresAt: t + RUN_CLAIM_LEASE_MS });
+  }
+  batch.update(ref, {
+    lastSeenAt: t, runnerVersion: input.runnerVersion, hostname: input.hostname, platform: input.platform, agents: input.agents,
+    localProjects: input.localProjects, accounts: input.accounts, runAsEmails: input.runAsEmails.map((e) => e.toLowerCase()), allowAnyUser: input.allowAnyUser,
+    activeRunIds: [...active],
+  });
+  await batch.commit();
+  // Runs that ended on the server side (canceled in YG, or failed by the sweeper) — the runner stops them.
+  const ended = stop.length ? await db.getAll(...stop.map((id) => runsCol(d.workspaceId).doc(id))) : [];
+  const replies = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('pendingInput', '==', true).limit(5).get();
+  return {
+    inputs: device.paused ? [] : replies.docs.filter((r) => ['running', 'review'].includes(r.get('status') as string)).map((r) => r.id),
+    picks: device.paused ? [] : await pickRequests(d.workspaceId, d.deviceId),
+    device: { id: device.id, name: device.name, adapter: device.adapter, maxConcurrent: device.maxConcurrent, paused: device.paused, repos: device.repos },
+    stop: ended.map((s) => ({ runId: s.id, status: (s.get('status') as AgentRunStatus | undefined) ?? 'canceled', cancel: !s.exists || s.get('status') === 'canceled' })),
+  };
+}
+
+/** Takes the oldest queued run this device may work on, or returns null. */
+export async function claim(d: DeviceActor): Promise<ClaimedRun | null> {
+  const ws = d.workspaceId;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await db.runTransaction(async (tx) => {
+      const { ref: deviceRef, device } = await loadDevice(d, tx);
+      if (device.paused || await isWorkspacePaused(ws, tx)) return null;
+      const working = await tx.get(runsCol(ws).where('deviceId', '==', d.deviceId).where('status', 'in', ['starting', 'running']).limit(32));
+      // A run waiting for someone's answer doesn't hold up the next one.
+      if (working.docs.filter((r) => !r.get('waiting')).length >= device.maxConcurrent) return null;
+      const next = await tx.get(runsCol(ws).where('candidateDeviceIds', 'array-contains', d.deviceId).where('status', '==', 'queued').orderBy('createdAt', 'asc').limit(1));
+      const snap = next.docs[0];
+      if (!snap) return null;
+      const run = snap.data() as AgentRun;
+      // A command device without a mapping clones the repository itself.
+      const mapping = device.repos[run.repoId] ?? (device.adapter === 'command' ? { paradevProjectId: null, path: null } : undefined);
+      const repo = (await tx.get(reposCol(ws).doc(run.repoId))).data() as AgentRepo | undefined;
+      const prompt = (await tx.get(promptRef(snap.ref))).get('prompt') as string | undefined;
+      const t = now();
+      if (!mapping || !repo || !prompt) {
+        // The device's setup changed after dispatch: let another candidate take it, or fail it.
+        const left = run.candidateDeviceIds.filter((id) => id !== d.deviceId);
+        if (left.length) tx.update(snap.ref, { candidateDeviceIds: left, updatedAt: t });
+        else await finishRunTx(tx, ws, snap.ref, run, { status: 'failed', error: !repo ? 'The repository was removed' : 'The repository is no longer set up on this device' }, t, null);
+        return 'retry' as const;
+      }
+      tx.update(snap.ref, {
+        status: 'starting', deviceId: d.deviceId, deviceName: device.name, candidateDeviceIds: [d.deviceId],
+        claimedAt: t, leaseExpiresAt: t + RUN_CLAIM_LEASE_MS, updatedAt: t,
+      });
+      tx.update(deviceRef, { activeRunIds: FieldValue.arrayUnion(snap.id), lastSeenAt: t });
+      addEvent(tx, snap.ref, { kind: 'status', status: 'starting', message: `Claimed by ${device.name}` }, t);
+      const base = publicHookBase();
+      return {
+        run: {
+          id: run.id, issueId: run.issueId, identifier: run.identifier, issueTitle: run.issueTitle, branch: run.branch, baseBranch: run.baseBranch,
+          agent: run.agent, model: run.model, effort: run.effort, runAsEmail: run.runAsEmail, attempt: run.attempt, repoId: run.repoId, repoName: run.repoName,
+          followUp: run.followUp ?? null, own: run.runAsUserId === device.createdBy,
+        },
+        prompt, repo: { repoUrl: repo.repoUrl, setupCommand: repo.setupCommand, testCommand: repo.testCommand }, mapping,
+        issueUrl: base ? `${base}/${ws}/issue/${run.identifier}` : null,
+      } satisfies ClaimedRun;
+    });
+    if (result !== 'retry') return result;
+  }
+  return null;
+}
+
+/** Progress from the device or its agent (`yg-runner report`). */
+export async function report(d: DeviceActor, runId: string, raw: unknown) {
+  const input = parse(runnerReportSchema, raw);
+  const ws = d.workspaceId;
+  const ref = runsCol(ws).doc(runId);
+  return db.runTransaction(async (tx) => {
+    const run = (await tx.get(ref)).data() as AgentRun | undefined;
+    if (!run || run.deviceId !== d.deviceId) throw new AppError('not-found', 'Run not found');
+    if (run.status === 'canceled' || run.status === 'failed') return { status: run.status, ignored: true };
+    const next: AgentRunStatus = input.status ?? (run.status === 'starting' && (input.externalId || input.message || input.prUrl) ? 'running' : run.status);
+    if (!canTransitionRun(run.status, next)) throw new AppError('failed-precondition', `Cannot move a ${run.status} run to ${next}`);
+    const repo = (await tx.get(reposCol(ws).doc(run.repoId))).data() as AgentRepo | undefined;
+    const issueSnap = await tx.get(issueRef(ws, run.issueId));
+    const issue = issueSnap.data() as StoredIssue | undefined;
+    // Move the issue to the repository's review status (by name, in the issue's team) when the PR is ready.
+    let reviewStatus: { id: string; category: (typeof STATUS_CATEGORIES)[number] } | null = null;
+    if (next === 'review' && run.status !== 'review' && issue && repo?.reviewStatusName) {
+      const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', issue.teamId).limit(100));
+      const match = statuses.docs.find((s) => String(s.get('name')).toLowerCase() === repo.reviewStatusName.toLowerCase());
+      const category = STATUS_CATEGORIES.find((c) => c === match?.get('category'));
+      if (match && category && match.id !== issue.statusId) reviewStatus = { id: match.id, category };
+    }
+    if (next === 'failed') {
+      await finishRunTx(tx, ws, ref, run, { status: 'failed', error: input.error ?? input.message ?? 'The agent reported a failure', summary: input.summary ?? run.summary }, now(), null);
+      return { status: 'failed' as const };
+    }
+    const t = now();
+    const patch: Partial<AgentRun> & Record<string, unknown> = { updatedAt: t, status: next, ...(next === 'review' ? { waiting: false } : {}) };
+    if (next !== run.status) addEvent(tx, ref, { kind: 'status', status: next, message: next === 'running' ? 'Agent started working' : next === 'review' ? 'Ready for review' : next }, t);
+    if (next === 'running' && !run.startedAt) { patch.startedAt = t; patch.leaseExpiresAt = null; }
+    if (input.externalId) patch.externalId = input.externalId;
+    if (input.externalUrl) patch.externalUrl = input.externalUrl;
+    if (input.summary) patch.summary = input.summary;
+    if (input.message) addEvent(tx, ref, { kind: 'log', message: input.message }, t);
+    const prUrl = input.prUrl ?? run.prUrl;
+    if (input.prUrl && input.prUrl !== run.prUrl) {
+      patch.prUrl = input.prUrl;
+      addEvent(tx, ref, { kind: 'pr', message: input.prUrl }, t);
+      agentComment(tx, ws, run.issueId, `Pull request opened: ${input.prUrl}`, t);
+    }
+    const preview = input.previewUrl ?? (prUrl && !run.previewUrl && repo ? previewUrlFor(repo.previewUrlTemplate, { branch: run.branch, identifier: run.identifier, pr: prNumberFromUrl(prUrl) }) : null);
+    if (preview && preview !== run.previewUrl) {
+      patch.previewUrl = preview;
+      addEvent(tx, ref, { kind: 'preview', message: preview }, t);
+      agentComment(tx, ws, run.issueId, `Preview: ${preview}`, t);
+    }
+    if (next === 'review' && run.status !== 'review') {
+      patch.finishedAt = t;
+      const summary = input.summary ?? run.summary;
+      agentComment(tx, ws, run.issueId, [`Agent run is ready for review.`, prUrl ? `PR: ${prUrl}` : 'Raise the pull request from the agent panel on this issue.', (patch.previewUrl ?? run.previewUrl) ? `Preview: ${patch.previewUrl ?? run.previewUrl}` : '', summary ? `\n${summary}` : ''].filter(Boolean).join('\n'), t);
+      notify(tx, ws, [run.requestedBy, run.runAsUserId], run, prUrl ? `PR ready for review on ${run.identifier}` : `${run.identifier} is ready: raise the pull request`, t);
+      const brief = briefsCol(ws).doc(run.issueId);
+      tx.set(brief, { activeRunId: null }, { merge: true });
+      if (reviewStatus && issue) {
+        tx.update(issueSnap.ref, {
+          statusId: reviewStatus.id, ...statusTransitionPatch(issue, reviewStatus.category, t), updatedAt: t,
+          lastActorId: AGENT_ACTOR_ID, lastVia: 'agent',
+        });
+      }
+    }
+    if (next === 'running' && run.status === 'review') {
+      tx.set(briefsCol(ws).doc(run.issueId), { activeRunId: run.id }, { merge: true });
+      patch.finishedAt = null;
+    }
+    tx.update(ref, patch);
+    return { status: next };
+  });
+}
+
+/** Runs claimed but never launched (device crashed or went offline) go back to the queue, or fail after 3 tries. */
+export async function sweepStaleRuns(limit = 100) {
+  const t = now();
+  const stale = await db.collectionGroup('agentRuns').where('status', '==', 'starting').where('leaseExpiresAt', '<', t).limit(limit).get();
+  let requeued = 0;
+  let failed = 0;
+  for (const doc of stale.docs) {
+    const ws = doc.ref.parent.parent!.id;
+    await db.runTransaction(async (tx) => {
+      const run = (await tx.get(doc.ref)).data() as AgentRun | undefined;
+      if (!run || run.status !== 'starting' || (run.leaseExpiresAt ?? Infinity) >= t) return;
+      if (run.attempt >= MAX_RUN_ATTEMPTS) {
+        await finishRunTx(tx, ws, doc.ref, run, { status: 'failed', error: `The device did not start the agent after ${MAX_RUN_ATTEMPTS} attempts` }, t, null);
+        failed++;
+        return;
+      }
+      tx.update(doc.ref, { status: 'queued', deviceId: null, deviceName: null, attempt: run.attempt + 1, leaseExpiresAt: null, claimedAt: null, updatedAt: t });
+      if (run.deviceId) tx.update(devicesCol(ws).doc(run.deviceId), { activeRunIds: FieldValue.arrayRemove(run.id) });
+      addEvent(tx, doc.ref, { kind: 'status', status: 'queued', message: `${run.deviceName ?? 'The device'} did not start it in time; queued again` }, t);
+      requeued++;
+    });
+  }
+  return { requeued, failed };
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@yg/localdb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./admin": "./src/admin.ts",
+    "./client": "./src/client.ts",
+    "./engine": "./src/engine.ts",
+    "./values": "./src/values.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
+}

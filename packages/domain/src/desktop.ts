@@ -1,0 +1,67 @@
+/** The bridge the desktop app (apps/desktop) exposes to the web app as `window.ygDesktop`. Types only. */
+import type { AgentEffort, AgentKind } from './agents.js';
+
+/** plan: read only. edit: may change files. full: may also run commands (confirmed on the PC first). */
+export type DesktopPermission = 'plan' | 'edit' | 'full';
+
+export interface DesktopAccount {
+  /** 'default' or the extra config folder. */
+  id: string;
+  email: string | null;
+  organization: string | null;
+  plan: string | null;
+}
+
+export interface DesktopSession {
+  id: string;
+  title: string;
+  folder: string;
+  updatedAt: number;
+}
+
+export interface DesktopMessage {
+  role: 'user' | 'assistant' | 'tool';
+  text: string;
+}
+
+export interface DesktopSend {
+  accountId: string;
+  /** Continue this session, or null to start a new one in `folder`. */
+  sessionId: string | null;
+  /** For a new session: a folder returned by `pickFolder` or listed on a session. */
+  folder: string | null;
+  prompt: string;
+  model: string | null;
+  effort: AgentEffort | null;
+  permission: DesktopPermission;
+}
+
+export type DesktopEvent =
+  | { runId: string; kind: 'message'; message: DesktopMessage }
+  | { runId: string; kind: 'done'; sessionId: string | null; error: string | null };
+
+export interface DesktopProvider { agent: AgentKind; installed: boolean; connected: boolean; account: string | null }
+export interface DesktopProviders { selected: AgentKind | null; list: DesktopProvider[] }
+
+
+/** A newer release of the desktop app. `ready`: downloaded, installs on restart; otherwise it has to be downloaded. */
+export interface DesktopUpdate { version: string; ready: boolean }
+
+export interface DesktopBridge {
+  update(): Promise<DesktopUpdate | null>;
+  installUpdate(): Promise<void>;
+  onUpdate(listener: (update: DesktopUpdate) => void): () => void;
+  providers(): Promise<DesktopProviders>;
+  /** Signs in on this PC if needed, then makes it the chosen provider. */
+  useProvider(agent: AgentKind): Promise<DesktopProviders>;
+  /** Stops using the chosen provider. The CLI stays signed in. */
+  disconnectProvider(): Promise<DesktopProviders>;
+  accounts(): Promise<DesktopAccount[]>;
+  addAccountFolder(): Promise<DesktopAccount[]>;
+  sessions(accountId: string): Promise<DesktopSession[]>;
+  transcript(accountId: string, sessionId: string): Promise<DesktopMessage[]>;
+  pickFolder(): Promise<string | null>;
+  send(input: DesktopSend): Promise<{ runId: string }>;
+  stop(runId: string): Promise<void>;
+  onEvent(listener: (event: DesktopEvent) => void): () => void;
+}

@@ -1,0 +1,9 @@
+{
+  "name": "YG — Your Work. Your Control.",
+  "short_name": "YG",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#5B5BD6",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

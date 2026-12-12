@@ -1,0 +1,273 @@
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import type { ClaimedRun } from '@yg/domain';
+import type { HeartbeatResult, RunnerApi } from './api.js';
+import { cloneDirName, defaultCommand, expandCommand, expandHome, worktreeDirName } from './adapters/command.js';
+import { paradevCreateArgs, paradevEnv, parseWorkspace } from './adapters/paradev.js';
+import { findAccounts, parseClaudeStatus, parseCodexStatus } from './accounts.js';
+import { validateApiUrl, validateToken, type RunnerConfig } from './config.js';
+import { resolveProgram, shimScript, type Exec, type SpawnDetached } from './exec.js';
+import { Runner } from './runner.js';
+import { parseStream } from './stream.js';
+
+const claim = (over: Partial<ClaimedRun['run']> = {}): ClaimedRun => ({
+  run: {
+    id: 'run1', issueId: 'i1', identifier: 'ENG-12', issueTitle: 'Fix login redirect', branch: 'yg/eng-12-fix', baseBranch: 'main',
+    agent: 'claude', model: null, effort: 'high', runAsEmail: 'Dev@Example.com', attempt: 1, repoId: 'r1', repoName: 'Web', ...over,
+  },
+  prompt: '# ENG-12\n\n"quotes" $(rm -rf /) `x`',
+  repo: { repoUrl: 'https://github.com/acme/web', setupCommand: '', testCommand: '' },
+  mapping: { paradevProjectId: 'proj-1', path: null },
+  issueUrl: null,
+});
+
+const config = (over: Partial<RunnerConfig> = {}): RunnerConfig => ({
+  apiUrl: 'https://yg.example', token: 'ygd_w.d.' + 'x'.repeat(30), identities: { 'dev@example.com': {} }, allowAnyUser: false, pollSeconds: 30, ...over,
+});
+
+const heartbeat = (over: Partial<HeartbeatResult['device']> = {}, stop: HeartbeatResult['stop'] = []): HeartbeatResult => ({
+  device: { id: 'd', name: 'Mac mini', adapter: 'paradev', maxConcurrent: 2, paused: false, repos: {}, ...over }, stop,
+});
+
+function fakeApi(claims: (ClaimedRun | null)[], hb = heartbeat()) {
+  const queue = [...claims];
+  return {
+    heartbeat: vi.fn(async () => hb),
+    claim: vi.fn(async () => queue.shift() ?? null),
+    report: vi.fn(async () => ({ status: 'running' })),
+    pick: vi.fn(async () => ({})),
+    messages: vi.fn(async () => ({})),
+    input: vi.fn(async (): Promise<{ text: string | null }> => ({ text: null })),
+  } satisfies RunnerApi;
+}
+
+function fakeExec(handler: (file: string, args: string[]) => { code: number; stdout?: string; stderr?: string }): Exec & ReturnType<typeof vi.fn> {
+  return vi.fn(async (file: string, args: string[]) => ({ stdout: '', stderr: '', ...handler(file, args) })) as never;
+}
+
+const makeRunner = (api: RunnerApi, exec: Exec, cfg = config()) => new Runner({
+  api, exec, spawn: vi.fn() as never, config: cfg, homeDir: '/home/dev', env: { PATH: '/bin', DEV_KEY: 'sk_live_123' }, log: () => undefined, statePath: null,
+});
+
+describe('config', () => {
+  it('requires https except for localhost and a device token', () => {
+    expect(validateApiUrl('https://yg.example/')).toBe('https://yg.example');
+    expect(validateApiUrl('http://127.0.0.1:5101/demo-yg/asia-south1/api')).toBe('http://127.0.0.1:5101/demo-yg/asia-south1/api');
+    expect(() => validateApiUrl('http://yg.example')).toThrow();
+    expect(() => validateToken('ygp_w.t.' + 'x'.repeat(30))).toThrow();
+    expect(validateToken('ygd_w.d.' + 'x'.repeat(30))).toMatch(/^ygd_/);
+  });
+});
+
+describe('paradev adapter', () => {
+  it('passes the prompt as a single argument and pins the exact branch', () => {
+    const args = paradevCreateArgs(claim());
+    expect(args.slice(0, 3)).toEqual(['workspaces', 'create', '--local']);
+    expect(args[args.indexOf('--prompt') + 1]).toBe(claim().prompt);
+    expect(args[args.indexOf('--branch') + 1]).toBe('yg/eng-12-fix');
+    expect(args).toContain('--skip-branch-prefix');
+    expect(args[args.indexOf('--effort') + 1]).toBe('high');
+    expect(args).not.toContain('--model');
+  });
+  it('needs a project mapping', () => {
+    expect(() => paradevCreateArgs({ ...claim(), mapping: { paradevProjectId: null, path: null } })).toThrow(/Paradev project/);
+  });
+  it('passes a developer key through the environment only', () => {
+    expect(paradevEnv({ identity: { paradevApiKeyEnv: 'DEV_KEY' }, env: { DEV_KEY: 'sk_live_1' } }).PARADEV_API_KEY).toBe('sk_live_1');
+    expect(() => paradevEnv({ identity: { paradevApiKeyEnv: 'MISSING' }, env: {} })).toThrow(/MISSING/);
+    expect(paradevEnv({ identity: null, env: { A: '1' } })).toEqual({ A: '1' });
+  });
+  it('reads the workspace from either JSON shape', () => {
+    expect(parseWorkspace('{"id":"w1","webUrl":"https://app.paradev.com/workspaces/w1"}').id).toBe('w1');
+    expect(parseWorkspace('{"workspace":{"id":"w2"}}').id).toBe('w2');
+  });
+});
+
+describe('command adapter helpers', () => {
+  it('expands placeholders without a shell', () => {
+    expect(expandCommand(['claude', '-p', '{prompt}', '--x', '{unknown}'], { prompt: 'a "b" $(c)' })).toEqual(['claude', '-p', 'a "b" $(c)', '--x', '{unknown}']);
+    expect(worktreeDirName('yg/eng-12-fix')).toBe('yg-eng-12-fix');
+  });
+});
+
+describe('runner cycle', () => {
+  it('claims up to capacity, starts work in Paradev and reports it running', async () => {
+    const api = fakeApi([claim(), claim({ id: 'run2', identifier: 'ENG-13' }), claim({ id: 'run3' })]);
+    const exec = fakeExec((file, args) => {
+      if (file === 'paradev' && args[0] === 'workspaces' && args[1] === 'create') return { code: 0, stdout: JSON.stringify({ id: `ws-${args[args.indexOf('--name') + 1]?.slice(0, 6)}`, webUrl: 'https://app.paradev.com/workspaces/x' }) };
+      return { code: 1 };
+    });
+    const runner = makeRunner(api, exec);
+    await runner.tick();
+    expect(api.claim).toHaveBeenCalledTimes(2); // maxConcurrent = 2
+    expect([...runner.tracked.keys()]).toEqual(['run1', 'run2']);
+    expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'running', externalId: 'ws-ENG-12', externalUrl: 'https://app.paradev.com/workspaces/x' }));
+  });
+
+  it('fails a run for a developer without an identity on this device', async () => {
+    const api = fakeApi([claim({ runAsEmail: 'stranger@example.com' })]);
+    const runner = makeRunner(api, fakeExec(() => ({ code: 0, stdout: '{"id":"w"}' })));
+    await runner.tick();
+    expect(runner.tracked.size).toBe(0);
+    expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'failed', error: expect.stringContaining('no identity for stranger@example.com') }));
+  });
+
+  it('reports adapter failures instead of crashing', async () => {
+    const api = fakeApi([claim()]);
+    const runner = makeRunner(api, fakeExec(() => ({ code: 2, stderr: 'project not found' })));
+    await runner.tick();
+    expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'failed', error: expect.stringContaining('project not found') }));
+  });
+
+  it('finds the pull request in the workspace and stops tracking runs YG ended', async () => {
+    const api = fakeApi([claim()]);
+    const exec = fakeExec((file, args) => {
+      if (file === 'paradev' && args[1] === 'create') return { code: 0, stdout: '{"id":"w1"}' };
+      if (file === 'paradev' && args[1] === 'get') return { code: 0, stdout: '{"id":"w1","worktreePath":"/wt/w1"}' };
+      if (file === 'gh') return { code: 0, stdout: '[{"url":"https://github.com/acme/web/pull/7"}]' };
+      return { code: 1 };
+    });
+    const runner = makeRunner(api, exec);
+    await runner.tick();
+    await runner.tick();
+    expect(exec).toHaveBeenCalledWith('gh', expect.arrayContaining(['--head', 'yg/eng-12-fix']), expect.objectContaining({ cwd: '/wt/w1' }));
+    expect(api.report).toHaveBeenCalledWith('run1', { prUrl: 'https://github.com/acme/web/pull/7' });
+    api.heartbeat.mockResolvedValueOnce(heartbeat({}, [{ runId: 'run1', status: 'canceled', cancel: true }]));
+    await runner.tick();
+    expect(runner.tracked.size).toBe(0);
+  });
+
+  it('does not claim while the device is paused', async () => {
+    const api = fakeApi([claim()], heartbeat({ paused: true }));
+    await makeRunner(api, fakeExec(() => ({ code: 1 }))).tick();
+    expect(api.claim).not.toHaveBeenCalled();
+  });
+
+  it('pushes the branch of a finished command run and reports it ready; a run with no change fails', async () => {
+    const api = fakeApi([]);
+    const exec = fakeExec((file, args) => {
+      if (file === 'gh') return { code: 0, stdout: '[]' };
+      if (args.includes('rev-list')) return { code: 0, stdout: args[1] === '/changed' ? '2\n' : '0\n' };
+      return { code: 0 };
+    });
+    const runner = makeRunner(api, exec);
+    const base = { identifier: 'ENG-1', adapter: 'command', baseBranch: 'main', startedAt: 0, exitCode: 0 } as const;
+    runner.tracked.set('a', { ...base, runId: 'a', branch: 'yg/a', worktree: '/changed', rebase: true });
+    runner.tracked.set('b', { ...base, runId: 'b', branch: 'yg/b', worktree: '/same' });
+    await runner.tick();
+    expect(exec).toHaveBeenCalledWith('git', ['-C', '/changed', 'push', '--force-with-lease', '-u', 'origin', 'yg/a'], expect.anything());
+    expect(exec).not.toHaveBeenCalledWith('git', expect.arrayContaining(['push', 'yg/b']), expect.anything());
+    expect(api.report).toHaveBeenCalledWith('a', { status: 'review' });
+    expect(api.report).toHaveBeenCalledWith('b', expect.objectContaining({ status: 'failed', error: expect.stringContaining('without making any change') }));
+    expect(runner.tracked.size).toBe(0);
+  });
+
+  it('runs the person’s own tasks without a configured identity', async () => {
+    const api = fakeApi([claim({ runAsEmail: 'me@example.com', own: true })]);
+    await makeRunner(api, fakeExec(() => ({ code: 0, stdout: '{"id":"w"}' }))).tick();
+    expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'running' }));
+  });
+
+  it('asks the agent which repository a task belongs to, with no tools', async () => {
+    const api = fakeApi([], { ...heartbeat(), picks: [{ issueId: 'i1', agent: 'claude', prompt: 'which?' }] });
+    const exec = fakeExec(() => ({ code: 0, stdout: '{"repoId":"r1"}' }));
+    await makeRunner(api, exec).tick();
+    expect(exec).toHaveBeenCalledWith('claude', expect.arrayContaining(['-p', '--disallowedTools']), expect.objectContaining({ input: 'which?' }));
+    expect(api.pick).toHaveBeenCalledWith('i1', '{"repoId":"r1"}');
+  });
+});
+
+describe('command adapter defaults', () => {
+  it('never lets the agent push, and clones into a safe folder name', () => {
+    expect(defaultCommand('claude', null, 'high')).toEqual(expect.arrayContaining(['--effort', 'high', 'Bash(git push:*)']));
+    expect(defaultCommand('codex', 'gpt-x', null).at(-1)).toBe('-');
+    expect(cloneDirName('https://github.com/acme/web.git')).toBe('github.com-acme-web');
+    expect(expandHome('~\\code', '/home/dev')).toContain('code');
+  });
+  it('starts an npm .cmd install through its Node script', () => {
+    expect(shimScript('"%_prog%"  "%dp0%\\node_modules\\x\\bin\\x.js" %*', 'C:/npm/x.cmd')?.replace(/\\/g, '/')).toBe('C:/npm/node_modules/x/bin/x.js');
+    expect(resolveProgram('git', ['status'], 'linux')).toEqual(['git', ['status']]);
+  });
+});
+
+describe('signed-in accounts', () => {
+  const claude = JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'dev@example.com', orgName: 'Acme', subscriptionType: 'max' });
+
+  it('reads the account from each CLI and drops signed-out ones', () => {
+    expect(parseClaudeStatus(claude)).toEqual({ email: 'dev@example.com', organization: 'Acme', plan: 'max', method: 'subscription' });
+    expect(parseClaudeStatus('{"loggedIn":false}')).toBeNull();
+    expect(parseClaudeStatus('not json')).toBeNull();
+    expect(parseCodexStatus('Logged in using ChatGPT')?.method).toBe('subscription');
+    expect(parseCodexStatus('Logged in using an API key - sk-proj-***ABC')).toEqual({ email: null, organization: null, plan: null, method: 'api_key' });
+    expect(parseCodexStatus('Not logged in')).toBeNull();
+  });
+
+  it('checks extra sign-in directories with their own config dir, and a new sign-in gets a new id', async () => {
+    const seen: (string | undefined)[] = [];
+    let email = 'dev@example.com';
+    const exec: Exec = async (_file, _args, options) => {
+      seen.push(options?.env?.CLAUDE_CONFIG_DIR);
+      return { code: 0, stdout: claude.replace('dev@example.com', email), stderr: '' };
+    };
+    const deps = { exec, env: {}, homeDir: '/home/dev', dirs: { claude: ['~/.claude-work'] } };
+    const first = await findAccounts(['claude'], deps);
+    expect(first.map((a) => a.profile)).toEqual(['default', '.claude-work']);
+    expect(seen[0]).toBeUndefined();
+    expect(seen[1]).toContain('.claude-work');
+    expect(new Set(first.map((a) => a.id)).size).toBe(2);
+    email = 'other@example.com';
+    expect((await findAccounts(['claude'], deps))[0]!.id).not.toBe(first[0]!.id);
+  });
+});
+
+describe('agent chat', () => {
+  const session = '11111111-2222-3333-4444-555555555555';
+  const lines = (...events: object[]) => events.map((e) => `${JSON.stringify({ session_id: session, ...e })}\n`).join('');
+  const says = (text: string) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+
+  it('reads what the agent said and did, not what tools returned', () => {
+    const out = parseStream(lines(
+      says('Looking'), { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: '/w/src/a.ts', new_string: 'secret' } }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'file contents' }] } }, { type: 'result', result: 'Done' },
+    ), '/w');
+    expect(out.messages).toEqual([{ role: 'agent', text: 'Looking' }, { role: 'activity', text: 'Edit src/a.ts' }]);
+    expect(out).toMatchObject({ sessionId: session, result: { ok: true, text: 'Done' } });
+  });
+
+  it('waits when the agent asks, then resumes the same session with the reply', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yg-chat-'));
+    try {
+      const logFile = join(dir, 'agent.log');
+      const turns = [lines(says('QUESTION: which page?'), { type: 'result', result: 'QUESTION: which page?' }), lines({ type: 'result', result: 'Changed it' })];
+      const spawn = vi.fn(async (_file: string, _args: string[], options: Parameters<SpawnDetached>[2]) => {
+        appendFileSync(options.logFile, turns.shift()!);
+        return { pid: process.pid, exited: Promise.resolve(0) };
+      });
+      const hb = heartbeat({ adapter: 'command', maxConcurrent: 1 });
+      const api = fakeApi([], hb);
+      const exec = fakeExec((_f, args) => ({ code: 0, stdout: args.includes('rev-list') ? '1\n' : '' }));
+      const runner = new Runner({
+        api, exec, spawn, config: config(), homeDir: dir, env: {}, log: () => undefined, statePath: null,
+        adapters: { command: { start: async () => ({ chat: true, logFile, worktree: dir, message: 'started', exited: spawn('claude', [], { cwd: dir, env: {}, logFile }).then((c) => c.exited) }) } },
+      });
+      await runner.launch(claim(), 'command');
+      await runner.tick();
+      expect(api.messages).toHaveBeenCalledWith('run1', { messages: [{ role: 'agent', text: 'QUESTION: which page?' }] });
+      expect(api.messages).toHaveBeenLastCalledWith('run1', { messages: [], waiting: true });
+      expect(runner.tracked.get('run1')?.waiting).toBe(true);
+      expect(api.report).not.toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'review' }));
+
+      api.heartbeat.mockResolvedValueOnce({ ...hb, inputs: ['run1'] });
+      api.input.mockResolvedValueOnce({ text: 'The settings page' });
+      await runner.tick();
+      expect(spawn).toHaveBeenLastCalledWith('claude', expect.arrayContaining(['--resume', session]), expect.objectContaining({ input: 'The settings page' }));
+      await runner.tick();
+      expect(api.report).toHaveBeenLastCalledWith('run1', { status: 'review', summary: 'Changed it' });
+      expect(runner.sessions.has('run1')).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
