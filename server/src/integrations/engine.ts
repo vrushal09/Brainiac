@@ -1,10 +1,10 @@
 /**
- * Two-way sync engine. Every unit of work is "sync one issue": pull its remote state, merge it into YG
- * (three-way, packages/domain/src/integrations.ts), push YG changes back, then reconcile comments.
+ * Two-way sync engine. Every unit of work is "sync one issue": pull its remote state, merge it into vBot
+ * (three-way, packages/domain/src/integrations.ts), push vBot changes back, then reconcile comments.
  *
  * Concurrency: each issue has a lease lock in its sync state doc. Callers that find the lock held record
  * what they wanted (push / pull / comments) and return; the holder loops until no work is left. Failed
- * work stays `pending` and the scheduler retries it with backoff. Writes YG makes because of the remote
+ * work stays `pending` and the scheduler retries it with backoff. Writes vBot makes because of the remote
  * side carry `lastVia: 'integration'`, and the triggers ignore those, so nothing echoes back.
  */
 import { randomUUID } from 'node:crypto';
@@ -46,9 +46,9 @@ export interface Maps {
   memberToUser: Map<string, string>;
   memberName: Map<string, string>;
   memberPhoto: Map<string, string>;
-  /** YG member who owns the API key (their comments go out without an attribution line). */
+  /** vBot member who owns the API key (their comments go out without an attribution line). */
   ownerMember: string | null;
-  /** Synced projects of this integration: remote project id ↔ YG project id. */
+  /** Synced projects of this integration: remote project id ↔ vBot project id. */
   projectToLocal: Map<string, string>;
   projectToRemote: Map<string, string>;
 }
@@ -144,7 +144,7 @@ async function remoteUsers(ctx: LinkContext, force = false): Promise<RemoteUser[
   return users;
 }
 
-/** Mirrors the remote team's workflow states and labels into the YG team (deterministic ids). */
+/** Mirrors the remote team's workflow states and labels into the vBot team (deterministic ids). */
 export async function syncMeta(ctx: LinkContext): Promise<void> {
   const { states, labels } = await ctx.provider.teamMeta(ctx.pl);
   const wsRef = db.collection('workspaces').doc(ctx.ws);
@@ -198,7 +198,7 @@ async function buildMapper(
 ): Promise<SyncMapper> {
   const maps = await ctx.maps();
   if (typeof remoteProject === 'string' && !maps.projectToLocal.has(remoteProject)) {
-    // The issue is in a Linear project YG hasn't imported yet: import it now so the issue lands in it.
+    // The issue is in a Linear project vBot hasn't imported yet: import it now so the issue lands in it.
     const pctx = projectContextFrom(ctx.ws, { integration: ctx.integration, provider: ctx.provider }, maps);
     if (pctx) await ensureRemoteProject(pctx, remoteProject).catch((e: unknown) => console.warn('Project import failed', errorMessage(e)));
   }
@@ -417,7 +417,7 @@ async function processIssue(ctx: LinkContext, issueId: string, needs: Needs, pro
   const fields = ctx.provider.fields;
   const maps = await ctx.maps();
 
-  // 1) First push of an issue created in YG.
+  // 1) First push of an issue created in vBot.
   if (!state.linked) {
     if (provided && (provided.ygIssueId === issueId || provided.id === issue.external?.id)) {
       const mapper = await buildMapper(ctx, provided.fields.parent, issue.parentId, provided.fields.project, issue.projectId);
@@ -564,17 +564,17 @@ async function syncComments(ctx: LinkContext, issueRef: DocumentReference, issue
   }
   await save();
 
-  // Outbound: new, edited and deleted YG comments.
+  // Outbound: new, edited and deleted vBot comments.
   for (const c of locals) {
     const entry = map[c.id];
     if (!entry) {
       if (c.deletedAt || c.via === 'integration') continue;
-      const name = c.authorId === maps.ownerMember ? null : maps.memberName.get(c.authorId) ?? (c.via === 'automation' ? 'YG Automation' : 'YG user');
+      const name = c.authorId === maps.ownerMember ? null : maps.memberName.get(c.authorId) ?? (c.via === 'automation' ? 'vBot Automation' : 'vBot user');
       const preId = ctx.provider.newRemoteId();
       if (preId) { map[c.id] = { r: preId, l: '', rh: '' }; await save(); }
       const native = ctx.provider.nativeAttribution;
       const body = native ? plainMentions(c.body) : attributedCommentBody(name, plainMentions(c.body));
-      const author = native ? { name: maps.memberName.get(c.authorId) ?? (c.via === 'automation' ? 'YG Automation' : 'YG user'), avatarUrl: maps.memberPhoto.get(c.authorId) ?? null } : undefined;
+      const author = native ? { name: maps.memberName.get(c.authorId) ?? (c.via === 'automation' ? 'vBot Automation' : 'vBot user'), avatarUrl: maps.memberPhoto.get(c.authorId) ?? null } : undefined;
       const rc = await ctx.provider.createComment(ctx.pl, remoteIssueId, ctx.provider.fromMarkdown(body), c.id, preId, author);
       map[c.id] = { r: rc.id, l: sha256(c.body), rh: sha256(rc.body) };
       await Promise.all([save(), issueRef.collection('comments').doc(c.id).update({ external: { provider: ctx.integration.provider, id: rc.id, authorName: null } })]);
@@ -602,7 +602,7 @@ async function defaultStatus(maps: Maps): Promise<WorkflowStatus | undefined> {
   return list.find((s) => s.category === 'unstarted') ?? list.find((s) => s.category === 'backlog') ?? list[0];
 }
 
-/** Creates the YG issue for a remote issue seen for the first time. Idempotent (deterministic id). */
+/** Creates the vBot issue for a remote issue seen for the first time. Idempotent (deterministic id). */
 async function importRemote(ctx: LinkContext, remote: RemoteIssue, history = false): Promise<string | null> {
   // Regular sync skips history that is already archived; "Import everything" brings it in, archived.
   if (remote.fields.archived && !history) return null;
@@ -635,13 +635,13 @@ async function importRemote(ctx: LinkContext, remote: RemoteIssue, history = fal
   const created = await db.runTransaction(async (tx) => {
     const [team, existing] = await Promise.all([tx.get(teamRef), tx.get(issueRef)]);
     if (existing.exists) return false;
-    if (!team.exists || team.get('archivedAt')) throw new ProviderError('The linked YG team no longer exists', 409);
+    if (!team.exists || team.get('archivedAt')) throw new ProviderError('The linked vBot team no longer exists', 409);
     const number = (team.get('issueCounter') as number) + 1;
     const issue = newIssueRecord(id, { uid: creator, email: null, via: 'integration' }, input, { key: team.get('key') as string, private: team.get('private') === true }, number, status, sortOrder, 'integration');
     Object.assign(issue, { subscriberIds: input.assigneeIds, lastActorId: ctx.integration.provider, external: externalRef(ctx, remote) });
     if (remote.createdAt) Object.assign(issue, { createdAt: Math.min(remote.createdAt, issue.createdAt) });
     if (remote.fields.archived) Object.assign(issue, { archivedAt: remote.updatedAt || now() });
-    // Tasks that were already assigned when YG first read them must not start agents (auto-start.ts).
+    // Tasks that were already assigned when vBot first read them must not start agents (auto-start.ts).
     if (history || ctx.link.importing) Object.assign(issue, { importedBacklog: true });
     tx.update(teamRef, { issueCounter: number });
     tx.create(issueRef, issue);
@@ -716,7 +716,7 @@ export async function myRemoteIds(ctx: LinkContext): Promise<Set<string>> {
 export async function pullLink(ctx: LinkContext, deadline: number): Promise<{ done: boolean }> {
   if (ctx.link.scope === 'mine' && !(await myRemoteIds(ctx)).size) {
     const who = PROVIDER_NAME[ctx.integration.provider] ?? 'remote';
-    await flushStats(ctx, { lastSyncAt: now(), importing: false, lastError: `Only your issues are synced here, but YG doesn't know your ${who} account yet. Link it in Settings → Linked accounts.` });
+    await flushStats(ctx, { lastSyncAt: now(), importing: false, lastError: `Only your issues are synced here, but vBot doesn't know your ${who} account yet. Link it in Settings → Linked accounts.` });
     return { done: true };
   }
   const ref = cursorRef(ctx.integration.id, ctx.link.id);

@@ -143,7 +143,7 @@ afterAll(async () => {
   if (server) await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
 });
 
-describe('YG REST and MCP with emulator data', () => {
+describe('vBot REST and MCP with emulator data', () => {
   it('accepts a valid PAT and session token and rejects bad hash, revoked, and expired PATs', async () => {
     expect((await call('/workspaces', { token: read })).status).toBe(200);
     const badHash = read.slice(0, -2) + (read.endsWith('AB') ? 'CD' : 'AB');

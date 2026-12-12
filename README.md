@@ -1,4 +1,4 @@
-# YG — Your Work. Your Control.
+# vBot — Your Work. Your Control.
 
 A fast, keyboard-first project management platform that runs entirely on your PC: issues with human-readable IDs (`ENG-101`), projects, cycles, boards, docs, inbox, a REST API and an official MCP server so AI agents can work alongside your team.
 
@@ -26,7 +26,7 @@ npm run dev                  # http://localhost:5173
 ```
 Or run the built app: `npm run build` then `npm start` (http://localhost:47100), or `npm run desktop`.
 
-Back up YG by copying its data folder while the app is closed. Run one copy at a time: the desktop app and `npm start` share the same data.
+Back up vBot by copying its data folder while the app is closed. Run one copy at a time: the desktop app and `npm start` share the same data.
 
 ## Tests
 ```bash

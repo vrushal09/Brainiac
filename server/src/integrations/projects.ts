@@ -1,11 +1,11 @@
 /**
- * Project sync (Linear Projects tab ↔ YG projects). Same three-way merge as issues
+ * Project sync (Linear Projects tab ↔ vBot projects). Same three-way merge as issues
  * (packages/domain/src/integrations.ts) over PROJECT_SYNC_FIELDS, with a per-project lease.
  *
- * - Remote projects that include at least one linked team are imported (deterministic YG ids).
- * - A YG project is pushed only when someone asks for it (`pushProject`); from then on edits flow both ways.
+ * - Remote projects that include at least one linked team are imported (deterministic vBot ids).
+ * - A vBot project is pushed only when someone asks for it (`pushProject`); from then on edits flow both ways.
  * - Echo safety: the outbound trigger only pushes fields that differ from the stored snapshot, and inbound
- *   writes update the project and its snapshot together, so YG's own writes never bounce back.
+ *   writes update the project and its snapshot together, so vBot's own writes never bounce back.
  */
 import type { DocumentReference } from '@yg/localdb/admin';
 import { randomUUID } from 'node:crypto';
@@ -49,7 +49,7 @@ export interface ProjectContext {
   loaded: LoadedIntegration;
   api: ProjectApi;
   maps: Maps;
-  /** Remote team id ↔ YG team id for this integration's links. */
+  /** Remote team id ↔ vBot team id for this integration's links. */
   teamToLocal: Map<string, string>;
   teamToRemote: Map<string, string>;
 }
@@ -224,7 +224,7 @@ export async function retryPendingProjects(deadline: number): Promise<void> {
 
 // ---------------------------------------------------------------- import / pull
 
-/** Creates or updates the YG project for a remote project. Returns the YG project id, or null when not imported. */
+/** Creates or updates the vBot project for a remote project. Returns the vBot project id, or null when not imported. */
 export async function pullRemoteProject(ctx: ProjectContext, remote: RemoteProject): Promise<string | null> {
   const existing = ctx.maps.projectToLocal.get(remote.id)
     ?? (await projectsCol(ctx.ws).where('external.id', '==', remote.id).limit(1).get()).docs[0]?.id;
@@ -271,7 +271,7 @@ async function ensureState(ctx: ProjectContext, projectId: string, remoteId: str
   } satisfies ProjectSyncState).catch((e: unknown) => { if ((e as { code?: number }).code !== 6) throw e; });
 }
 
-/** An issue points at a remote project YG hasn't seen yet: import it on demand. */
+/** An issue points at a remote project vBot hasn't seen yet: import it on demand. */
 export async function ensureRemoteProject(ctx: ProjectContext, remoteId: string): Promise<string | null> {
   const known = ctx.maps.projectToLocal.get(remoteId);
   if (known) return known;
@@ -300,7 +300,7 @@ export async function pullProjects(ctx: ProjectContext, deadline: number): Promi
 
 // ---------------------------------------------------------------- push (create remotely)
 
-/** Creates the YG project in the provider and starts syncing it. `teamId` must be a team linked to this integration. */
+/** Creates the vBot project in the provider and starts syncing it. `teamId` must be a team linked to this integration. */
 export async function pushProject(ctx: ProjectContext, projectId: string, teamId: string): Promise<ExternalProjectRef> {
   const projectRef = projectsCol(ctx.ws).doc(projectId);
   const remoteTeam = ctx.teamToRemote.get(teamId);

@@ -2,16 +2,16 @@
  * "Connect with Linear / Plane" (OAuth 2.0 authorization code). docs/INTEGRATIONS.md § One-click connect.
  *
  * Flow (login-CSRF safe):
- *  1. `oauthStart` (callable, admin): stores a single-use state bound to the YG user + workspace and returns
+ *  1. `oauthStart` (callable, admin): stores a single-use state bound to the vBot user + workspace and returns
  *     the provider's consent URL (Linear: PKCE S256, actor=app).
  *  2. The provider redirects the browser to `/hooks/integrations/oauth/callback` (Hosting → integrationHook).
- *     The callback only records the authorization code and sends the browser back to YG with a one-time id.
- *  3. The signed-in YG page calls `oauthFinish`; the server checks it is the same YG user who started, then
+ *     The callback only records the authorization code and sends the browser back to vBot with a one-time id.
+ *  3. The signed-in vBot page calls `oauthFinish`; the server checks it is the same vBot user who started, then
  *     exchanges the code and stores the tokens sealed (crypto.ts). A consent completed in someone else's
  *     browser therefore can't attach their Linear/Plane account to the attacker's workspace.
  *
  * Plane is an app install: the person picks the workspace on Plane's consent screen, the callback carries
- * `app_installation_id`, and YG gets a bot token for it (no refresh token; the same grant is repeated).
+ * `app_installation_id`, and vBot gets a bot token for it (no refresh token; the same grant is repeated).
  * GitHub (repository picker, github.ts) reuses the same state/finish steps.
  *
  * App credentials come from the `INTEGRATION_OAUTH` secret: JSON
@@ -50,7 +50,7 @@ export function oauthConfig(env: NodeJS.ProcessEnv = process.env): OAuthConfig {
     for (const p of ['linear', 'plane', 'github'] as const) {
       const c = j[p];
       if (c && typeof c.clientId === 'string' && c.clientId && typeof c.clientSecret === 'string' && c.clientSecret) {
-        // GitHub also needs the app's slug: it is where people choose which repositories YG can see.
+        // GitHub also needs the app's slug: it is where people choose which repositories vBot can see.
         if (p === 'github' && !(typeof c.appSlug === 'string' && /^[a-z0-9-]{1,100}$/i.test(c.appSlug))) continue;
         out[p] = {
           clientId: c.clientId, clientSecret: c.clientSecret,
@@ -77,7 +77,7 @@ const b64url = (b: Buffer) => b.toString('base64url');
 /** connect = create/reconnect an integration; identity = a member proves which remote account is theirs (token discarded). */
 export interface StartInput { provider: IntegrationProvider; integrationId?: string; purpose?: 'connect' | 'identity' }
 
-/** Stores the single-use state bound to this YG user and workspace. */
+/** Stores the single-use state bound to this vBot user and workspace. */
 async function createState(uid: string, ws: string, fields: { provider: IntegrationProvider | 'github'; integrationId: string | null; purpose: 'connect' | 'identity' | 'repos' }) {
   const state = b64url(randomBytes(32));
   const verifier = b64url(randomBytes(48));
@@ -98,7 +98,7 @@ export async function startOAuth(uid: string, ws: string, input: StartInput, bas
   const q = new URLSearchParams({ client_id: app.clientId, redirect_uri: redirectUri, response_type: 'code', state });
   const identity = input.purpose === 'identity';
   if (input.provider === 'linear') {
-    // Connect: app actor (YG acts as its own app user, so comments show "Name (via YG)"); read+write covers
+    // Connect: app actor (vBot acts as its own app user, so comments show "Name (via vBot)"); read+write covers
     // issues/comments. Identity: the person's own read-only sign-in, used once to learn who they are.
     q.set('scope', identity ? 'read' : 'read,write');
     if (!identity) q.set('actor', 'app');
@@ -121,7 +121,7 @@ export async function startGithub(uid: string, ws: string, base: string): Promis
   return { url: `https://github.com/login/oauth/authorize?${q.toString()}` };
 }
 
-/** GET /hooks/integrations/oauth/callback — records the code and returns the browser to YG. */
+/** GET /hooks/integrations/oauth/callback — records the code and returns the browser to vBot. */
 export async function oauthCallback(req: Request, res: Response, base: string): Promise<void> {
   const q = req.query as Record<string, unknown>;
   const state = typeof q.state === 'string' && q.state.length <= 128 ? q.state : '';
@@ -146,7 +146,7 @@ export async function oauthCallback(req: Request, res: Response, base: string): 
       const install = s.get('provider') === 'plane' ? installationId : null;
       // Only a declined consent is a cancellation; anything else names the provider's error code.
       const refused = typeof q.error === 'string' && /^[a-z_]{1,40}$/.test(q.error) && q.error !== 'access_denied' ? q.error : null;
-      if (!code && !install) return { ws: w, error: refused ? `The sign-in was refused (${refused}).${refused === 'invalid_scope' ? " Check that YG's app has all the required permissions." : ''}` : 'Connection was cancelled.', page };
+      if (!code && !install) return { ws: w, error: refused ? `The sign-in was refused (${refused}).${refused === 'invalid_scope' ? " Check that vBot's app has all the required permissions." : ''}` : 'Connection was cancelled.', page };
       const t = now();
       tx.create(oauthStates.doc(sha256(`finish:${finishId}`)), {
         ...s.data(), kind: 'finish', code: seal(code, `oauth/${w}/${s.get('uid') as string}`), installationId: install, createdAt: t, expireAt: new Date(t + STATE_TTL_MS),
@@ -160,7 +160,7 @@ export async function oauthCallback(req: Request, res: Response, base: string): 
   back(outcome.ws, outcome.error ? { oauthError: outcome.error } : { [outcome.param ?? 'oauth']: finishId }, outcome.page);
 }
 
-/** Consumes a finished consent. Must be called by the same YG user, for the same workspace. */
+/** Consumes a finished consent. Must be called by the same vBot user, for the same workspace. */
 async function consumeFinish(uid: string, ws: string, finishId: string) {
   const ref = oauthStates.doc(sha256(`finish:${finishId}`));
   const d = await db.runTransaction(async (tx) => {
@@ -201,7 +201,7 @@ export async function takeGithubToken(uid: string, ws: string, finishId: string,
   if (d.provider !== 'github' || !app) throw new AppError('failed-precondition', 'One-click GitHub connect is not set up on this server');
   const res = await httpImpl({
     url: 'https://github.com/login/oauth/access_token', method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'YG' },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'vBot' },
     body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, code: open(d.code, `oauth/${ws}/${uid}`), redirect_uri: base + OAUTH_CALLBACK_PATH }).toString(),
   });
   let token: unknown;

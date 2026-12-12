@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "YG desktop app: the web app, its local server and access to Claude Code sessions on this PC.",
+  "description": "vBot desktop app: the web app, its local server and access to Claude Code sessions on this PC.",
   "main": "dist/main.js",
   "scripts": {
     "build": "node build.mjs",
@@ -19,5 +19,5 @@
     "esbuild": "^0.28.2",
     "@yg/server": "*"
   },
-  "author": "YG"
+  "author": "vBot"
 }

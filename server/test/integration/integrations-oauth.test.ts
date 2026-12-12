@@ -51,7 +51,7 @@ const fake = (a: ProviderAuth): Provider => {
   return {
     kind: 'linear', fields: ['title'], webhookScope: 'link', nativeAttribution: a.oauth,
     toMarkdown: (s) => s, fromMarkdown: (s) => s, newRemoteId: () => null,
-    whoami: async () => ({ id: 'app-user', name: 'YG', email: null, orgName: 'Acme', orgId: 'org-acme' }),
+    whoami: async () => ({ id: 'app-user', name: 'vBot', email: null, orgName: 'Acme', orgId: 'org-acme' }),
     listTeams: async () => [], createTeam: async () => { throw new Error('unused'); }, teamMeta: async () => ({ states: [], labels: [] }),
     listUsers: async () => [{ id: 'lin-member', name: 'Member Elsewhere', email: 'member@other-email.test' }],
     listIssues: async () => ({ issues: [], next: null }), getIssue: async () => null,
@@ -62,7 +62,7 @@ const fake = (a: ProviderAuth): Provider => {
   };
 };
 registerProviderForTests('linear', (_i, a) => fake(a));
-registerProviderForTests('plane', (i, a) => ({ ...fake(a), kind: 'plane', whoami: async () => ({ id: 'bot', name: 'YG', email: null, orgName: i.workspaceSlug! }) }));
+registerProviderForTests('plane', (i, a) => ({ ...fake(a), kind: 'plane', whoami: async () => ({ id: 'bot', name: 'vBot', email: null, orgName: i.workspaceSlug! }) }));
 setGithubHttpForTests(async (req: HttpRequest) => ({
   status: 200, headers: {},
   text: req.url.includes('/repositories')
@@ -75,7 +75,7 @@ let admin2: Actor;
 let member: Actor;
 let ws: string;
 
-/** Plays the browser: provider redirects to the callback, which redirects back to YG. */
+/** Plays the browser: provider redirects to the callback, which redirects back to vBot. */
 async function callback(query: Record<string, string>): Promise<URL> {
   let location = '';
   const res = { redirect: (_s: number, url: string) => { location = url; }, set: () => undefined } as never;
@@ -154,7 +154,7 @@ describe('one-click connect (OAuth)', () => {
     await db.doc(`workspaces/${ws}/integrations/${i.id}`).delete();
   });
 
-  it('refuses a consent finished by a different YG user (login CSRF)', async () => {
+  it('refuses a consent finished by a different vBot user (login CSRF)', async () => {
     const { back } = await consent(owner);
     await expect(integrationAction(admin2, { action: 'oauthFinish', workspaceId: ws, finishId: back.searchParams.get('oauth')! }))
       .rejects.toMatchObject({ code: 'permission-denied' });

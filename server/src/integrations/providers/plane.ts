@@ -1,7 +1,7 @@
 /**
- * Plane adapter (REST API v2, `X-API-Key`). Descriptions and comments are HTML in Plane and Markdown in YG.
- * Items YG creates carry `external_source: "yg"` and `external_id: <YG id>`, so retries adopt the first
- * attempt and polls map our own writes back to the right YG issue. Plane allows ~60 requests/minute per
+ * Plane adapter (REST API v2, `X-API-Key`). Descriptions and comments are HTML in Plane and Markdown in vBot.
+ * Items vBot creates carry `external_source: "yg"` and `external_id: <vBot id>`, so retries adopt the first
+ * attempt and polls map our own writes back to the right vBot issue. Plane allows ~60 requests/minute per
  * key, so calls are spaced and a 429 stops the run until the next one.
  */
 import {
@@ -169,7 +169,7 @@ export function planeProvider(credential: string | ProviderAuth, http: Http, opt
     kind: 'plane',
     fields: FIELDS,
     webhookScope: 'integration',
-    nativeAttribution: false, // OAuth acts as the connecting user; others get a "Name (via YG)" line
+    nativeAttribution: false, // OAuth acts as the connecting user; others get a "Name (via vBot)" line
     toMarkdown: htmlToMarkdown,
     fromMarkdown: markdownToHtml,
     newRemoteId: () => null,
@@ -352,7 +352,7 @@ export function planeProvider(credential: string | ProviderAuth, http: Http, opt
 
     async createWebhook(_link, url) {
       const w = await call<{ id: string; secret_key?: string }>('POST', '/webhooks/', {
-        url, name: 'YG sync', content_type: 'application/json',
+        url, name: 'vBot sync', content_type: 'application/json',
         scopes: ['workitem.created', 'workitem.updated', 'workitem.archived', 'workitem.deleted', 'workitem.comment.created', 'workitem.comment.updated', 'workitem.comment.deleted'],
       });
       return w.secret_key ? { id: w.id, secret: w.secret_key } : null;

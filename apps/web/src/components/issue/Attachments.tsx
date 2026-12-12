@@ -121,7 +121,7 @@ function Thumb({ url, name }: { url: string; name: string }) {
 
 /**
  * Files copied from Linear/Plane keep their original URL in the issue's Markdown (so sync never echoes a
- * rewritten body back). This maps those URLs to the YG copies so images render from YG.
+ * rewritten body back). This maps those URLs to the vBot copies so images render from vBot.
  */
 export function useImportedFiles(wsId: string, issueId: string) {
   const { data } = useLiveQuery<Attachment>(

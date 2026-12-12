@@ -1,6 +1,6 @@
 /**
  * Pull requests for agent runs (docs/AUTOMATION_PLAN.md): a person raises one into the branch they choose,
- * follows its checks and merges it. YG acts on GitHub only for repositories the workspace was granted, only
+ * follows its checks and merges it. vBot acts on GitHub only for repositories the workspace was granted, only
  * on the run's own branch, and never around branch protection.
  */
 import type { AgentRepo, AgentRun, FollowUpKind, MergeMethod, RunPullRequest } from '@yg/domain';
@@ -22,7 +22,7 @@ interface Loaded { ctx: WorkspaceContext; run: AgentRun; api: GithubApi; slug: s
 
 /** `write`: raising and merging are for the developer the run worked for, and admins. */
 async function load(actor: Actor, ws: string, runId: string, write: boolean): Promise<Loaded> {
-  if (write && actor.token) throw new AppError('permission-denied', 'Pull requests are raised and merged from a signed-in YG session');
+  if (write && actor.token) throw new AppError('permission-denied', 'Pull requests are raised and merged from a signed-in vBot session');
   const ctx = await authorize(actor, ws, write ? 'agents.merge' : 'issues.read');
   const run = (await runsCol(ws).doc(runId).get()).data() as AgentRun | undefined;
   if (!run) throw new AppError('not-found', 'Run not found');
@@ -32,7 +32,7 @@ async function load(actor: Actor, ws: string, runId: string, write: boolean): Pr
   }
   const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
   const slug = repo && /^https:\/\/github\.com\//i.test(repo.repoUrl) ? repoSlug(repo.repoUrl) : null;
-  if (!slug) throw new AppError('failed-precondition', 'Pull requests from YG work with GitHub repositories only');
+  if (!slug) throw new AppError('failed-precondition', 'Pull requests from vBot work with GitHub repositories only');
   return { ctx, run, slug, api: await repositoryApi(ws, slug) };
 }
 
@@ -70,7 +70,7 @@ export async function raisePr(actor: Actor, ws: string, input: { runId: string; 
   const created = await api.call<{ number?: number }>('/pulls', 'POST', { title: input.title, body: input.body, head: run.branch, base: input.base });
   let number = created.status === 201 ? created.data.number : undefined;
   if (!number) {
-    // GitHub answers 422 when one is already open for the branch (raised outside YG): adopt it.
+    // GitHub answers 422 when one is already open for the branch (raised outside vBot): adopt it.
     const open = await api.call<{ number: number }[]>(`/pulls?state=open&head=${encodeURIComponent(`${slug.split('/')[0]}:${run.branch}`)}`);
     number = open.status === 200 ? open.data[0]?.number : undefined;
     if (!number) throw githubError('GitHub didn’t open the pull request', created);
@@ -81,7 +81,7 @@ export async function raisePr(actor: Actor, ws: string, input: { runId: string; 
   return { number: state.number, url: state.url, base: state.base };
 }
 
-/** Which PR the run has: the one YG raised, or one the agent reported for the run's own branch. */
+/** Which PR the run has: the one vBot raised, or one the agent reported for the run's own branch. */
 function prNumber(run: AgentRun): number | null {
   return run.pr?.number ?? (run.prUrl ? prNumberFromUrl(run.prUrl) : null);
 }

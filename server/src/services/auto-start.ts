@@ -24,7 +24,7 @@ const issueDoc = (ws: string, id: string) => db.doc(`workspaces/${ws}/issues/${i
 const FRESH_MS = 10 * 60_000;
 
 export async function setAutoStart(actor: Actor, ws: string, mode: AutoStartMode, agent: AgentKind) {
-  if (actor.token) throw new AppError('permission-denied', 'This needs a signed-in YG session');
+  if (actor.token) throw new AppError('permission-denied', 'This needs a signed-in vBot session');
   await authorize(actor, ws, 'agents.run');
   await db.runTransaction(async (tx) => {
     const old = (await tx.get(prefsRef(ws, actor.uid))).data() as AgentPref | undefined;

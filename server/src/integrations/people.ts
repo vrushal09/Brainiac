@@ -1,8 +1,8 @@
 /**
- * People: which YG member a Linear/Plane person acts as. Matching by email is automatic; explicit links
+ * People: which vBot member a Linear/Plane person acts as. Matching by email is automatic; explicit links
  * (an admin's choice, or a member proving their account by signing in to the provider) override it, so
- * people who use a different email in Linear or Plane still work as themselves in YG: their remote
- * assignments show up in "My issues", their remote comments carry their name, and assigning them in YG
+ * people who use a different email in Linear or Plane still work as themselves in vBot: their remote
+ * assignments show up in "My issues", their remote comments carry their name, and assigning them in vBot
  * assigns their remote account. Explicit links live in server-only `_server/integrationPeople/items`.
  */
 import type { Integration, IntegrationPerson, MyIntegrationAccount, PersonMatch } from '@yg/domain';
@@ -91,8 +91,8 @@ export async function setPerson(
 }
 
 /**
- * Brings existing synced data in line with a new match: the person's remote assignments become YG
- * assignments, and comments they wrote remotely are shown under their YG name. Bounded to 5,000 issues.
+ * Brings existing synced data in line with a new match: the person's remote assignments become vBot
+ * assignments, and comments they wrote remotely are shown under their vBot name. Bounded to 5,000 issues.
  */
 async function applyMatch(ws: string, integration: Integration, remoteUserId: string, uid: string) {
   let updatedIssues = 0;

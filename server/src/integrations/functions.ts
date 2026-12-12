@@ -4,7 +4,7 @@
  *  - `integrationHook`: signed webhook receiver → inbox
  *  - `integrationInbox`: processes webhook deliveries (re-reads the remote item; payloads are only hints)
  *  - `integrationSync`: polls every 5 minutes and retries failed work
- *  - `onIntegrationIssueWritten` / `onIntegrationCommentWritten` / `onIntegrationProjectWritten`: push YG changes out
+ *  - `onIntegrationIssueWritten` / `onIntegrationCommentWritten` / `onIntegrationProjectWritten`: push vBot changes out
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { onCall, onRequest, HttpsError, type Request, type Response } from '../platform/https.js';
@@ -115,7 +115,7 @@ export const integrationHook = onRequest({ region: REGION, maxInstances: 3 }, as
   res.status(200).json({ ok: true });
 });
 
-/** YG's GitHub App webhook: a pull request or its checks changed. */
+/** vBot's GitHub App webhook: a pull request or its checks changed. */
 async function githubHook(req: Request, res: Response) {
   const secret = oauthConfig().github?.webhookSecret;
   const raw = req.rawBody;
@@ -140,8 +140,8 @@ interface GithubDelivery {
 }
 
 /**
- * Linear app-level webhook (configured once on YG's Linear OAuth app). Linear sends every organization that
- * approved the app here; the organization id routes the delivery to the YG integrations connected to it.
+ * Linear app-level webhook (configured once on vBot's Linear OAuth app). Linear sends every organization that
+ * approved the app here; the organization id routes the delivery to the vBot integrations connected to it.
  */
 async function linearAppHook(req: Request, res: Response) {
   const secret = oauthConfig().linear?.webhookSecret;
@@ -160,7 +160,7 @@ async function linearAppHook(req: Request, res: Response) {
   const t = now();
   if (body.type === 'OAuthApp' && body.action === 'revoked') {
     await Promise.all(regs.docs.map((r) => db.doc(`workspaces/${r.get('workspaceId') as string}/integrations/${r.id}`)
-      .update({ status: 'error', lastError: 'YG was removed from Linear — reconnect', updatedAt: t }).catch(() => undefined)));
+      .update({ status: 'error', lastError: 'vBot was removed from Linear — reconnect', updatedAt: t }).catch(() => undefined)));
     res.status(200).json({ ok: true });
     return;
   }

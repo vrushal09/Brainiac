@@ -3,7 +3,7 @@
  * live in functions/src/integrations. See docs/INTEGRATIONS.md.
  *
  * The merge is three-way per field. For every synced issue the server keeps a snapshot of the last values
- * both sides agreed on, in both representations (`local` = YG values, `remote` = provider values). A side
+ * both sides agreed on, in both representations (`local` = vBot values, `remote` = provider values). A side
  * "changed" a field when its current value differs from its half of the snapshot. That makes echoes of our
  * own writes no-ops, survives lossy conversions (Markdown ↔ HTML), and never overwrites a field that only
  * the other side touched.
@@ -27,14 +27,14 @@ export interface Integration {
   provider: IntegrationProvider;
   /** Remote organization / workspace name shown in the UI. */
   name: string;
-  /** The remote account that owns the API key; YG writes appear as this account in the other tool. */
+  /** The remote account that owns the API key; vBot writes appear as this account in the other tool. */
   account: { id: string; name: string; email: string | null };
   /** Plane only: workspace slug and API origin (Plane Cloud or a self-hosted instance). */
   workspaceSlug: string | null;
   baseUrl: string | null;
   status: 'active' | 'error';
   lastError: string | null;
-  /** How YG authenticates: a pasted API key, or "Connect with …" (OAuth; tokens refresh automatically). Absent = key. */
+  /** How vBot authenticates: a pasted API key, or "Connect with …" (OAuth; tokens refresh automatically). Absent = key. */
   auth?: 'key' | 'oauth';
   /** Plane: one workspace-wide webhook. Linear registers one per link (see IntegrationLink.webhook). */
   webhook?: 'active' | 'unavailable';
@@ -72,7 +72,7 @@ export interface IntegrationMigration {
 export const LINK_SCOPES = ['team', 'mine'] as const;
 export type LinkScope = (typeof LINK_SCOPES)[number];
 
-/** One remote team (Linear) or project (Plane) mirrored into one YG team. */
+/** One remote team (Linear) or project (Plane) mirrored into one vBot team. */
 export interface IntegrationLink {
   id: string;
   remoteId: string;
@@ -111,16 +111,16 @@ export interface ExternalRef {
 export interface ExternalCommentRef {
   provider: IntegrationProvider;
   id: string;
-  /** Display name of a remote author who isn't a YG member. */
+  /** Display name of a remote author who isn't a vBot member. */
   authorName: string | null;
   /** Remote author id, so linking that person later re-attributes the comment. */
   authorRemoteId?: string | null;
 }
 
-/** How a remote person is matched to a YG member: same email, set by an admin, or proven by the member signing in. */
+/** How a remote person is matched to a vBot member: same email, set by an admin, or proven by the member signing in. */
 export type PersonMatch = 'email' | 'admin' | 'self';
 
-/** A Linear/Plane person and the YG member they act as (listPeople). */
+/** A Linear/Plane person and the vBot member they act as (listPeople). */
 export interface IntegrationPerson { remoteUserId: string; name: string; email: string | null; uid: string | null; match: PersonMatch | null }
 
 /** One of my linked accounts (myAccounts). */
@@ -175,10 +175,10 @@ export const integrationActionSchema = z.union([
   /** "Connect with Git": GitHub sign-in, then (`?github=<id>`) the repositories to pick from. Needs agents.manage. */
   z.object({ action: z.literal('githubStart'), workspaceId: idSchema }),
   z.object({ action: z.literal('githubRepos'), workspaceId: idSchema, finishId: z.string().regex(/^[A-Za-z0-9_-]{20,128}$/) }),
-  // People: link Linear/Plane accounts (any email) to YG users.
+  // People: link Linear/Plane accounts (any email) to vBot users.
   /** Admin: remote people with who they're matched to. */
   z.object({ action: z.literal('listPeople'), workspaceId: idSchema, integrationId: idSchema }),
-  /** Admin: match a remote person to a YG member (uid), or clear the match (null). */
+  /** Admin: match a remote person to a vBot member (uid), or clear the match (null). */
   z.object({ action: z.literal('setPerson'), workspaceId: idSchema, integrationId: idSchema, remoteUserId: remoteIdSchema, uid: idSchema.nullable() }),
   /** Any member: the workspace's integrations and the accounts linked to me. */
   z.object({ action: z.literal('myAccounts'), workspaceId: idSchema }),
@@ -186,9 +186,9 @@ export const integrationActionSchema = z.union([
   z.object({ action: z.literal('linkMeStart'), workspaceId: idSchema, integrationId: idSchema }),
   z.object({ action: z.literal('unlinkMe'), workspaceId: idSchema, integrationId: idSchema, remoteUserId: remoteIdSchema }),
   // Projects
-  /** Creates this YG project in Linear (Projects tab) and keeps it synced. `teamId` must be a YG team linked to that integration (added to the project). */
+  /** Creates this vBot project in Linear (Projects tab) and keeps it synced. `teamId` must be a vBot team linked to that integration (added to the project). */
   z.object({ action: z.literal('pushProject'), workspaceId: idSchema, projectId: idSchema, integrationId: idSchema, teamId: idSchema }),
-  /** Creates a new Linear team / Plane project and links it to a new YG team. */
+  /** Creates a new Linear team / Plane project and links it to a new vBot team. */
   z.object({
     action: z.literal('createRemoteTeam'), workspaceId: idSchema, integrationId: idSchema, name: z.string().trim().min(1).max(80),
     teamKey: teamKeySchema, private: z.boolean().default(false), scope: z.enum(LINK_SCOPES).default('team'),
@@ -199,7 +199,7 @@ export const integrationActionSchema = z.union([
   z.object({ action: z.literal('oauthFinish'), workspaceId: idSchema, finishId: z.string().regex(/^[A-Za-z0-9_-]{20,128}$/) }),
 ]);
 
-/** Plane OAuth scopes YG requests (Plane Cloud). */
+/** Plane OAuth scopes vBot requests (Plane Cloud). */
 export const PLANE_OAUTH_SCOPES = [
   'profile:read', 'workspaces:read', 'workspaces.members:read', 'projects:read', 'projects:write', 'projects.members:read',
   'projects.states:read', 'projects.labels:read', 'projects.work_items:read', 'projects.work_items:write',
@@ -213,7 +213,7 @@ export function apiKeyHelpUrl(provider: IntegrationProvider): string | null {
 }
 export type IntegrationAction = z.input<typeof integrationActionSchema>;
 
-/** Suggests a free YG team key for a remote key, e.g. "ENG" → "ENG", or "LENG" when ENG is taken. */
+/** Suggests a free vBot team key for a remote key, e.g. "ENG" → "ENG", or "LENG" when ENG is taken. */
 export function suggestTeamKey(remoteKey: string, taken: Iterable<string>, provider: IntegrationProvider): string {
   const used = new Set(taken);
   const base = remoteKey.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, 6);
@@ -231,7 +231,7 @@ export function suggestTeamKey(remoteKey: string, taken: Iterable<string>, provi
 
 export const LINEAR_STATE_TYPES = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'] as const;
 
-/** Linear state types match YG categories. Triage (YG has none) and unknown types fall back to backlog. */
+/** Linear state types match vBot categories. Triage (vBot has none) and unknown types fall back to backlog. */
 export function linearStateCategory(type: string): StatusCategory {
   return type !== 'triage' && (LINEAR_STATE_TYPES as readonly string[]).includes(type) ? (type as StatusCategory) : 'backlog';
 }
@@ -254,13 +254,13 @@ export function localPriorityToPlane(p: Priority): PlanePriority {
   return PLANE_PRIORITY[p] ?? 'none';
 }
 
-/** Linear priorities use YG's scale (0 none, 1 urgent … 4 low); clamp anything unexpected. */
+/** Linear priorities use vBot's scale (0 none, 1 urgent … 4 low); clamp anything unexpected. */
 export function linearPriorityToLocal(p: number | null | undefined): Priority {
   const n = Math.round(Number(p ?? 0));
   return (n >= 0 && n <= 4 ? n : 0) as Priority;
 }
 
-/** Linear estimates are integers; YG allows 0–1000 with decimals. */
+/** Linear estimates are integers; vBot allows 0–1000 with decimals. */
 export function localEstimateToLinear(e: number | null): number | null {
   return e == null ? null : Math.max(0, Math.round(e));
 }
@@ -280,12 +280,12 @@ export function remoteIdOf(linkId: string, localId: string): string | null {
 export const SYNC_FIELDS = [
   'title', 'description', 'status', 'priority', 'assignees', 'labels', 'dueDate', 'startDate', 'estimate', 'parent', 'archived', 'project',
 ] as const;
-/** Fields synced between YG projects and Linear Projects (the Projects tab). */
+/** Fields synced between vBot projects and Linear Projects (the Projects tab). */
 export const PROJECT_SYNC_FIELDS = ['name', 'description', 'projectState', 'lead', 'startDate', 'targetDate', 'teams'] as const;
 export type SyncField = (typeof SYNC_FIELDS)[number] | (typeof PROJECT_SYNC_FIELDS)[number];
 export const SET_FIELDS: ReadonlySet<SyncField> = new Set(['assignees', 'labels', 'teams']);
 
-/** Linear project status types (ProjectStatusType) ↔ YG project states. */
+/** Linear project status types (ProjectStatusType) ↔ vBot project states. */
 export const LINEAR_PROJECT_STATUS_TYPES = ['backlog', 'planned', 'started', 'paused', 'completed', 'canceled'] as const;
 export function linearProjectStateToLocal(type: string): ProjectState {
   switch (type) {
@@ -296,7 +296,7 @@ export function linearProjectStateToLocal(type: string): ProjectState {
     default: return 'planned'; // backlog, planned
   }
 }
-/** Preferred Linear status types for a YG state, best first (Linear may have retired "paused"). */
+/** Preferred Linear status types for a vBot state, best first (Linear may have retired "paused"). */
 export function localProjectStateToLinear(state: ProjectState): string[] {
   switch (state) {
     case 'active': return ['started'];
@@ -459,14 +459,14 @@ export function initialSnapshot(fields: readonly SyncField[], local: FieldValues
   return snap;
 }
 
-/** Comment author line added to comments sent by YG members other than the API key's owner. */
+/** Comment author line added to comments sent by vBot members other than the API key's owner. */
 export function attributedCommentBody(authorName: string | null, body: string): string {
-  return authorName ? `**${authorName.replace(/[*_`[\]]/g, '')}** (via YG):\n\n${body}` : body;
+  return authorName ? `**${authorName.replace(/[*_`[\]]/g, '')}** (via vBot):\n\n${body}` : body;
 }
 
 /**
  * URLs in a Markdown body (links, images, autolinks and bare URLs), de-duplicated, in order. Used to find
- * provider-hosted files to copy into YG.
+ * provider-hosted files to copy into vBot.
  */
 export function extractUrls(md: string, max = 50): string[] {
   const out = new Set<string>();

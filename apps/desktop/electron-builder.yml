@@ -1,6 +1,6 @@
 # Installers for the release workflow (.github/workflows/release.yml), which adds the version and release repository.
 appId: app.web.yg-project-management
-productName: YG
+productName: vBot
 directories:
   output: release
 # main.js is bundled, so there are no node_modules to ship.
@@ -13,8 +13,11 @@ extraResources:
     to: apps/web/dist
     filter: ['**/*', '!**/*.map']
 win:
+  icon: icon.png
+  # the file name stays, so taskbar pins of the installed app keep working
+  executableName: YG
   target: nsis
-  artifactName: YG-${version}-win.${ext}
+  artifactName: vBot-${version}-win.${ext}
 nsis:
   oneClick: true
   perMachine: false

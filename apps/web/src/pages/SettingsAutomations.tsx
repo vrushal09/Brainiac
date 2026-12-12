@@ -383,7 +383,7 @@ function ActionValue({ a, index, statuses, webhooks, onChange }: {
     case 'assign_user': case 'unassign_user': return sel(a.userId, members, (v) => onChange({ ...a, userId: v }));
     case 'set_project': return sel(a.projectId ?? '', [{ value: '', label: 'No project' }, ...ws.projects.map((p) => ({ value: p.id, label: p.name }))], (v) => onChange({ ...a, projectId: v || null }));
     case 'add_comment':
-      return <textarea aria-label={label} maxLength={20000} rows={2} className={cn(inputCls, 'h-auto w-72 py-1')} value={a.body} onChange={(e) => onChange({ ...a, body: e.target.value })} placeholder="Markdown comment, posted as YG Automation" />;
+      return <textarea aria-label={label} maxLength={20000} rows={2} className={cn(inputCls, 'h-auto w-72 py-1')} value={a.body} onChange={(e) => onChange({ ...a, body: e.target.value })} placeholder="Markdown comment, posted as vBot Automation" />;
     case 'notify_users': return <Multi label={label} value={a.userIds} onChange={(v) => onChange({ ...a, userIds: v })} options={members} />;
     case 'send_webhook': return sel(a.webhookId, webhooks.map((h) => ({ value: h.id, label: new URL(h.url).host })), (v) => onChange({ ...a, webhookId: v }));
     case 'start_agent_run': return <AgentDeviceSelect label={label} value={a.deviceId} onChange={(deviceId) => onChange({ ...a, deviceId })} />;

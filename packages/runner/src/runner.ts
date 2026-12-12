@@ -76,7 +76,7 @@ export class Runner {
     return this.agents;
   }
 
-  /** Paradev projects on this machine, so admins can map repositories in YG (refreshed every 5 minutes). */
+  /** Paradev projects on this machine, so admins can map repositories in vBot (refreshed every 5 minutes). */
   private async localProjects(): Promise<LocalProject[]> {
     if (this.projects && this.now() - this.projects.at < 300_000) return this.projects.list;
     let list: LocalProject[] = [];
@@ -114,7 +114,7 @@ export class Runner {
     };
   }
 
-  /** One cycle: check in, stop what YG ended, watch running work, then claim new work while there is capacity. */
+  /** One cycle: check in, stop what vBot ended, watch running work, then claim new work while there is capacity. */
   async tick() {
     const hb = await this.deps.api.heartbeat(await this.describe());
     this.lastHeartbeat = hb;
@@ -123,8 +123,8 @@ export class Runner {
       if (!run) continue;
       this.tracked.delete(stop.runId);
       this.log(stop.cancel
-        ? `${run.identifier}: canceled in YG. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
-        : `${run.identifier}: ${stop.status} in YG, no longer tracking`);
+        ? `${run.identifier}: canceled in vBot. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
+        : `${run.identifier}: ${stop.status} in vBot, no longer tracking`);
     }
     for (const run of [...this.tracked.values()]) await this.watch(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const pick of hb.picks ?? []) await this.answerPick(pick).catch((e: unknown) => this.log(`repository question: ${errorText(e)}`));
@@ -152,7 +152,7 @@ export class Runner {
     return [...this.tracked.values()].some((r) => r.chat);
   }
 
-  /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in YG. */
+  /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in vBot. */
   private async reply(runId: string) {
     const current = this.tracked.get(runId);
     if (current && !current.waiting) return;

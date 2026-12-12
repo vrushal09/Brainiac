@@ -15,7 +15,7 @@ export interface AgentPref {
   updatedAt: number;
 }
 
-/** Automatically started runs that may be waiting per person; beyond it YG asks instead. */
+/** Automatically started runs that may be waiting per person; beyond it vBot asks instead. */
 export const MAX_AUTO_QUEUED = 5;
 /** A task with less description than this gives an agent nothing to work from. */
 export const MIN_AUTO_DESCRIPTION = 20;

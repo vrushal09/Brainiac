@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
 const devPort = Number(process.env.VITE_DEV_PORT) || 5173;
-// Data, actions, files and APIs come from the YG server (`npm run dev` starts both).
+// Data, actions, files and APIs come from the vBot server (`npm run dev` starts both).
 const server = `http://127.0.0.1:${Number(process.env.YG_PORT) || 47100}`;
 const proxy = Object.fromEntries(['/local', '/db', '/callable', '/files', '/api/', '/mcp', '/oauth', '/.well-known', '/hooks'].map((path) => [path, { target: server }]));
 

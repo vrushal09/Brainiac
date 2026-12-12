@@ -41,12 +41,12 @@ export function App() {
   const { user, authReady, setUser } = useSession();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    loadSession().then(setUser, (e: unknown) => setError(e instanceof Error ? e.message : 'Cannot reach the YG server'));
+    loadSession().then(setUser, (e: unknown) => setError(e instanceof Error ? e.message : 'Cannot reach the vBot server'));
   }, [setUser]);
   return (
     <>
       <Toaster position="bottom-right" toastOptions={{ className: '!bg-elevated !text-fg !border-border !text-sm', actionButtonStyle: { background: 'var(--yg-fg)', color: 'var(--yg-bg)' }, descriptionClassName: '!text-fg-muted' }} />
-      {error ? <p role="alert" className="p-6 text-danger">{error}. Is the YG server running?</p> : !authReady || !user ? <Center /> : (
+      {error ? <p role="alert" className="p-6 text-danger">{error}. Is the vBot server running?</p> : !authReady || !user ? <Center /> : (
         <BrowserRouter>
           <Suspense fallback={<Center />}>
             <Routes>

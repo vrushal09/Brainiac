@@ -1,4 +1,4 @@
-/** The connection to the YG server on this PC: who you are, the database and file uploads. */
+/** The connection to the vBot server on this PC: who you are, the database and file uploads. */
 import type { Database } from '@yg/localdb/client';
 
 export interface LocalUser {
@@ -15,7 +15,7 @@ export const auth: { currentUser: (LocalUser & { getIdToken(): Promise<string> }
 /** Reads the session the server gives to its own page. */
 export async function loadSession(): Promise<LocalUser> {
   const res = await fetch('/local/session');
-  if (!res.ok) throw new Error(`The YG server answered ${res.status}`);
+  if (!res.ok) throw new Error(`The vBot server answered ${res.status}`);
   const session = (await res.json()) as { uid: string; email?: string; displayName?: string; photoURL?: string; token: string };
   token = session.token;
   const user = { uid: session.uid, email: session.email ?? null, displayName: session.displayName ?? null, photoURL: session.photoURL ?? null };

@@ -21,7 +21,7 @@ import { Field, inputCls, Spinner } from '@/components/ui/misc';
 import { LinearLogo, PlaneLogo } from '@/components/ui/BrandIcons';
 
 /**
- * Settings → Integrations (admins). Mirrors Linear teams and Plane projects into YG teams with two-way sync
+ * Settings → Integrations (admins). Mirrors Linear teams and Plane projects into vBot teams with two-way sync
  * of issues and comments (docs/INTEGRATIONS.md). Status is read live from the database; actions use the
  * `integrations` callable, which validates keys with the provider and stores them encrypted server-side.
  */
@@ -122,7 +122,7 @@ export function IntegrationSettings() {
   );
 }
 
-/** `github` = where to choose repositories for YG's GitHub App; null = one-click Git isn't set up. */
+/** `github` = where to choose repositories for vBot's GitHub App; null = one-click Git isn't set up. */
 interface OAuthOptions { linear: boolean; plane: boolean; github: string | null }
 const NO_OAUTH: OAuthOptions = { linear: false, plane: false, github: null };
 const PROVIDERS: IntegrationProvider[] = ['plane', 'linear'];
@@ -200,17 +200,17 @@ function KeySteps({ provider }: { provider: IntegrationProvider }) {
       {provider === 'linear' ? (
         <ol className="list-decimal space-y-0.5 pl-5 text-fg-muted">
           <li>Open <a className="text-accent-text underline" href={help!} target="_blank" rel="noopener noreferrer">Linear → Settings → Security &amp; access</a>.</li>
-          <li>Under <b>Personal API keys</b>, click <b>New API key</b>, name it “YG”, and create it.</li>
+          <li>Under <b>Personal API keys</b>, click <b>New API key</b>, name it “vBot”, and create it.</li>
           <li>Copy the key (starts with <code>lin_api_</code>) and paste it below.</li>
         </ol>
       ) : (
         <ol className="list-decimal space-y-0.5 pl-5 text-fg-muted">
           <li>In Plane, open your avatar menu → <b>Profile settings</b> → <b>Personal Access Tokens</b>.</li>
-          <li>Click <b>Add personal access token</b>, name it “YG”, and create it.</li>
+          <li>Click <b>Add personal access token</b>, name it “vBot”, and create it.</li>
           <li>Copy the token and paste it below with your workspace (from your Plane URL).</li>
         </ol>
       )}
-      <p className="mt-2 text-xs text-fg-subtle">The key is checked with {PROVIDER_LABEL[provider]}, stored encrypted, and never shown again. YG&apos;s changes appear in {PROVIDER_LABEL[provider]} as the key&apos;s owner.</p>
+      <p className="mt-2 text-xs text-fg-subtle">The key is checked with {PROVIDER_LABEL[provider]}, stored encrypted, and never shown again. vBot&apos;s changes appear in {PROVIDER_LABEL[provider]} as the key&apos;s owner.</p>
     </div>
   );
 }
@@ -237,7 +237,7 @@ function IntegrationCard({ integration: i, options, pick, onPicked }: { integrat
         <div className="min-w-0 flex-1">
           <p className="font-medium">{PROVIDER_LABEL[i.provider]} · {i.name}</p>
           <p className="text-xs text-fg-subtle">
-            {oauth ? `Connected by ${i.account?.name || 'YG'} · signs in automatically` : `API key of ${i.account?.name || 'unknown user'}`}{i.baseUrl && i.baseUrl !== PLANE_CLOUD_API ? ` · ${i.baseUrl}` : ''}
+            {oauth ? `Connected by ${i.account?.name || 'vBot'} · signs in automatically` : `API key of ${i.account?.name || 'unknown user'}`}{i.baseUrl && i.baseUrl !== PLANE_CLOUD_API ? ` · ${i.baseUrl}` : ''}
           </p>
         </div>
         <span className={cn('rounded-full px-2 py-0.5 text-xs', i.status === 'active' ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger')}>
@@ -252,18 +252,18 @@ function IntegrationCard({ integration: i, options, pick, onPicked }: { integrat
         {canReconnect && (oauth || i.status !== 'active') && <Button size="sm" variant={i.status !== 'active' ? 'primary' : 'ghost'} disabled={busy !== null} onClick={reconnect}>Reconnect</Button>}
         {!oauth && <Button size="icon" variant="ghost" aria-label="Update API key" onClick={() => setRekey(true)}><KeyRound size={14} /></Button>}
         <Button size="icon" variant="ghost" aria-label="Disconnect" title="Disconnect" onClick={() => {
-          if (!confirm(`Disconnect ${PROVIDER_LABEL[i.provider]}? Sync stops and YG's stored access is deleted. Linked YG projects and their issues stay in this workspace.`)) return;
+          if (!confirm(`Disconnect ${PROVIDER_LABEL[i.provider]}? Sync stops and vBot's stored access is deleted. Linked vBot projects and their issues stay in this workspace.`)) return;
           void run('disconnect', () => api.integrations({ action: 'disconnect', ...base }), 'Disconnected');
         }}><Unplug size={14} /></Button>
       </header>
       {i.status !== 'active' && i.lastError && <p className="border-b border-border px-4 py-2 text-sm text-danger">{i.lastError.replace(/[.\s]+$/, '')}. {canReconnect ? 'Reconnect' : 'Update the API key'} to resume syncing.</p>}
       {links.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-fg-muted">No {noun}s linked yet. Link one to import its issues into a new YG team.</p>
+        <p className="px-4 py-4 text-sm text-fg-muted">No {noun}s linked yet. Link one to import its issues into a new vBot team.</p>
       ) : (
         <ul className="divide-y divide-border">
           {links.map((l) => <LinkRow key={l.id} link={l} integration={i} busy={busy === l.id} onSync={() => run(l.id, () => api.integrations({ action: 'sync', ...base, linkId: l.id }), 'Synced')}
             onUnlink={() => {
-              if (!confirm(`Stop syncing ${l.remoteName}? The YG project and its issues stay; changes no longer flow between the two.`)) return;
+              if (!confirm(`Stop syncing ${l.remoteName}? The vBot project and its issues stay; changes no longer flow between the two.`)) return;
               void run(l.id, () => api.integrations({ action: 'unlink', ...base, linkId: l.id }), 'Unlinked');
             }} />)}
         </ul>
@@ -295,7 +295,7 @@ function MigrationPanel({ integration: i, busy, onStart }: { integration: Integr
         <div className="min-w-0 flex-1">
           <p className="font-medium">Import everything</p>
           <p className="text-xs text-fg-subtle">
-            {!m ? 'Copy the full history into YG: archived issues, every comment, relations, links, files and images, milestones, project updates, modules and documents.'
+            {!m ? 'Copy the full history into vBot: archived issues, every comment, relations, links, files and images, milestones, project updates, modules and documents.'
               : running ? `Running: ${MIGRATION_PHASE_LABEL[m.phase]}… (started ${timeAgo(m.startedAt)})`
                 : m.state === 'done' ? `Finished ${m.finishedAt ? timeAgo(m.finishedAt) : ''}` : `Stopped: ${m.lastError ?? 'unknown error'}`}
           </p>
@@ -340,7 +340,7 @@ function LinkRow({ link: l, integration: i, busy, onSync, onUnlink }: { link: In
         <p className="truncate">
           <span className="font-medium">{l.remoteName}</span> <span className="text-fg-subtle">({l.remoteKey})</span>
           <ArrowLeftRight size={12} className="mx-2 inline text-fg-subtle" aria-label="syncs with" />
-          <span className="font-medium">{team ? `${team.name} (${team.key})` : 'YG project'}</span>
+          <span className="font-medium">{team ? `${team.name} (${team.key})` : 'vBot project'}</span>
           {l.scope === 'mine' && <span className="ml-2 rounded bg-surface-2 px-1.5 py-0.5 text-xs text-fg-muted">Only {l.ownerUid === ws.me.userId ? 'my' : `${ws.memberById.get(l.ownerUid ?? '')?.displayName ?? 'one person'}'s`} issues</span>}
         </p>
         <p className="text-xs text-fg-subtle">
@@ -432,8 +432,8 @@ function LinkForm({ integration: i, onDone }: { integration: Integration; onDone
     <fieldset className="space-y-1.5">
       <legend className="mb-1 text-xs font-medium text-fg-muted">Which issues?</legend>
       {([
-        ['team', `Everyone's issues in the ${noun}`, `Organization level: the whole ${noun} is mirrored and every member works on it from YG, in both directions.`],
-        ['mine', 'Only issues assigned to me', `Personal level: just your ${PROVIDER_LABEL[i.provider]} tickets, synced both ways with YG.`],
+        ['team', `Everyone's issues in the ${noun}`, `Organization level: the whole ${noun} is mirrored and every member works on it from vBot, in both directions.`],
+        ['mine', 'Only issues assigned to me', `Personal level: just your ${PROVIDER_LABEL[i.provider]} tickets, synced both ways with vBot.`],
       ] as const).map(([v, label, hint]) => (
         <label key={v} className="flex cursor-pointer gap-2 rounded-md border border-border p-2 text-sm has-[:checked]:border-accent">
           <input type="radio" name="scope" className="mt-0.5 accent-[var(--yg-accent)]" checked={scope === v} onChange={() => setScope(v)} />
@@ -445,7 +445,7 @@ function LinkForm({ integration: i, onDone }: { integration: Integration; onDone
   if (mode === 'new') {
     return (
       <form className="space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <p className="text-sm text-fg-muted">Creates a new {noun} in {PROVIDER_LABEL[i.provider]} ({i.name}) and a YG team synced with it.</p>
+        <p className="text-sm text-fg-muted">Creates a new {noun} in {PROVIDER_LABEL[i.provider]} ({i.name}) and a vBot team synced with it.</p>
         {scopePicker}
         <div className="grid grid-cols-[1fr_8rem] gap-2">
           <Field label="Name"><input autoFocus required className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
@@ -453,7 +453,7 @@ function LinkForm({ integration: i, onDone }: { integration: Integration; onDone
         </div>
         {key && !keyOk && <p className="text-xs text-danger">Use 2–6 uppercase letters or digits not used by another project.</p>}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="accent-[var(--yg-accent)]" checked={priv} onChange={(e) => setPriv(e.target.checked)} />Private in YG (only its members and admins see these issues)
+          <input type="checkbox" className="accent-[var(--yg-accent)]" checked={priv} onChange={(e) => setPriv(e.target.checked)} />Private in vBot (only its members and admins see these issues)
         </label>
         <div className="flex justify-between">
           <Button type="button" variant="ghost" onClick={() => { setMode('existing'); setName(''); setKey(''); }}>Back</Button>
@@ -484,7 +484,7 @@ function LinkForm({ integration: i, onDone }: { integration: Integration; onDone
       {remoteId && (
         <>
           <div className="grid grid-cols-[1fr_8rem] gap-2">
-            <Field label="YG project name"><input required className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
+            <Field label="vBot project name"><input required className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
             <Field label="Project key"><input required className={inputCls} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} maxLength={6} aria-invalid={!keyOk} /></Field>
           </div>
           {!keyOk && <p className="text-xs text-danger">Use 2–6 uppercase letters or digits not used by another project.</p>}
@@ -492,7 +492,7 @@ function LinkForm({ integration: i, onDone }: { integration: Integration; onDone
             <input type="checkbox" className="accent-[var(--yg-accent)]" checked={priv} onChange={(e) => setPriv(e.target.checked)} />Private team (only its members and admins see these issues)
           </label>
           <p className="text-xs text-fg-subtle">
-            YG creates the team with the {noun}&apos;s workflow states and labels, imports its issues{scope === 'mine' ? ' assigned to you' : ''} (except archived ones) with their comments, and keeps them in sync. People are matched by email; others appear by name on comments.
+            vBot creates the team with the {noun}&apos;s workflow states and labels, imports its issues{scope === 'mine' ? ' assigned to you' : ''} (except archived ones) with their comments, and keeps them in sync. People are matched by email; others appear by name on comments.
           </p>
         </>
       )}
@@ -505,7 +505,7 @@ function LinkForm({ integration: i, onDone }: { integration: Integration; onDone
 }
 
 /**
- * Who each Linear/Plane person is in YG. Same-email matches are automatic; admins match the rest (people who
+ * Who each Linear/Plane person is in vBot. Same-email matches are automatic; admins match the rest (people who
  * use another email there). Members can also link themselves under Settings → Linked accounts.
  */
 function PeoplePanel({ integration: i }: { integration: Integration }) {
@@ -551,7 +551,7 @@ function PeoplePanel({ integration: i }: { integration: Integration }) {
               <p className="truncate text-xs text-fg-subtle">{p.email ?? 'no email shared'}{p.match && ` · ${p.match === 'email' ? 'same email' : p.match === 'self' ? 'verified by them' : 'matched by admin'}`}</p>
             </div>
             <select
-              className={cn(inputCls, 'w-48')} aria-label={`YG member for ${p.name}`} disabled={busy !== null}
+              className={cn(inputCls, 'w-48')} aria-label={`vBot member for ${p.name}`} disabled={busy !== null}
               value={p.uid ?? ''} onChange={(e) => void save(p, e.target.value || null)}
             >
               <option value="">Not matched</option>

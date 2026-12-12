@@ -110,7 +110,7 @@ describe('workspace automations', { timeout: 20_000 }, () => {
     const comments = await ref.collection('comments').limit(3).get();
     expect(comments.size).toBe(1);
     expect(comments.docs[0]!.data()).toMatchObject({
-      body: '**Work started**', authorId: AUTOMATION_ACTOR_ID, authorName: 'YG Automation', via: 'automation',
+      body: '**Work started**', authorId: AUTOMATION_ACTOR_ID, authorName: 'vBot Automation', via: 'automation',
     });
     await issueWrite(ws, ref, after, result);
     const activity = await ref.collection('activity').limit(20).get();

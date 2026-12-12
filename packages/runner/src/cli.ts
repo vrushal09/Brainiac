@@ -11,14 +11,14 @@ import { CONFIG_DIR, CONFIG_FILE, loadConfig, saveConfig, validateApiUrl, valida
 import { exec, spawnLogged } from './exec.js';
 import { errorText, Runner, RUNNER_VERSION, STATE_FILE } from './runner.js';
 
-const HELP = `yg-runner ${RUNNER_VERSION} — connects this machine to YG and runs agent work.
+const HELP = `yg-runner ${RUNNER_VERSION} — connects this machine to vBot and runs agent work.
 
 Usage
-  yg-runner connect --url <YG URL> --token <token> [--agent claude|codex]
+  yg-runner connect --url <vBot URL> --token <token> [--agent claude|codex]
                                                            Sign in if needed, connect and keep running
-  yg-runner login --url <YG URL> --token <device token>   Save the device token (Settings → Device settings)
+  yg-runner login --url <vBot URL> --token <device token>   Save the device token (Settings → Device settings)
   yg-runner start [--once]                                 Check in and work on runs until stopped
-  yg-runner status                                         One check-in: what YG sees for this device
+  yg-runner status                                         One check-in: what vBot sees for this device
   yg-runner report --run <id> [options]                    Report progress (used by the agent)
       --status running|review|failed  --message <text>  --pr <url>  --preview <url>
       --summary <text>  --error <text>
@@ -46,7 +46,7 @@ async function main(argv: string[]) {
   }
 }
 
-/** What YG's Connect popup runs: the CLI's own sign-in (when signed out), then this device. */
+/** What vBot's Connect popup runs: the CLI's own sign-in (when signed out), then this device. */
 async function connect(args: string[]) {
   const { values } = parseArgs({ args, options: { url: { type: 'string' }, token: { type: 'string' }, agent: { type: 'string', default: 'claude' } }, strict: true });
   const agent = values.agent as AgentKind;
@@ -71,7 +71,7 @@ async function login(args: string[]) {
   try { existing = await loadConfig(); } catch { /* new */ }
   const config: RunnerConfig = { identities: {}, allowAnyUser: false, pollSeconds: 30, ...existing, apiUrl, token };
   const runner = makeRunner(config);
-  await runner.tick().catch((e: unknown) => { throw new Error(`YG rejected the token or is unreachable: ${errorText(e)}`, { cause: e }); });
+  await runner.tick().catch((e: unknown) => { throw new Error(`vBot rejected the token or is unreachable: ${errorText(e)}`, { cause: e }); });
   await saveConfig(config);
   const device = runner.lastHeartbeat!.device;
   console.log(`Connected as device "${device.name}" (${device.adapter}). Config saved to ${CONFIG_FILE}.`);

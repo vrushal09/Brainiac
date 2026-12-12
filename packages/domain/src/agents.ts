@@ -1,8 +1,8 @@
 /**
- * Agent runs: YG as the control plane for coding agents on registered devices (docs/AGENT_RUNS.md).
+ * Agent runs: vBot as the control plane for coding agents on registered devices (docs/AGENT_RUNS.md).
  *
  *  - A **device** is a machine running `yg-runner`. It authenticates with its own device token, polls
- *    YG (outbound only) and starts work through an adapter (`paradev` or a configured `command`).
+ *    vBot (outbound only) and starts work through an adapter (`paradev` or a configured `command`).
  *  - A **repository** describes a codebase agents work on: URL, branches, conventions, test command,
  *    preview URL pattern. Each device maps the repositories it has checked out (device-specific config).
  *  - An **agent brief** is the structured, agent-ready task spec stored next to an issue.
@@ -216,7 +216,7 @@ export const AI_ACCOUNT_METHODS = ['subscription', 'api_key', 'other'] as const;
 export const MAX_DEVICE_ACCOUNTS = 10;
 
 /**
- * An agent CLI sign-in found on a device. The credentials never leave that machine; YG only learns whose
+ * An agent CLI sign-in found on a device. The credentials never leave that machine; vBot only learns whose
  * sign-in it is. `id` changes when someone else signs in, so a selection never moves to another account.
  */
 export const deviceAccountSchema = z.strictObject({
@@ -408,7 +408,7 @@ export interface AgentRun {
   status: AgentRunStatus;
   attempt: number;
   prUrl: string | null;
-  /** The pull request YG raised or is following. */
+  /** The pull request vBot raised or is following. */
   pr?: RunPullRequest | null;
   /** A second pass over a branch that already has work on it. */
   followUp?: FollowUpKind | null;
@@ -491,7 +491,7 @@ export function renderAgentPrompt(input: {
   const { issue, brief, repo, run } = input;
   const refs = brief.references.map((r) => `- [${r.label.replace(/[[\]]/g, '')}](${r.url})`).join('\n');
   const report = [
-    `If the \`yg-runner\` command is available on this machine, report news to YG with it:`,
+    `If the \`yg-runner\` command is available on this machine, report news to vBot with it:`,
     '',
     '```sh',
     `yg-runner report --run ${run.id} --message "what changed"         # progress note`,
@@ -503,8 +503,8 @@ export function renderAgentPrompt(input: {
   return [
     `# ${issue.identifier}: ${issue.title}`,
     '',
-    `You are working on **${repo.name}** (${repo.repoUrl}) for a task from YG${input.issueUrl ? ` (${input.issueUrl})` : ''}, requested by ${input.requestedBy}.`,
-    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: a person raises the pull request from YG.`,
+    `You are working on **${repo.name}** (${repo.repoUrl}) for a task from vBot${input.issueUrl ? ` (${input.issueUrl})` : ''}, requested by ${input.requestedBy}.`,
+    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: a person raises the pull request from vBot.`,
     run.followUp === 'rebase' ? `This branch already has the work. Rebase it onto \`origin/${run.baseBranch}\`, resolve any conflicts and make sure it still works. Do not add other changes.` : '',
     run.followUp === 'fix' ? `This branch already has the work, but its pull request has failing checks or conflicts with \`${run.baseBranch}\`. Find out why and fix it.` : '',
     '',

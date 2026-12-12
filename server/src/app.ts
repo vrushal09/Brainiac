@@ -1,5 +1,5 @@
 /**
- * The YG server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
+ * The vBot server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
  * It listens on the loopback address only and refuses requests from other web pages.
  */
 import express, { type NextFunction } from 'express';

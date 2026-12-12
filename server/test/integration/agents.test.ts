@@ -98,7 +98,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     await expect(act(member, { action: 'createRepo', workspaceId: ws, repo: { name: 'x', repoUrl: 'https://github.com/a/b' } })).rejects.toThrow(/agents.manage/);
     const { token: pat } = await createApiToken(owner, { workspaceId: ws, name: 'admin', scopes: ['admin'], expiresInDays: null });
     await expect(agentAction({ ...owner, token: { id: 't', workspaceId: ws, scopes: ['admin'], membershipGeneration: 0 } }, { action: 'createDevice', workspaceId: ws, device: { name: 'x' } }))
-      .rejects.toThrow(/signed-in YG session/);
+      .rejects.toThrow(/signed-in vBot session/);
     expect(pat).toMatch(/^ygp_/);
   });
 

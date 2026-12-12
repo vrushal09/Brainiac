@@ -6,7 +6,7 @@ export interface RemoteAccount { id: string; name: string; email: string | null;
 export interface ProviderAuth { token: string; oauth: boolean }
 export const asAuth = (a: string | ProviderAuth): ProviderAuth => (typeof a === 'string' ? { token: a, oauth: false } : a);
 
-/** Who wrote a YG comment, for providers that can show it natively (Linear app actor: "Name (via YG)"). */
+/** Who wrote a vBot comment, for providers that can show it natively (Linear app actor: "Name (via vBot)"). */
 export interface CommentAuthor { name: string; avatarUrl: string | null }
 export interface RemoteTeam { id: string; key: string; name: string }
 export interface RemoteState { id: string; name: string; category: StatusCategory; color: string; position: number }
@@ -32,7 +32,7 @@ export interface RemoteIssue {
   creatorId: string | null;
   createdAt: number;
   updatedAt: number;
-  /** Set when this item was created by YG (Plane `external_id`); maps straight to the local issue id. */
+  /** Set when this item was created by vBot (Plane `external_id`); maps straight to the local issue id. */
   ygIssueId: string | null;
   /** Comments when the provider returns them with the issue; null means "fetch separately". */
   comments: RemoteComment[] | null;
@@ -71,7 +71,7 @@ export interface RemoteLink { url: string; title: string }
 export interface RemoteIssueExtras { remoteIssueId: string; links: RemoteLink[]; files: { url: string; name: string }[]; relations: RemoteRelation[] }
 export interface RemoteMilestone { id: string; name: string; targetDate: string | null; position: number; issueIds: string[] }
 export interface RemoteProjectUpdate { id: string; body: string; health: 'on_track' | 'at_risk' | 'off_track'; authorId: string | null; authorName: string; createdAt: number }
-/** Plane module → YG project. */
+/** Plane module → vBot project. */
 export interface RemoteModule { id: string; name: string; description: string; state: string; startDate: string | null; targetDate: string | null; leadId: string | null; issueIds: string[]; archived: boolean }
 /** `content` is the provider's raw format (Markdown for Linear, HTML for Plane). */
 export interface RemoteDocument { id: string; title: string; content: string; remoteProjectId: string | null; authorId: string | null; createdAt: number; updatedAt: number; archived: boolean }
@@ -89,7 +89,7 @@ export interface MigrationApi {
   /** Linear: workspace-wide (link ignored, called once). Plane: per project. */
   readonly documentScope: 'integration' | 'link';
   listDocuments(link: ProviderLink | null): Promise<RemoteDocument[]>;
-  /** True for URLs of files hosted by the provider (copied into YG). */
+  /** True for URLs of files hosted by the provider (copied into vBot). */
   isFileUrl(url: string): boolean;
   /** Downloads a provider-hosted file with the integration's credentials (≤ 25 MB). */
   download(url: string): Promise<{ bytes: Buffer; name: string | null }>;
@@ -126,7 +126,7 @@ export interface Provider {
   listIssues(link: ProviderLink, since: number, page: string | null): Promise<IssuePage>;
   getIssue(link: ProviderLink, remoteId: string): Promise<RemoteIssue | null>;
   /**
-   * A remote id YG can choose before creating (Linear accepts client UUIDs), or null. The engine stores it
+   * A remote id vBot can choose before creating (Linear accepts client UUIDs), or null. The engine stores it
    * before calling create so a retried create adopts the first attempt instead of duplicating it.
    */
   newRemoteId(): string | null;
@@ -144,7 +144,7 @@ export interface Provider {
   deleteWebhook(id: string): Promise<void>;
   /** Whether webhooks are per link (Linear) or per integration (Plane). */
   readonly webhookScope: 'link' | 'integration';
-  /** True when comments carry the YG author natively (no "**Name** (via YG):" line in the body). */
+  /** True when comments carry the vBot author natively (no "**Name** (via vBot):" line in the body). */
   readonly nativeAttribution: boolean;
   /** Project sync (Linear Projects tab); absent when the provider has no equivalent. */
   readonly projects?: ProjectApi;

@@ -172,7 +172,7 @@ function ReportView({ report }: { report: Report }) {
 }
 
 const SOURCES = [
-  { value: 'csv', label: 'YG or spreadsheet CSV' },
+  { value: 'csv', label: 'vBot or spreadsheet CSV' },
   { value: 'linear', label: 'Linear CSV export' },
   { value: 'jira', label: 'Jira CSV export' },
 ] as const;
@@ -232,7 +232,7 @@ function IssueImport() {
       {source === 'csv' && (
         <label className="mt-3 flex items-center gap-2 text-sm text-fg-muted">
           <input type="checkbox" className="accent-[var(--yg-accent)]" checked={ygExport} onChange={(e) => setYgExport(e.target.checked)} />
-          This file is an unmodified YG export (restore escaped formula cells)
+          This file is an unmodified vBot export (restore escaped formula cells)
         </label>
       )}
       <div className="mt-4 flex gap-2">
@@ -277,7 +277,7 @@ function Restore() {
     <section className={card} aria-labelledby="restore-h">
       <h2 id="restore-h" className="font-medium">Restore a backup</h2>
       <p className="mt-1 text-sm text-fg-muted">
-        Restores a YG backup into a new workspace with you as its only owner. This workspace is not changed. Up to 5,000 records and 16 MB.
+        Restores a vBot backup into a new workspace with you as its only owner. This workspace is not changed. Up to 5,000 records and 16 MB.
       </p>
       <div className="mt-4 space-y-3">
         <FilePicker accept=".json,application/json" file={file} onFile={choose} label="Backup file to restore" />

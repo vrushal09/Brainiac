@@ -113,7 +113,7 @@ async function createIntegration(
   batch.create(secretRef(ref.id), { workspaceId: ws, webhooks: {}, ...secretFields(ref.id) } satisfies StoredSecret);
   batch.create(registry.doc(ref.id), { workspaceId: ws, createdAt: t, ...(auth.oauth && me.orgId ? { linearOrgId: me.orgId } : {}), ...(planeInstallationId ? { planeInstallationId } : {}) });
   await batch.commit();
-  // The person who connected with a key owns that account. One-click connections act as YG itself (an app).
+  // The person who connected with a key owns that account. One-click connections act as vBot itself (an app).
   if (me.id && !auth.oauth) await setPerson(ws, integration, me, actor.uid, 'self').catch(() => undefined);
   if (provider.webhookScope === 'integration') {
     const hookId = await registerWebhook(provider, ws, ref.id, 'workspace', null);
@@ -124,7 +124,7 @@ async function createIntegration(
 }
 
 /**
- * A Plane installation id is enough to get a token for that workspace, so one already used by another YG
+ * A Plane installation id is enough to get a token for that workspace, so one already used by another vBot
  * workspace is only accepted from someone who manages integrations there too.
  */
 async function assertInstallationFree(actor: Actor, ws: string, installationId: string) {
@@ -132,7 +132,7 @@ async function assertInstallationFree(actor: Actor, ws: string, installationId: 
   for (const other of new Set(regs.docs.map((r) => r.get('workspaceId') as string))) {
     if (other === ws) continue;
     await authorize(actor, other, PERMISSION).catch(() => {
-      throw new AppError('permission-denied', 'That Plane workspace is already connected to another YG workspace');
+      throw new AppError('permission-denied', 'That Plane workspace is already connected to another vBot workspace');
     });
   }
 }
@@ -153,7 +153,7 @@ async function finishIdentity(actor: Actor, ws: string, provider: IntegrationPro
   return { linked: { integrationId, provider, name: me.name, email: me.email }, ...r };
 }
 
-/** Creates a YG team linked to a remote team / Plane project, mirrors its states and labels, and starts the import. */
+/** Creates a vBot team linked to a remote team / Plane project, mirrors its states and labels, and starts the import. */
 async function linkRemote(
   actor: Actor, ws: string, loaded: LoadedIntegration, remote: RemoteTeam, input: { teamKey: string; teamName: string; private: boolean; scope?: LinkScope }, importMs: number,
 ): Promise<{ teamId: string; linkId: string; importing: boolean }> {
@@ -193,7 +193,7 @@ async function linkRemote(
       throw toAppError(e, integration.provider);
     }
     if (integration.auth === 'oauth' && integration.provider === 'linear' && oauthConfig().linear?.webhookSecret) {
-      // Linear delivers to YG's app-level webhook for every organization that approved the app.
+      // Linear delivers to vBot's app-level webhook for every organization that approved the app.
       await integrationRef(ws, integration.id).update({ [`links.${linkId}.webhook`]: 'active' });
     } else if (provider.webhookScope === 'link') {
       const hookId = await registerWebhook(provider, ws, integration.id, linkId, link);
@@ -473,7 +473,7 @@ export async function integrationAction(actor: Actor, raw: unknown): Promise<unk
       batch.delete(peopleRef(snap.id));
       batch.delete(cursorRef(snap.id, 'projects'));
       batch.delete(migrations.doc(snap.id));
-      // Synced projects stay in YG as ordinary projects.
+      // Synced projects stay in vBot as ordinary projects.
       const synced = await db.collection(`workspaces/${ws}/projects`).where('external.integrationId', '==', snap.id).limit(400).get();
       for (const p of synced.docs) {
         batch.update(p.ref, { external: null });

@@ -1,19 +1,19 @@
-# YG desktop app (apps/desktop)
+# vBot desktop app (apps/desktop)
 
-An Electron window on the YG web app, plus Claude Code on the same PC. Run it from the repository:
+An Electron window on the vBot web app, plus Claude Code on the same PC. Run it from the repository:
 
 ```bash
 npm install
 npm run desktop   # builds domain, web and desktop, then opens the app
 ```
 
-The app runs the YG server itself on `http://localhost:47100`; data is in `%LOCALAPPDATA%\YG`. No sign-in.
+The app runs the vBot server itself on `http://localhost:47100`; data is in `%LOCALAPPDATA%\YG`. No sign-in.
 
 ## What it does
 
 - **Settings → Integrations → AI integration** (desktop only): one button each for Claude Code and Codex.
   Clicking it signs in with the CLI's own page if needed and makes it the one in use (saved on this PC).
-  How YG uses the chosen provider is still to be decided.
+  How vBot uses the chosen provider is still to be decided.
 - **Work on this with Claude** (issue page, when Claude Code is in use): opens a new session with the issue
   written as the first message. Nothing is sent until you press Send.
 - Session contents stay on the PC.

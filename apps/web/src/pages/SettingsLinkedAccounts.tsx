@@ -13,9 +13,9 @@ import { EmptyState, Spinner } from '@/components/ui/misc';
 const MATCH_LABEL: Record<PersonMatch, string> = { self: 'verified by you', admin: 'matched by an admin', email: 'same email' };
 
 /**
- * Settings → Linked accounts (every member). Link the Linear/Plane accounts you use (any email) to your YG
+ * Settings → Linked accounts (every member). Link the Linear/Plane accounts you use (any email) to your vBot
  * account, so their assignments show as yours and their comments carry your name. Linking signs you
- * in to the provider once to prove the account; YG keeps only who you are, not that sign-in.
+ * in to the provider once to prove the account; vBot keeps only who you are, not that sign-in.
  */
 export function LinkedAccounts() {
   const ws = useWorkspace();

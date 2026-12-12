@@ -21,7 +21,7 @@ const GROUPS: { category: StatusCategory; label: string }[] = [
   { category: 'canceled', label: 'Canceled' },
 ];
 const CATEGORY_COLOR: Record<StatusCategory, string> = {
-  triage: '#F97316', backlog: '#8B8D98', unstarted: '#8B8D98', started: '#EAB308', completed: '#5B5BD6', canceled: '#8B8D98',
+  triage: '#F97316', backlog: '#8B8D98', unstarted: '#8B8D98', started: '#EAB308', completed: '#2567B0', canceled: '#8B8D98',
 };
 type Source = 'all' | 'yg' | IntegrationProvider;
 type Row = DashboardIssue & { ws: DashboardWorkspace };
@@ -129,14 +129,14 @@ export function EverythingPage() {
           {data.map((w) => <button key={w.id} className={chip(wsFilter === w.id)} onClick={() => setWsFilter(w.id)}>{w.name}{w.kind === 'personal' && ' · personal'}</button>)}
           {providers.length > 0 && <span className="mx-1 h-4 border-l border-border" />}
           {providers.length > 0 && (['all', 'yg', ...providers] as Source[]).map((s) => (
-            <button key={s} className={chip(source === s)} onClick={() => setSource(s)}>{s === 'all' ? 'Any source' : s === 'yg' ? 'YG' : PROVIDER_LABEL[s]}</button>
+            <button key={s} className={chip(source === s)} onClick={() => setSource(s)}>{s === 'all' ? 'Any source' : s === 'yg' ? 'vBot' : PROVIDER_LABEL[s]}</button>
           ))}
           {tab === 'issues' && <label className="ml-auto flex items-center gap-2 text-sm text-fg-muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="accent-[var(--yg-accent)]" />Show done</label>}
         </div>
         {data.filter((w) => w.error).map((w) => <p key={w.id} className="mb-2 text-sm text-danger">{w.name}: {w.error}</p>)}
 
         {tab === 'issues' ? (
-          rows.length === 0 ? <EmptyState title="Nothing assigned to you" body="Issues assigned to you in any workspace, including Linear and Plane teams synced into YG, show up here." />
+          rows.length === 0 ? <EmptyState title="Nothing assigned to you" body="Issues assigned to you in any workspace, including Linear and Plane teams synced into vBot, show up here." />
           : layout === 'board' ? <IssueBoardView rows={rows} groups={groups} onStatus={setStatus} onMove={moveToCategory} />
           : groups.map((g) => {
             const list = rows.filter((r) => column(r) === g.category);
@@ -177,7 +177,7 @@ export function EverythingPage() {
             );
           })
         ) : (
-          workspaces.every((w) => !w.projects.some((p) => matchSource(p.provider))) ? <EmptyState title="No projects" body="Projects from every workspace you belong to, including Linear projects synced into YG, show up here." />
+          workspaces.every((w) => !w.projects.some((p) => matchSource(p.provider))) ? <EmptyState title="No projects" body="Projects from every workspace you belong to, including Linear projects synced into vBot, show up here." />
           : layout === 'board' ? <ProjectBoardView projects={workspaces.flatMap((w) => w.projects.filter((p) => matchSource(p.provider)).map((p) => ({ p, w })))} />
           : workspaces.map((w) => {
             const projects = w.projects.filter((p) => matchSource(p.provider));

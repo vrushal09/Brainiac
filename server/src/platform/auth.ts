@@ -1,5 +1,5 @@
 /**
- * Who is using the app. YG runs for one person on one PC: the owner, identified by a secret kept in the data
+ * Who is using the app. vBot runs for one person on one PC: the owner, identified by a secret kept in the data
  * folder that the app's own page reads from this server. Other records exist so tests can act as several people.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';

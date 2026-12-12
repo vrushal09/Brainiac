@@ -25,7 +25,7 @@ export async function mcpHandler(req: Request, res: Response) {
     if (requestOrigin && !allowedOrigins.has(requestOrigin)) throw new AppError('permission-denied', 'Origin is not allowed');
     if ([metadata, `${metadata}/mcp`, `${metadata}/mcp/readonly`].includes(req.path) && req.method === 'GET') {
       res.json({
-        resource: `${origin}${endpoint}`, resource_name: 'YG MCP',
+        resource: `${origin}${endpoint}`, resource_name: 'vBot MCP',
         authorization_servers: [ISSUER],
         // OAuth clients may request these; personal access tokens may also carry `admin`.
         scopes_supported: readOnly ? ['read'] : OAUTH_SCOPES,

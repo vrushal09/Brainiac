@@ -3,7 +3,7 @@
  *
  * - Clients: Client ID Metadata Documents only (https client_id URL, fetched with the SSRF-safe fetcher).
  * - Authorization code + PKCE S256 only; public clients (token_endpoint_auth_method "none").
- * - Consent happens in the web app (/connect) with a signed-in YG user who picks one workspace.
+ * - Consent happens in the web app (/connect) with a signed-in vBot user who picks one workspace.
  * - Tokens are opaque and stored hashed. Access tokens are bound to one resource (RFC 8707 audience):
  *   /mcp or /mcp/readonly. The REST API never accepts them (no token passthrough).
  * - Refresh tokens rotate on every use; presenting an old one revokes the whole grant.
@@ -88,7 +88,7 @@ export async function loadClient(clientId: string, fetchJson: FetchJson = (u) =>
 function errorPage(res: Response, status: number, message: string) {
   res.status(status).set('Content-Type', 'text/html; charset=utf-8')
     .set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
-    .send(`<!doctype html><meta charset="utf-8"><title>Authorization error</title><body style="font:15px system-ui;margin:3rem auto;max-width:32rem"><h1 style="font-size:1.2rem">This app can’t connect to YG</h1><p>${message.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)}</p></body>`);
+    .send(`<!doctype html><meta charset="utf-8"><title>Authorization error</title><body style="font:15px system-ui;margin:3rem auto;max-width:32rem"><h1 style="font-size:1.2rem">This app can’t connect to vBot</h1><p>${message.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`)}</p></body>`);
 }
 
 function redirectWith(res: Response, redirectUri: string, params: Record<string, string | undefined>) {
@@ -144,7 +144,7 @@ export async function authorizeEndpoint(req: Request, res: Response, fetchJson?:
 
 const requestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const webOnly = (actor: Actor) => {
-  if (actor.token || actor.via !== 'web') throw new AppError('permission-denied', 'Sign in to YG in the browser to approve apps');
+  if (actor.token || actor.via !== 'web') throw new AppError('permission-denied', 'Sign in to vBot in the browser to approve apps');
 };
 
 async function pendingRequest(requestId: string) {

@@ -121,7 +121,7 @@ describe('runner cycle', () => {
     expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'failed', error: expect.stringContaining('project not found') }));
   });
 
-  it('finds the pull request in the workspace and stops tracking runs YG ended', async () => {
+  it('finds the pull request in the workspace and stops tracking runs vBot ended', async () => {
     const api = fakeApi([claim()]);
     const exec = fakeExec((file, args) => {
       if (file === 'paradev' && args[1] === 'create') return { code: 0, stdout: '{"id":"w1"}' };

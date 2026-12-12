@@ -317,7 +317,7 @@ function ActivityFeed({ issue }: { issue: Issue }) {
             return (
               <li key={`a${a.id}`} className="flex items-center gap-2 pl-1 text-sm text-fg-muted">
                 <Avatar id={a.actorId} name={who?.displayName ?? '?'} photoURL={who?.photoURL} size={16} />
-                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? (a as { actorName?: string }).actorName ?? (a.via === 'agent' ? 'YG Agent' : 'Automation') : a.via === 'integration' ? providerName(a.actorId) : 'Someone')}</b>{' '}
+                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? (a as { actorName?: string }).actorName ?? (a.via === 'agent' ? 'vBot Agent' : 'Automation') : a.via === 'integration' ? providerName(a.actorId) : 'Someone')}</b>{' '}
                   {a.kind === 'created' ? 'created the issue' : a.kind === 'archived' ? 'archived the issue' : a.kind === 'restored' ? 'restored the issue' : describe(a.field, a.to)}
                   {a.via !== 'web' && a.via !== 'system' && <span className="ml-1 rounded bg-hover px-1 text-xs">via {a.via === 'integration' ? providerName(issue.external?.provider ?? a.actorId) : a.via}</span>}
                 </span>
@@ -334,7 +334,7 @@ function ActivityFeed({ issue }: { issue: Issue }) {
             <li key={`c${c.id}`} className="rounded-lg border border-border bg-elevated p-3">
               <div className="mb-1 flex items-center gap-2 text-sm">
                 <Avatar id={c.authorId} name={who?.displayName ?? '?'} photoURL={who?.photoURL} size={18} />
-                <span className="font-medium">{who?.displayName ?? c.authorName ?? (automated ? 'YG Automation' : 'Former member')}</span>
+                <span className="font-medium">{who?.displayName ?? c.authorName ?? (automated ? 'vBot Automation' : 'Former member')}</span>
                 {automated && <span className="rounded bg-hover px-1 text-xs text-fg-muted">automation</span>}
                 {agent && <span className="rounded bg-hover px-1 text-xs text-fg-muted">agent</span>}
                 {synced && <span className="rounded bg-hover px-1 text-xs text-fg-muted" title={`Synced with ${synced}`}>{synced}</span>}

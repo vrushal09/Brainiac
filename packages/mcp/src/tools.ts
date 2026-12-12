@@ -54,7 +54,7 @@ export const tools: readonly ToolDefinition[] = [
   tool('get_project_progress', 'getProjectProgress'),
   {
     name: 'manage_milestone', inputSchema: manageMilestone, readOnly: false,
-    description: `List, get, create, update, or delete a milestone. Deletion is held until the user approves it under Agent runs in YG; then retry the same call. ${untrustedContent}`,
+    description: `List, get, create, update, or delete a milestone. Deletion is held until the user approves it under Agent runs in vBot; then retry the same call. ${untrustedContent}`,
     async handler(client, args) {
       const { action, milestoneId, limit, confirm, ...fields } = manageMilestone.parse(args);
       const { workspaceId, projectId } = fields;

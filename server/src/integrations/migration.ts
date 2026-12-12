@@ -1,13 +1,13 @@
 /**
- * "Import everything": copies the full history of a Linear/Plane integration into its linked YG teams,
+ * "Import everything": copies the full history of a Linear/Plane integration into its linked vBot teams,
  * on top of the regular two-way sync (which keeps running). Phases, each resumable from a cursor:
  *
  *  issues    every remote issue incl. archived ones, with all comments (regular sync skips archived history)
  *  extras    per-issue links, file attachments (copied) and relations (blocks / duplicates / relates)
  *  files     images and files embedded in descriptions and comments (copied; Markdown keeps the original
  *            URL and the app renders the copy, so nothing is rewritten and nothing echoes back)
- *  projects  Linear: all projects, milestones and project updates; Plane: modules → YG projects
- *  documents Linear documents / Plane pages → YG documents
+ *  projects  Linear: all projects, milestones and project updates; Plane: modules → vBot projects
+ *  documents Linear documents / Plane pages → vBot documents
  *
  * The job lives in `_server/integrationMigrations/items/{integrationId}`; each write re-triggers
  * `integrationMigrate`, which works for a few minutes under a lease and saves its cursor. The 5-minute
@@ -255,7 +255,7 @@ async function phaseProjects(run: Run): Promise<boolean> {
           const issue = db.doc(`workspaces/${run.ws}/issues/${lid}`);
           const cur = (await issue.get()).get('projectId') as string | null;
           if (!cur) await issue.update({ projectId: id, ...sysWrite(integ.provider) });
-          else if (cur !== id) run.skip(`Module ${m.name}`, 'An issue in several modules keeps its first project in YG');
+          else if (cur !== id) run.skip(`Module ${m.name}`, 'An issue in several modules keeps its first project in vBot');
         }
       }
     }
@@ -272,7 +272,7 @@ async function phaseDocuments(run: Run): Promise<boolean> {
       const id = hashId('dc', `${integ.id}:${d.id}`);
       const ref = db.doc(`workspaces/${run.ws}/documents/${id}`);
       const cur = await ref.get();
-      // Re-imports refresh the copy until someone edits it in YG (version > 1).
+      // Re-imports refresh the copy until someone edits it in vBot (version > 1).
       if (cur.exists && ((cur.get('version') as number) > 1 || (cur.get('importedFrom.updatedAt') as number) >= d.updatedAt)) continue;
       let projectId: string | null = null;
       if (d.remoteProjectId) {

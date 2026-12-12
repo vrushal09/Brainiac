@@ -68,7 +68,7 @@ export function ConnectPage() {
                 <p className="truncate text-xs text-fg-muted">Identified by {info.clientHost}</p>
               </div>
             </div>
-            <p className="mb-2 text-sm">It will use YG through MCP as <b>{user.email ?? user.displayName}</b>{info.readOnly ? ', read-only' : ''}, and be able to:</p>
+            <p className="mb-2 text-sm">It will use vBot through MCP as <b>{user.email ?? user.displayName}</b>{info.readOnly ? ', read-only' : ''}, and be able to:</p>
             <ul className="mb-4 space-y-1 text-sm">
               {info.scopes.map((s) => <li key={s} className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-success" />{SCOPE_TEXT[s] ?? s}</li>)}
             </ul>

@@ -155,9 +155,9 @@ describe('webhooks and secrets', () => {
 
 describe('one-click connect (OAuth) credentials', () => {
   const link = { remoteId: 'team-1', remoteKey: 'ENG' };
-  const comment = { id: 'c-9', body: 'On it', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', user: null, botActor: { name: 'YG' } };
+  const comment = { id: 'c-9', body: 'On it', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', user: null, botActor: { name: 'vBot' } };
 
-  it('Linear: OAuth tokens go as Bearer and comments carry the YG author natively', async () => {
+  it('Linear: OAuth tokens go as Bearer and comments carry the vBot author natively', async () => {
     const { http, calls } = recorder(() => ({ json: { data: { commentCreate: { success: true, comment } } } }));
     const p = linearProvider({ token: 'oauth-tok', oauth: true }, http);
     expect(p.nativeAttribution).toBe(true);

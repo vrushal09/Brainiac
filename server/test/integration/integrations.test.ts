@@ -241,9 +241,9 @@ describe('integrations', () => {
     expect(stored.links[linkId]).toMatchObject({ importing: false, lastError: null, teamId });
   });
 
-  it('pushes YG edits, never echoes them back, and keeps remote-only assignees', async () => {
+  it('pushes vBot edits, never echoes them back, and keeps remote-only assignees', async () => {
     const item = [...remote.items.values()].find((i) => i.fields.title === 'Imported bug')!;
-    item.fields.assignees = ['ru-bob', 'ru-ada']; // Ada has no YG account
+    item.fields.assignees = ['ru-bob', 'ru-ada']; // Ada has no vBot account
     item.updatedAt = remote.tick();
     await pullLink(await ctx(), Date.now() + 20_000);
     const local = await localFor(item.id);
@@ -274,31 +274,31 @@ describe('integrations', () => {
     expect(item.fields.dueDate).toBe('2027-01-15'); // the pending local change went out in the same pass
   });
 
-  it('creates remote issues for issues made in YG, without duplicates from concurrent polls', async () => {
-    const issue = await createIssue(owner, ws, { teamId, title: 'Made in YG', description: 'Local body', priority: 2, labelIds: [`${linkId}_lb-bug`] });
+  it('creates remote issues for issues made in vBot, without duplicates from concurrent polls', async () => {
+    const issue = await createIssue(owner, ws, { teamId, title: 'Made in vBot', description: 'Local body', priority: 2, labelIds: [`${linkId}_lb-bug`] });
     await syncIssue(ws, issue.id, { push: true });
     const ext = (await issueDoc(issue.id)).external;
     const item = remote.items.get(ext.id)!;
-    expect(item.fields).toMatchObject({ title: 'Made in YG', description: 'Local body', priority: 2, labels: ['lb-bug'], status: 'st-todo' });
+    expect(item.fields).toMatchObject({ title: 'Made in vBot', description: 'Local body', priority: 2, labels: ['lb-bug'], status: 'st-todo' });
     expect(ext).toMatchObject({ identifier: `ENG-${item.number}`, linkId });
     await pullLink(await ctx(), Date.now() + 20_000);
-    const same = await db.collection(`workspaces/${ws}/issues`).where('teamId', '==', teamId).where('title', '==', 'Made in YG').get();
+    const same = await db.collection(`workspaces/${ws}/issues`).where('teamId', '==', teamId).where('title', '==', 'Made in vBot').get();
     expect(same.size).toBe(1);
   });
 
   it('syncs comments both ways: create, edit, delete', async () => {
-    const issue = (await db.collection(`workspaces/${ws}/issues`).where('title', '==', 'Made in YG').get()).docs[0]!;
+    const issue = (await db.collection(`workspaces/${ws}/issues`).where('title', '==', 'Made in vBot').get()).docs[0]!;
     const item = remote.items.get(issue.get('external').id)!;
     const ref = issue.ref.collection('comments').doc();
     const t = Date.now();
     await ref.set({ id: ref.id, issueId: issue.id, authorId: member.uid, via: 'web', body: 'Hi @[Bob](' + bob.uid + ')', mentions: [bob.uid], reactions: {}, createdAt: t, updatedAt: t, editedAt: null, deletedAt: null });
     await syncIssue(ws, issue.id, { comments: true });
-    expect(item.comments.map((c) => c.body)).toEqual(['**Member** (via YG):\n\nHi @Bob']);
+    expect(item.comments.map((c) => c.body)).toEqual(['**Member** (via vBot):\n\nHi @Bob']);
     expect((await ref.get()).get('external')).toMatchObject({ id: item.comments[0]!.id });
 
     await ref.update({ body: 'Edited locally', editedAt: Date.now() });
     await syncIssue(ws, issue.id, { comments: true });
-    expect(item.comments[0]!.body).toBe('**Member** (via YG):\n\nEdited locally');
+    expect(item.comments[0]!.body).toBe('**Member** (via vBot):\n\nEdited locally');
 
     item.comments.push({ id: randomUUID(), body: 'Reply from remote', authorId: 'ru-ada', authorName: 'Ada Remote', createdAt: remote.tick(), updatedAt: remote.clock });
     await pullRemoteIssueById(await ctx(), item.id); // what a webhook delivery does
@@ -309,13 +309,13 @@ describe('integrations', () => {
     const deleted = (await comments(issue.id)).find((c) => c.body === 'Reply from remote')!;
     expect(deleted.deletedAt).toEqual(expect.any(Number));
 
-    await ref.update({ deletedAt: Date.now() }); // deleted in YG
+    await ref.update({ deletedAt: Date.now() }); // deleted in vBot
     await syncIssue(ws, issue.id, { comments: true });
     expect(item.comments).toEqual([]);
   });
 
   it('resolves true conflicts by recency and archives issues deleted remotely', async () => {
-    const issue = (await db.collection(`workspaces/${ws}/issues`).where('title', '==', 'Made in YG').get()).docs[0]!;
+    const issue = (await db.collection(`workspaces/${ws}/issues`).where('title', '==', 'Made in vBot').get()).docs[0]!;
     const item = remote.items.get(issue.get('external').id)!;
     remote.clock = Date.now() + 60_000; // the remote edit is newer
     remote.edit(item.id, { title: 'Remote wins' });
@@ -367,7 +367,7 @@ describe('integrations', () => {
     expect((await issueDoc(local.id)).assigneeIds).toEqual([member.uid]);
     expect((await comments(local.id)).at(-1)).toMatchObject({ authorId: member.uid, authorName: null });
 
-    // Re-attribution is local only (no echo), and assigning in YG now assigns Ada's remote account.
+    // Re-attribution is local only (no echo), and assigning in vBot now assigns Ada's remote account.
     remote.calls = [];
     await syncIssue(ws, local.id, { push: true });
     expect(remote.calls.filter((c) => c === 'updateIssue')).toEqual([]);
@@ -404,7 +404,7 @@ describe('integrations', () => {
     const local = projects.docs[0]!;
     expect(local.data()).toMatchObject({ state: 'active', leadId: bob.uid, teamIds: [teamId], targetDate: '2026-09-30', private: false, external: { id: rp.id } });
 
-    // Issues follow their project, including one in a project YG hasn't imported yet.
+    // Issues follow their project, including one in a project vBot hasn't imported yet.
     const inP = remote.add({ title: 'In project', project: rp.id });
     await pullRemoteIssueById(await ctx(), inP.id);
     expect((await localFor(inP.id)).get('projectId')).toBe(local.id);
@@ -414,7 +414,7 @@ describe('integrations', () => {
     const laterLocal = (await db.collection(`workspaces/${ws}/projects`).where('external.id', '==', later.id).get()).docs[0]!;
     expect((await localFor(inLater.id)).get('projectId')).toBe(laterLocal.id);
 
-    // YG edits push only what changed, and never echo.
+    // vBot edits push only what changed, and never echo.
     await local.ref.update({ name: 'Q3 launch (beta)', state: 'paused', updatedAt: Date.now() });
     remote.calls = [];
     await syncProject(await pctx(), local.id);
@@ -432,13 +432,13 @@ describe('integrations', () => {
     expect((await local.ref.get()).get('targetDate')).toBe('2026-10-15');
     expect(remote.calls.filter((c) => c.startsWith('updateProject'))).toEqual([]);
 
-    // A project made in YG is created in Linear on request (members can do it), then issues moved in follow.
+    // A project made in vBot is created in Linear on request (members can do it), then issues moved in follow.
     const mine = db.collection(`workspaces/${ws}/projects`).doc();
     const t = Date.now();
-    await mine.set({ id: mine.id, name: 'Made in YG', key: null, description: 'Plan', icon: null, color: '#6366F1', state: 'planned', health: 'none', leadId: member.uid, memberIds: [member.uid], teamIds: [], startDate: null, targetDate: null, private: false, issueCount: 0, completedIssueCount: 0, createdAt: t, updatedAt: t, archivedAt: null });
+    await mine.set({ id: mine.id, name: 'Made in vBot', key: null, description: 'Plan', icon: null, color: '#6366F1', state: 'planned', health: 'none', leadId: member.uid, memberIds: [member.uid], teamIds: [], startDate: null, targetDate: null, private: false, issueCount: 0, completedIssueCount: 0, createdAt: t, updatedAt: t, archivedAt: null });
     await expect(integrationAction(member, { action: 'pushProject', workspaceId: ws, projectId: mine.id, integrationId, teamId: 'nope' })).rejects.toMatchObject({ code: 'not-found' });
     const { external } = await integrationAction(member, { action: 'pushProject', workspaceId: ws, projectId: mine.id, integrationId, teamId }) as { external: { id: string; url: string } };
-    expect(remote.projects.get(external.id)!.fields).toMatchObject({ name: 'Made in YG', description: 'Plan', teams: ['team-eng'], lead: null });
+    expect(remote.projects.get(external.id)!.fields).toMatchObject({ name: 'Made in vBot', description: 'Plan', teams: ['team-eng'], lead: null });
     expect((await mine.get()).data()).toMatchObject({ teamIds: [teamId], external: { id: external.id, url: expect.stringContaining(external.id) } });
     await expect(integrationAction(member, { action: 'pushProject', workspaceId: ws, projectId: mine.id, integrationId, teamId })).rejects.toMatchObject({ code: 'already-exists' });
     const moved = await localFor(inP.id);
@@ -486,7 +486,7 @@ describe('integrations', () => {
     await integrationAction(owner, { action: 'unlink', workspaceId: ws, integrationId, linkId: r.linkId });
   });
 
-  it('unlinking stops sync and leaves the YG team and issues in place', async () => {
+  it('unlinking stops sync and leaves the vBot team and issues in place', async () => {
     await integrationAction(owner, { action: 'unlink', workspaceId: ws, integrationId, linkId });
     const team = (await db.doc(`workspaces/${ws}/teams/${teamId}`).get()).data()!;
     expect(team.integration).toBeUndefined();

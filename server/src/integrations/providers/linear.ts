@@ -1,6 +1,6 @@
 /**
  * Linear adapter (GraphQL, personal API key). Descriptions and comments are Markdown on both sides.
- * Issue and comment ids are chosen by YG before creation (Linear accepts a client UUID), so a create that
+ * Issue and comment ids are chosen by vBot before creation (Linear accepts a client UUID), so a create that
  * times out can be retried without duplicates and a concurrent poll can never import our own write twice.
  */
 import { randomUUID } from 'node:crypto';
@@ -8,9 +8,9 @@ import { linearPriorityToLocal, linearStateCategory, localEstimateToLinear, type
 import { downloadName, publicDownload, type Downloader, type Http } from '../http.js';
 import { asAuth, ProviderError, type CommentAuthor, type IssuePage, type Provider, type ProviderAuth, type ProviderLink, type RemoteComment, type RemoteIssue, type RemoteProject, type RemoteRelationType } from './types.js';
 
-/** Linear shows these as "Name (via YG)" on comments made with an app-actor OAuth token. */
+/** Linear shows these as "Name (via vBot)" on comments made with an app-actor OAuth token. */
 function attribution(a: CommentAuthor): { createAsUser: string; displayIconUrl?: string } {
-  const name = a.name.trim().slice(0, 80) || 'YG user';
+  const name = a.name.trim().slice(0, 80) || 'vBot user';
   return a.avatarUrl && /^https:\/\//i.test(a.avatarUrl) ? { createAsUser: name, displayIconUrl: a.avatarUrl } : { createAsUser: name };
 }
 

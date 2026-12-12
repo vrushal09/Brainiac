@@ -89,7 +89,7 @@ describe('three-way sync merge', () => {
     expect(planOutbound(fields, { ...local, project: null }, pulled.snapshot, mapper).patch).toEqual({ project: null });
   });
 
-  it('maps Linear project statuses to YG project states and back', () => {
+  it('maps Linear project statuses to vBot project states and back', () => {
     expect(['backlog', 'planned', 'started', 'paused', 'completed', 'canceled', 'weird'].map(linearProjectStateToLocal))
       .toEqual(['planned', 'planned', 'active', 'paused', 'completed', 'canceled', 'planned']);
     for (const s of ['planned', 'active', 'paused', 'completed', 'canceled'] as const) expect(linearProjectStateToLocal(localProjectStateToLinear(s)[0]!)).toBe(s);

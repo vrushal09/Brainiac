@@ -12,7 +12,7 @@ if (!apiUrl || !token) {
     const client = createHttpClient(apiUrl, token);
     serveStdio(() => createYgServer(client));
   } catch (error) {
-    console.error(error instanceof Error ? error.message : 'Could not start YG MCP');
+    console.error(error instanceof Error ? error.message : 'Could not start vBot MCP');
     process.exitCode = 1;
   }
 }

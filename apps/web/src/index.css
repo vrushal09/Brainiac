@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
-/* ===== YG design system =====
- * Original palette: graphite neutrals + "YG violet" accent. Compact by default.
+/* ===== vBot design system =====
+ * Original palette: graphite neutrals + "vBot ocean" accent. Compact by default.
  * Semantic tokens only — components never use raw palette values.
  */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -64,15 +64,15 @@
   --yg-fg: #17171c;
   --yg-fg-muted: #5d5d6b;
   --yg-fg-subtle: #6b6b77; /* ≥4.5:1 on bg, bg-subtle, hover (WCAG AA) */
-  --yg-accent: #5b5bd6;
+  --yg-accent: #2567b0;
   --yg-accent-fg: #ffffff;
-  --yg-accent-soft: #ededfc;
-  --yg-accent-text: #5252cc; /* accent-colored text: ≥4.5:1 on bg and accent-soft */
+  --yg-accent-soft: #e7f0fa;
+  --yg-accent-text: #1f5c9f; /* accent-colored text: ≥4.5:1 on bg and accent-soft */
   --yg-danger: #c92f35; /* text on white/panel: ≥ 4.98:1 */
   --yg-danger-fill: #c92f35; /* behind white text: 5.3:1 */
   --yg-success: #1f7a50; /* ≥4.5:1 as text, incl. on success/10 */
   --yg-warning: #d6890b;
-  --yg-ring: #8d8de8;
+  --yg-ring: #6ea3da;
   --yg-selection: rgb(91 91 214 / 0.24);
   --yg-scrollbar: #d3d3da;
   --yg-drop: rgb(91 91 214 / 0.06);
@@ -92,15 +92,15 @@
   --yg-fg: #ededed;
   --yg-fg-muted: #a3a3a3;
   --yg-fg-subtle: #8c8c8c; /* ≥4.5:1 on all dark surfaces */
-  --yg-accent: #6363e0; /* fills behind white text: 4.8:1 */
+  --yg-accent: #2d72bd; /* fills behind white text: 4.8:1 */
   --yg-accent-fg: #ffffff;
-  --yg-accent-soft: #1e1e40;
-  --yg-accent-text: #8b8bf3; /* ≥4.5:1 on dark surfaces and accent-soft */
+  --yg-accent-soft: #15273c;
+  --yg-accent-text: #7cb4ea; /* ≥4.5:1 on dark surfaces and accent-soft */
   --yg-danger: #ec5d5e; /* text on dark surfaces: ≥ 5.1:1 */
   --yg-danger-fill: #c92f35; /* behind white text: 5.3:1 */
   --yg-success: #3dd68c;
   --yg-warning: #f1a10d;
-  --yg-ring: #6262d9;
+  --yg-ring: #3f7fc2;
   --yg-selection: rgb(122 122 240 / 0.38);
   --yg-scrollbar: #333333;
   --yg-drop: rgb(122 122 240 / 0.07);

@@ -2,7 +2,7 @@
  * Agent-initiated actions that need an independent human approval (YG-14). A model connected over
  * MCP can be steered by untrusted content it reads, so a model-supplied `confirm: true` is not
  * consent. These operations are held until the token's user approves the exact change from a
- * signed-in YG session.
+ * signed-in vBot session.
  */
 export const APPROVAL_TTL_MS = 10 * 60_000;
 

@@ -17,7 +17,7 @@ interface GithubRepo { fullName: string; url: string; defaultBranch: string; pri
 
 /**
  * Settings → Integrations: the repositories coding agents work on. Devices map them to checkouts.
- * `github`: link to choose repositories for YG's GitHub App; null = not set up; undefined = still checking.
+ * `github`: link to choose repositories for vBot's GitHub App; null = not set up; undefined = still checking.
  */
 export function RepositorySettings({ github }: { github: string | null | undefined }) {
   const ws = useWorkspace();

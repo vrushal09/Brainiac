@@ -112,7 +112,7 @@ describe('assigned task starts an agent', () => {
     const claim = await runner<ClaimedRun>(s.token, 'claim');
     expect(claim.run).toMatchObject({ id: run!.id, own: true });
     expect(claim.mapping.path).toBeNull();
-    expect(claim.prompt).toContain('a person raises the pull request from YG');
+    expect(claim.prompt).toContain('a person raises the pull request from vBot');
   });
 
   it('asks first when told to, and skips tasks with nothing to work from', async () => {

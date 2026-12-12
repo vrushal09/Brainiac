@@ -45,5 +45,5 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         working-directory: apps/desktop/release
         run: >
-          gh release create "v$VERSION" YG-*.exe YG-*.exe.blockmap latest.yml --repo "$GITHUB_REPOSITORY"
-          --target "$GITHUB_SHA" --latest --title "YG $VERSION" --notes "Commit $GITHUB_SHA"
+          gh release create "v$VERSION" vBot-*.exe vBot-*.exe.blockmap latest.yml --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA" --latest --title "vBot $VERSION" --notes "Commit $GITHUB_SHA"

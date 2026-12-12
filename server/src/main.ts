@@ -7,4 +7,4 @@ import { startServer } from './app.js';
 const dev = process.argv.includes('--dev');
 const webDir = dev ? undefined : join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'apps', 'web', 'dist');
 const server = await startServer({ webDir });
-console.log(`YG is running at ${server.origin} (data in ${dataDir()})`);
+console.log(`vBot is running at ${server.origin} (data in ${dataDir()})`);

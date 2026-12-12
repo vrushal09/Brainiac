@@ -1,5 +1,5 @@
 /**
- * "Connect with Git": the repositories the signed-in person can see through YG's GitHub App. The app only needs
+ * "Connect with Git": the repositories the signed-in person can see through vBot's GitHub App. The app only needs
  * read access to repository metadata; the user token is used for this one listing and then dropped.
  *
  * Raising and merging pull requests uses the app's own short-lived installation tokens, limited to one
@@ -26,7 +26,7 @@ export async function listGithubRepos(token: string): Promise<SharedRepo[]> {
   const get = async <T>(path: string): Promise<T> => {
     const res = await httpImpl({
       url: `https://api.github.com${path}`, method: 'GET',
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'YG' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vBot' },
     });
     if (res.status >= 400) throw new AppError('failed-precondition', `GitHub didn't share your repositories (${res.status})`);
     return JSON.parse(res.text) as T;
@@ -83,14 +83,14 @@ export async function repositoryApi(ws: string, slug: string): Promise<GithubApi
     throw new AppError('failed-precondition', 'Connect this repository with GitHub (Settings → Integrations) to raise pull requests');
   }
   const headers = (token: string) => ({
-    Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'YG', 'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vBot', 'Content-Type': 'application/json',
   });
   const minted = await httpImpl({
     url: `https://api.github.com/app/installations/${Number(grant.get('installationId'))}/access_tokens`, method: 'POST', headers: headers(appJwt()),
     body: JSON.stringify({ repositories: [slug.split('/')[1]], permissions: { contents: 'write', pull_requests: 'write', checks: 'read', statuses: 'read' } }),
   });
   const token = minted.status < 300 ? (JSON.parse(minted.text) as { token?: string }).token : undefined;
-  if (!token) throw new AppError('failed-precondition', 'GitHub refused access to this repository. Approve the new permissions for YG’s GitHub App, then connect it again.');
+  if (!token) throw new AppError('failed-precondition', 'GitHub refused access to this repository. Approve the new permissions for vBot’s GitHub App, then connect it again.');
   return {
     slug,
     async call<T>(path: string, method: HttpRequest['method'] | 'PUT' = 'GET', body?: unknown) {

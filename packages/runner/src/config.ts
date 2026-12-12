@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-/** Per-developer settings on this device. Keys are YG account emails (lowercase). */
+/** Per-developer settings on this device. Keys are vBot account emails (lowercase). */
 export interface Identity {
   /** Name of an environment variable holding that developer's Paradev API key (sk_live_…). */
   paradevApiKeyEnv?: string;
@@ -12,7 +12,7 @@ export interface Identity {
 }
 
 export interface RunnerConfig {
-  /** YG origin, e.g. http://localhost:47100 (plain http only for localhost). */
+  /** vBot origin, e.g. http://localhost:47100 (plain http only for localhost). */
   apiUrl: string;
   /** Device token from Settings → Device settings (`ygd_…`). */
   token: string;
@@ -48,7 +48,7 @@ export function validateApiUrl(value: string): string {
 }
 
 export function validateToken(value: string): string {
-  if (!/^ygd_[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{20,100}$/.test(value)) throw new Error('That is not a YG device token (ygd_…)');
+  if (!/^ygd_[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{20,100}$/.test(value)) throw new Error('That is not a vBot device token (ygd_…)');
   return value;
 }
 
@@ -57,7 +57,7 @@ export async function loadConfig(file = CONFIG_FILE): Promise<RunnerConfig> {
   try {
     raw = await readFile(file, 'utf8');
   } catch {
-    throw new Error(`No runner config at ${file}. Run: yg-runner login --url <YG URL> --token <device token>`);
+    throw new Error(`No runner config at ${file}. Run: yg-runner login --url <vBot URL> --token <device token>`);
   }
   const parsed = JSON.parse(raw) as Partial<RunnerConfig>;
   return {
