@@ -1,6 +1,7 @@
 /** Server-side access to the local database: references, queries, batches and transactions. */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { backupDatabase } from './backup.js';
 import { DbError, Engine, splitPath, type Read, type Rec, type Write } from './engine.js';
 import {
   autoId, clone, emptyQuery, type FieldPath, fieldName, orderOf, readField, Timestamp, updateFields,
@@ -171,8 +172,22 @@ export class LocalDatabase {
 
 let shared: LocalDatabase | null = null;
 
+/** Backs up now if today has no copy, and keeps checking while the app stays open. */
+function keepBackups(file: string) {
+  if (file === ':memory:') return;
+  const run = () => {
+    try { backupDatabase(file); } catch (error) { console.error('Database backup failed:', error); }
+  };
+  run();
+  setInterval(run, 60 * 60_000).unref();
+}
+
 /** The one database of this process, opened on first use. */
 export function getDatabase(): LocalDatabase {
-  shared ??= new LocalDatabase(new Engine(process.env.YG_DB_FILE ?? join(dataDir(), 'yg.db')));
+  if (!shared) {
+    const file = process.env.YG_DB_FILE ?? join(dataDir(), 'yg.db');
+    shared = new LocalDatabase(new Engine(file));
+    keepBackups(file);
+  }
   return shared;
 }

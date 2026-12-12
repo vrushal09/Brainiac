@@ -24,6 +24,7 @@ CLAUDE.md is a pointer to this file; keep a single source of truth here.
 6. Queries have a limit or a bounded filter.
 7. Business logic goes in `packages/domain` with unit tests.
 8. TypeScript strict, pinned TS ~6.0.
+9. **Never lose the user's data.** A change to storage, the data folder or a replacement of the app carries existing data over (uploads included) before the old copy goes. Daily backups: `packages/localdb/src/backup.ts`.
 
 ## Commands
 ```bash
