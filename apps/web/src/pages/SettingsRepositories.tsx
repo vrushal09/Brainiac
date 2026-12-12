@@ -20,19 +20,39 @@ export function RepositorySettings() {
   /** undefined = still checking. */
   const [login, setLogin] = useState<string | null | undefined>(undefined);
   const [connecting, setConnecting] = useState(false);
+  const [signIn, setSignIn] = useState<{ code: string; url: string } | null>(null);
   const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     api.github({ action: 'status', workspaceId }).then((s) => setLogin((s as { login: string | null }).login)).catch(() => setLogin(null));
   }, [workspaceId]);
 
+  const done = (name: string) => {
+    setSignIn(null);
+    setLogin(name);
+    toast.success(`Connected to GitHub as ${name}`);
+    setPicking(true);
+  };
+
+  // While the sign-in is open in the browser.
+  useEffect(() => {
+    if (!signIn) return;
+    const timer = setInterval(() => {
+      api.github({ action: 'status', workspaceId }).then((s) => { const name = (s as { login: string | null }).login; if (name) done(name); }).catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signIn]);
+
   const connect = async () => {
     setConnecting(true);
     try {
-      const r = await api.github({ action: 'connect', workspaceId }) as { login: string };
-      setLogin(r.login);
-      toast.success(`Connected to GitHub as ${r.login}`);
-      setPicking(true);
+      const r = await api.github({ action: 'connect', workspaceId }) as { login: string } | { login: null; code: string; url: string };
+      if (r.login !== null) { done(r.login); return; }
+      // Signed out: GitHub asks for this code in the browser.
+      void navigator.clipboard.writeText(r.code).catch(() => undefined);
+      window.open(r.url, '_blank', 'noopener');
+      setSignIn(r);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -87,6 +107,16 @@ export function RepositorySettings() {
       </section>
       <button type="button" className="mt-1.5 block text-xs text-fg-subtle underline hover:text-fg" onClick={() => setEditingRepo('new')}>Add a repository by URL</button>
 
+      {signIn && (
+        <Dialog open onOpenChange={(o) => !o && setSignIn(null)} title="Sign in to GitHub">
+          <div className="space-y-3 p-4 text-sm">
+            <p>Paste this code on the GitHub page that just opened (it is already copied):</p>
+            <p className="select-all text-center font-mono text-2xl font-semibold tracking-widest">{signIn.code}</p>
+            <p className="text-center"><a className="underline" href={signIn.url} target="_blank" rel="noopener noreferrer">{signIn.url}</a></p>
+            <p className="flex items-center gap-2 text-fg-muted"><Spinner />Waiting for you to approve it…</p>
+          </div>
+        </Dialog>
+      )}
       {picking && <RepoPicker known={repos.data.map((r) => r.repoUrl)} onClose={() => setPicking(false)} />}
       {editingRepo && <RepoDialog repo={editingRepo === 'new' ? null : editingRepo} onClose={() => setEditingRepo(null)} />}
     </>

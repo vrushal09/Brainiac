@@ -51,7 +51,7 @@ beforeAll(async () => {
   other = { uid: x!.uid, email: x!.email!, via: 'web' };
 });
 beforeEach(() => { gh.calls = []; gh.pr = null; gh.check = 'success'; gh.signedIn = true; });
-setGithubCliForTests(async () => (gh.signedIn ? 'gho_test' : null));
+setGithubCliForTests(async () => (gh.signedIn ? 'gho_test' : null), async () => ({ code: 'ABCD-1234', url: 'https://github.com/login/device' }));
 
 const act = <T>(actor: Actor, input: unknown) => agentAction(actor, input) as Promise<T>;
 
@@ -192,7 +192,8 @@ describe('raise and merge', () => {
     await expect(s.raise(member)).rejects.toThrow(/Connect GitHub first/);
     expect(gh.calls).toHaveLength(0);
     gh.signedIn = false;
-    await expect(connectGithub(s.ws)).rejects.toThrow(/gh auth login/);
+    expect(await connectGithub(s.ws)).toMatchObject({ login: null, code: 'ABCD-1234' });
+    await expect(s.raise(member)).rejects.toThrow(/signed out/);
     gh.signedIn = true;
     expect(await connectGithub(s.ws)).toEqual({ login: 'mia' });
     expect(JSON.stringify((await db.doc(`_server/github/items/${s.ws}`).get()).data())).not.toContain('gho_test');

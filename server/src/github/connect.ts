@@ -2,7 +2,7 @@
  * GitHub access through the GitHub CLI signed in on this PC (`gh auth login` is GitHub's own OAuth sign-in).
  * vBot stores no token: it asks the CLI for it when needed, for workspaces that chose to connect.
  */
-import { execFile } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { db } from '../core/admin.js';
 import { AppError } from '../core/errors.js';
 import { githubHeaders, githubHttp } from './http.js';
@@ -12,20 +12,45 @@ export type CliToken = () => Promise<string | null>;
 const ghToken: CliToken = () => new Promise((resolve) => {
   execFile('gh', ['auth', 'token', '--hostname', 'github.com'], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve((!error && stdout.trim()) || null));
 });
+
+/** Starts the CLI's own browser sign-in and returns the one-time code to approve on github.com. */
+export type CliSignIn = () => Promise<{ code: string; url: string }>;
+const NO_CLI = 'Install the GitHub CLI (cli.github.com), then connect again';
+let signingIn: ChildProcess | null = null;
+const ghSignIn: CliSignIn = () => new Promise((resolve, reject) => {
+  signingIn?.kill();
+  const child = spawn('gh', ['auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  signingIn = child;
+  let output = '';
+  const read = (chunk: Buffer) => {
+    output += chunk.toString('utf8');
+    const code = /one-time code: ([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(output)?.[1];
+    const url = /https:\/\/github\.com\/login\/device/.exec(output)?.[0];
+    if (code && url) resolve({ code, url });
+  };
+  child.stdout.on('data', read);
+  child.stderr.on('data', read);
+  child.on('error', () => reject(new AppError('failed-precondition', NO_CLI)));
+  child.on('exit', () => reject(new AppError('failed-precondition', 'The GitHub sign-in stopped. Try connecting again.')));
+  // The code is valid for 15 minutes.
+  setTimeout(() => child.kill(), 15 * 60_000).unref();
+});
+
 let cliToken = ghToken;
+let cliSignIn = ghSignIn;
 /** Test hook. */
-export function setGithubCliForTests(t: CliToken) { cliToken = t; }
+export function setGithubCliForTests(token: CliToken, signIn: CliSignIn) { cliToken = token; cliSignIn = signIn; }
 
 /** `_server/github/items/{ws}`: not readable by the page. */
 const ref = (ws: string) => db.doc(`_server/github/items/${ws}`);
 const connected = async (ws: string) => (await ref(ws).get()).get('connected') === true;
 
-const SIGN_IN = 'Sign in to the GitHub CLI on this PC first: run “gh auth login”';
+const SIGN_IN = 'The GitHub CLI is signed out. Connect GitHub again (Settings → Integrations)';
 
 async function login(token: string): Promise<string> {
   const res = await githubHttp({ url: 'https://api.github.com/user', method: 'GET', headers: githubHeaders(token) });
   const name = res.status < 300 ? (JSON.parse(res.text) as { login?: string }).login : undefined;
-  if (!name) throw new AppError('failed-precondition', 'GitHub refused the CLI’s sign-in. Run “gh auth login” again.');
+  if (!name) throw new AppError('failed-precondition', 'GitHub refused the CLI’s sign-in. Run “gh auth login”, then connect again.');
   return name;
 }
 
@@ -35,12 +60,12 @@ export async function githubStatus(ws: string): Promise<{ login: string | null }
   return { login: token ? await login(token).catch(() => null) : null };
 }
 
-export async function connectGithub(ws: string): Promise<{ login: string }> {
+/** Connected at once when the CLI is already signed in; otherwise returns the code of a new sign-in. */
+export async function connectGithub(ws: string): Promise<{ login: string } | { login: null; code: string; url: string }> {
   const token = await cliToken();
-  if (!token) throw new AppError('failed-precondition', SIGN_IN);
-  const name = await login(token);
+  const result = token ? { login: await login(token) } : { login: null, ...await cliSignIn() };
   await ref(ws).set({ connected: true });
-  return { login: name };
+  return result;
 }
 
 /** vBot stops using the sign-in. The CLI itself stays signed in. */
