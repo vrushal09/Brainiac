@@ -1,34 +1,29 @@
-import { createVerify, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { AgentRun, ClaimedRun } from '@yg/domain';
 import type { Request, Response } from '../../src/platform/https.js';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';
 import { auth, db } from '../../src/core/admin.js';
 import type { Actor } from '../../src/core/authz.js';
-import { saveGrants, setGithubHttpForTests } from '../../src/integrations/github.js';
-import type { HttpRequest } from '../../src/integrations/http.js';
+import { disconnectGithub, pollGithubSignIn, startGithubSignIn } from '../../src/github/connect.js';
+import { setGithubHttpForTests, type HttpRequest } from '../../src/github/http.js';
 import { agentAction, runsCol } from '../../src/services/agents.js';
 import { onAssignment } from '../../src/services/auto-start.js';
 import { createIssue } from '../../src/services/issues.js';
-import { refreshFromWebhook } from '../../src/services/pull-requests.js';
 import { createWorkspace } from '../../src/services/workspaces.js';
-
-const keys = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
-process.env.INTEGRATION_OAUTH = JSON.stringify({ github: { clientId: 'c', clientSecret: 's', appSlug: 'yg-test', appId: '42', privateKey: keys.privateKey } });
 
 // ---------------------------------------------------------------- a GitHub that remembers one pull request
 
-const gh = { calls: [] as string[], pr: null as null | { base: string; head: string; sha: string; merged: boolean }, check: 'success', jwtOk: false };
+const gh = { calls: [] as string[], pr: null as null | { base: string; head: string; sha: string; merged: boolean }, check: 'success', approved: true };
 const SHA = 'a'.repeat(40);
 setGithubHttpForTests(async (req: HttpRequest) => {
   const path = req.url.replace('https://api.github.com', '');
   gh.calls.push(`${req.method} ${path}`);
   const json = (status: number, body: unknown) => ({ status, headers: {}, text: JSON.stringify(body) });
-  if (path === '/app/installations/7/access_tokens') {
-    const [head, body, signature] = req.headers.Authorization!.slice(7).split('.') as [string, string, string];
-    gh.jwtOk = createVerify('RSA-SHA256').update(`${head}.${body}`).verify(keys.publicKey, signature, 'base64url');
-    return json(201, { token: 'inst' });
-  }
+  if (path.endsWith('/login/device/code')) return json(200, { device_code: 'dev', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device', interval: 1, expires_in: 900 });
+  if (path.endsWith('/login/oauth/access_token')) return json(200, gh.approved ? { access_token: 'gho_test' } : { error: 'authorization_pending' });
+  if (req.headers.Authorization !== 'Bearer gho_test') return json(401, {});
+  if (path === '/user') return json(200, { login: 'mia' });
   const pr = () => ({
     number: 5, html_url: 'https://github.com/acme/web/pull/5', state: gh.pr!.merged ? 'closed' : 'open', merged: gh.pr!.merged, mergeable_state: 'clean',
     head: { ref: gh.pr!.head, sha: gh.pr!.sha, repo: { full_name: 'acme/web' } }, base: { ref: gh.pr!.base },
@@ -57,7 +52,7 @@ beforeAll(async () => {
   member = { uid: m!.uid, email: m!.email!, via: 'web' };
   other = { uid: x!.uid, email: x!.email!, via: 'web' };
 });
-beforeEach(() => { gh.calls = []; gh.pr = null; gh.check = 'success'; });
+beforeEach(() => { gh.calls = []; gh.pr = null; gh.check = 'success'; gh.approved = true; });
 
 const act = <T>(actor: Actor, input: unknown) => agentAction(actor, input) as Promise<T>;
 
@@ -191,21 +186,28 @@ describe('raise and merge', () => {
     const merge = (actor: Actor, headSha = SHA) => act(actor, { action: 'mergePr', workspaceId: s.ws, runId, method: 'squash', headSha });
     return { ...s, issue, runId, run, raise, merge };
   }
-  const grant = (ws: string) => saveGrants(ws, owner.uid, [{ fullName: 'acme/web', url: '', defaultBranch: 'main', private: true, installationId: 7, canPush: true }]);
+  const connect = async (ws: string) => { await startGithubSignIn(ws, 'Iv1.testclientid'); await pollGithubSignIn(ws); };
 
-  it('refuses a repository this workspace never proved access to', async () => {
+  it('does nothing on GitHub until the workspace signed in', async () => {
     const s = await ready();
-    await expect(s.raise(member)).rejects.toThrow(/Connect this repository with GitHub/);
+    await expect(s.raise(member)).rejects.toThrow(/Connect GitHub first/);
     expect(gh.calls).toHaveLength(0);
+    gh.approved = false;
+    await startGithubSignIn(s.ws, 'Iv1.testclientid');
+    expect(await pollGithubSignIn(s.ws)).toEqual({ login: null, slowDown: false });
+    gh.approved = true;
+    expect(await pollGithubSignIn(s.ws)).toEqual({ login: 'mia', slowDown: false });
+    expect(JSON.stringify((await db.doc(`_server/github/items/${s.ws}`).get()).data())).not.toContain('gho_test');
+    await disconnectGithub(s.ws);
+    await expect(s.raise(member)).rejects.toThrow(/Connect GitHub first/);
   });
 
   it('opens the PR into the chosen branch, merges it and closes the task', async () => {
     const s = await ready();
-    await grant(s.ws);
+    await connect(s.ws);
     expect(await act(member, { action: 'listBranches', workspaceId: s.ws, runId: s.runId })).toEqual({ branches: ['main', 'release'], default: 'main' });
     await expect(s.raise(other)).rejects.toThrow(/Only the developer/);
     await s.raise(member);
-    expect(gh.jwtOk).toBe(true);
     expect((await s.run()).pr).toMatchObject({ number: 5, base: 'release', state: 'open', checks: 'passing' });
 
     await expect(s.merge(other)).rejects.toThrow(/Only the developer/);
@@ -221,12 +223,12 @@ describe('raise and merge', () => {
     expect(issue).toMatchObject({ statusCategory: 'completed', lastVia: 'agent' });
   });
 
-  it('follows a merge made on GitHub through the webhook', async () => {
+  it('follows a merge made on GitHub when refreshed', async () => {
     const s = await ready();
-    await grant(s.ws);
+    await connect(s.ws);
     await s.raise(member);
     gh.pr!.merged = true;
-    await refreshFromWebhook('Acme/Web', 5);
+    await act(member, { action: 'refreshPr', workspaceId: s.ws, runId: s.runId });
     expect((await s.run()).pr).toMatchObject({ state: 'merged' });
   });
 

@@ -1,3 +1,4 @@
+import { teamKeySchema } from './model.js';
 import { compareByCustomField, type CustomFieldDef } from './fields.js';
 import type {
   Issue,
@@ -270,4 +271,15 @@ export function nextRecurrence(rule: string, from: string): string | null {
       return null;
   }
   return toDateOnly(d);
+}
+
+/** Suggests a free project key for a name, e.g. "Mobile App" → "MOBILE". */
+export function suggestTeamKey(name: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  const base = name.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, 6);
+  const candidates = [base, `P${base}`.slice(0, 6), ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => base.slice(0, 5) + n)];
+  for (const c of candidates) if (teamKeySchema.safeParse(c).success && !used.has(c)) return c;
+  let n = 2;
+  while (used.has(`PX${n}`)) n++;
+  return `PX${n}`;
 }

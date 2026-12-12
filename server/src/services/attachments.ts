@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   attachmentSchema, idSchema, isRasterAttachment, MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS,
   sniffAttachment, type Attachment, type AttachmentContentType,
@@ -28,8 +27,6 @@ const createUploadInput = z.strictObject({
 
 interface AttachmentRecord extends Attachment {
   fileName: string;
-  /** Copied from Linear/Plane by "Import everything" on behalf of `uploadedBy`; may sit on an archived issue. */
-  importedBy?: string;
   generation?: string;
   deleting?: boolean;
 }
@@ -160,7 +157,6 @@ export async function finalizeAttachment(event: { bucket: string; name: string; 
       try {
         const ctx = await authorize({ uid: current.uploadedBy, email: null, via: 'web' }, ws, 'issues.update', tx);
         if (ctx.role === 'viewer') throw new AppError('permission-denied', 'Team write access is required');
-        if (current.importedBy && parent.exists && !parent.get('deletedAt')) assertCanSeeTeam(ctx, parent.get('teamId'), parent.get('teamPrivate'));
         else assertIssue(ctx, parent);
       } catch (error) {
         if (!(error instanceof AppError) || !['permission-denied', 'not-found'].includes(error.code)) throw error;
@@ -257,34 +253,4 @@ export async function deleteAttachment(actor: Actor, ws: string, issueId: string
     await audit(ws, actor, 'attachment.deleted', 'attachment', id, { issueId }, tx);
   });
   return { id, deleted: true as const };
-}
-
-/** Deterministic attachment id for a copied file (one copy per source URL and issue). */
-export const importedAttachmentId = (url: string) => `f${createHash('sha256').update(url).digest('hex').slice(0, 26)}`;
-
-/**
- * Stores a file copied from Linear/Plane as an issue attachment. The bytes go through the same finalizer as
- * browser uploads (type sniffing, quota), on behalf of the admin who started the import. Idempotent per URL.
- */
-export async function importAttachment(ws: string, issueId: string, actorUid: string, file: { url: string; name: string; bytes: Buffer }):
-  Promise<'created' | 'exists' | 'limit' | 'too-large'> {
-  if (!file.bytes.length || file.bytes.length > MAX_ATTACHMENT_BYTES) return 'too-large';
-  const issue = issueRef(ws, issueId);
-  const id = importedAttachmentId(file.url);
-  const ref = issue.collection('attachments').doc(id);
-  const name = (file.name || 'file').replace(/[/\\\p{Cc}]/gu, '').trim().slice(0, 180) || 'file';
-  const fileName = safeName(name);
-  const outcome = await db.runTransaction(async (tx) => {
-    if ((await tx.get(ref)).exists) return 'exists' as const;
-    if ((await tx.get(issue.collection('attachments').limit(MAX_ISSUE_ATTACHMENTS))).size >= MAX_ISSUE_ATTACHMENTS) return 'limit' as const;
-    const record: AttachmentRecord = {
-      id, issueId, name, size: file.bytes.length, kind: 'file', contentType: null, uploadedBy: actorUid, createdAt: now(),
-      state: 'pending', sourceUrl: file.url.slice(0, 2048), fileName, importedBy: actorUid,
-    };
-    tx.create(ref, record);
-    return 'created' as const;
-  });
-  if (outcome !== 'created') return outcome;
-  await attachmentBucket().file(objectName(issue.path, id, fileName)).save(file.bytes, { resumable: false, metadata: { ...ingressMetadata } });
-  return 'created';
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { doc, updateDoc } from '@yg/localdb/client';
-import { Check, Columns3, ExternalLink, LayoutDashboard, List, RefreshCw } from 'lucide-react';
+import { Check, Columns3, LayoutDashboard, List, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { PROVIDER_LABEL, statusTransitionPatch, type DashboardIssue, type DashboardWorkspace, type IntegrationProvider, type StatusCategory } from '@yg/domain';
+import { statusTransitionPatch, type DashboardIssue, type DashboardWorkspace, type StatusCategory } from '@yg/domain';
 import { api, errorMessage } from '@/lib/api';
 import { auth, db } from '@/lib/local';
 import { cn, formatDate } from '@/lib/utils';
@@ -23,7 +23,6 @@ const GROUPS: { category: StatusCategory; label: string }[] = [
 const CATEGORY_COLOR: Record<StatusCategory, string> = {
   triage: '#F97316', backlog: '#8B8D98', unstarted: '#8B8D98', started: '#EAB308', completed: '#2567B0', canceled: '#8B8D98',
 };
-type Source = 'all' | 'yg' | IntegrationProvider;
 type Row = DashboardIssue & { ws: DashboardWorkspace };
 type Layout = 'list' | 'board';
 type DashboardProject = DashboardWorkspace['projects'][number];
@@ -51,7 +50,6 @@ export function EverythingPage() {
   const [data, setData] = useState<DashboardWorkspace[] | null>(null);
   const [tab, setTab] = useState<'issues' | 'projects'>('issues');
   const [wsFilter, setWsFilter] = useState<string | null>(null);
-  const [source, setSource] = useState<Source>('all');
   const [showClosed, setShowClosed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,12 +63,9 @@ export function EverythingPage() {
   const load = () => { setLoading(true); void fetchData(); };
 
   const workspaces = useMemo(() => (data ?? []).filter((w) => !wsFilter || w.id === wsFilter), [data, wsFilter]);
-  const matchSource = useCallback((provider: string | null | undefined) => source === 'all' || (source === 'yg' ? !provider : provider === source), [source]);
   const rows: Row[] = useMemo(() => workspaces.flatMap((w) => w.issues.map((i) => ({ ...i, ws: w })))
-    .filter((r) => matchSource(r.external?.provider))
     .sort((a, b) => (a.priority || 5) - (b.priority || 5) || b.updatedAt - a.updatedAt),
-  [workspaces, matchSource]);
-  const providers = useMemo(() => [...new Set((data ?? []).flatMap((w) => w.teams.map((t) => t.provider)).filter(Boolean))] as IntegrationProvider[], [data]);
+  [workspaces]);
 
   const setStatus = async (row: Row, statusId: string) => {
     const s = row.ws.statuses.find((x) => x.id === statusId);
@@ -81,7 +76,7 @@ export function EverythingPage() {
         statusId: s.id, ...statusTransitionPatch(row, s.category, t), updatedAt: t, lastActorId: auth.currentUser!.uid, lastVia: 'web',
       });
       setData((cur) => cur && cur.map((w) => w.id !== row.ws.id ? w : { ...w, issues: w.issues.map((i) => i.id === row.id ? { ...i, statusId: s.id, statusCategory: s.category, updatedAt: t } : i) }));
-      toast.success(`${row.identifier} → ${s.name}${row.external ? ` (syncing to ${PROVIDER_LABEL[row.external.provider]})` : ''}`);
+      toast.success(`${row.identifier} → ${s.name}`);
     } catch (e) { toast.error(errorMessage(e)); }
   };
   /** "Done" maps to the first completed state of that issue's own team workflow. */
@@ -127,16 +122,12 @@ export function EverythingPage() {
         <div className="mb-5 flex flex-wrap items-center gap-1.5">
           <button className={chip(!wsFilter)} onClick={() => setWsFilter(null)}>All ({data.length})</button>
           {data.map((w) => <button key={w.id} className={chip(wsFilter === w.id)} onClick={() => setWsFilter(w.id)}>{w.name}{w.kind === 'personal' && ' · personal'}</button>)}
-          {providers.length > 0 && <span className="mx-1 h-4 border-l border-border" />}
-          {providers.length > 0 && (['all', 'yg', ...providers] as Source[]).map((s) => (
-            <button key={s} className={chip(source === s)} onClick={() => setSource(s)}>{s === 'all' ? 'Any source' : s === 'yg' ? 'vBot' : PROVIDER_LABEL[s]}</button>
-          ))}
           {tab === 'issues' && <label className="ml-auto flex items-center gap-2 text-sm text-fg-muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="accent-[var(--yg-accent)]" />Show done</label>}
         </div>
         {data.filter((w) => w.error).map((w) => <p key={w.id} className="mb-2 text-sm text-danger">{w.name}: {w.error}</p>)}
 
         {tab === 'issues' ? (
-          rows.length === 0 ? <EmptyState title="Nothing assigned to you" body="Issues assigned to you in any workspace, including Linear and Plane teams synced into vBot, show up here." />
+          rows.length === 0 ? <EmptyState title="Nothing assigned to you" body="Issues assigned to you in any workspace, show up here." />
           : layout === 'board' ? <IssueBoardView rows={rows} groups={groups} onStatus={setStatus} onMove={moveToCategory} />
           : groups.map((g) => {
             const list = rows.filter((r) => column(r) === g.category);
@@ -161,9 +152,6 @@ export function EverythingPage() {
                         />
                         <span className="w-20 shrink-0 font-mono text-xs text-fg-muted">{r.identifier}</span>
                         <Link to={`/${r.ws.id}/issue/${r.identifier}`} className="min-w-0 flex-1 truncate hover:underline">{r.title}</Link>
-                        {r.external && (r.external.url
-                          ? <a href={r.external.url} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 rounded border border-border px-1.5 text-xs text-fg-muted hover:text-fg">{PROVIDER_LABEL[r.external.provider]} {r.external.identifier}<ExternalLink size={10} /></a>
-                          : <span className="shrink-0 rounded border border-border px-1.5 text-xs text-fg-muted">{PROVIDER_LABEL[r.external.provider]}</span>)}
                         {r.dueDate && <span className="shrink-0 text-xs text-fg-subtle">{formatDate(r.dueDate)}</span>}
                         <span className="hidden w-36 shrink-0 truncate text-right text-xs text-fg-subtle sm:block">{r.ws.name}{team && r.ws.teams.length > 1 && ` · ${team.key}`}</span>
                         {g.category !== 'completed' && g.category !== 'canceled' && (
@@ -177,10 +165,10 @@ export function EverythingPage() {
             );
           })
         ) : (
-          workspaces.every((w) => !w.projects.some((p) => matchSource(p.provider))) ? <EmptyState title="No projects" body="Projects from every workspace you belong to, including Linear projects synced into vBot, show up here." />
-          : layout === 'board' ? <ProjectBoardView projects={workspaces.flatMap((w) => w.projects.filter((p) => matchSource(p.provider)).map((p) => ({ p, w })))} />
+          workspaces.every((w) => !w.projects.length) ? <EmptyState title="No projects" body="Projects from every workspace you belong to, show up here." />
+          : layout === 'board' ? <ProjectBoardView projects={workspaces.flatMap((w) => w.projects.map((p) => ({ p, w })))} />
           : workspaces.map((w) => {
-            const projects = w.projects.filter((p) => matchSource(p.provider));
+            const projects = w.projects;
             if (!projects.length) return null;
             return (
               <section key={w.id} className="mb-6">
@@ -192,7 +180,6 @@ export function EverythingPage() {
                       <Link key={p.id} to={`/${w.id}/project/${p.id}`} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-hover">
                         <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
                         <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                        {p.provider && <span className="rounded border border-border px-1.5 text-xs text-fg-muted">{PROVIDER_LABEL[p.provider as IntegrationProvider] ?? p.provider}</span>}
                         <span className="w-24 shrink-0 text-xs capitalize text-fg-muted">{p.state.replace('_', ' ')}</span>
                         <span className="flex w-32 shrink-0 items-center gap-2">
                           <span className="h-1.5 flex-1 overflow-hidden rounded bg-hover"><span className="block h-full bg-accent" style={{ width: `${pct}%` }} /></span>
@@ -276,7 +263,6 @@ function IssueBoardView({ rows, groups, onStatus, onMove }: {
                       trigger={<button aria-label={`Status: ${status?.name ?? 'unknown'}`} className="flex items-center gap-1 rounded px-1 py-0.5 text-xs text-fg-muted hover:bg-hover hover:text-fg"><StatusIcon category={r.statusCategory} color={status?.color ?? CATEGORY_COLOR[r.statusCategory]} />{status?.name}</button>}
                     />
                     <PriorityIcon priority={r.priority} />
-                    {r.external && <span className="rounded border border-border px-1 text-[10.5px] text-fg-muted">{PROVIDER_LABEL[r.external.provider]}</span>}
                     {r.dueDate && <span className="text-xs text-fg-subtle">{formatDate(r.dueDate)}</span>}
                     {!closed && (
                       <button onClick={() => onMove(r, 'completed')} aria-label={`Mark ${r.identifier} done`} title="Mark done"
@@ -309,7 +295,6 @@ function ProjectBoardView({ projects }: { projects: { p: DashboardProject; w: Da
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: p.color }} />
                     <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-                    {p.provider && <span className="rounded border border-border px-1 text-[10.5px] text-fg-muted">{PROVIDER_LABEL[p.provider as IntegrationProvider] ?? p.provider}</span>}
                   </div>
                   <div className="mt-1 truncate text-xs text-fg-subtle">{w.name}{p.targetDate && ` · due ${formatDate(p.targetDate)}`}</div>
                   <div className="mt-2 flex items-center gap-2">

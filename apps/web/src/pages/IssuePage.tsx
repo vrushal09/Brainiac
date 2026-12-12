@@ -3,9 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { collection, limit, query, where } from '@yg/localdb/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Archive, ArchiveRestore, ChevronLeft, ExternalLink, Link2, Plus, SquareTerminal } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronLeft, Link2, Plus, SquareTerminal } from 'lucide-react';
 import { toast } from 'sonner';
-import { parseIdentifier, PRIORITY_LABEL, PROVIDER_LABEL, type ExternalRef, type Issue } from '@yg/domain';
+import { parseIdentifier, PRIORITY_LABEL, type Issue } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { addComment, useActivity, useComments, useSubIssues } from '@/data/issues';
 import { useLiveQuery } from '@/hooks/useLive';
@@ -91,7 +91,6 @@ function IssueDetail({ issue }: { issue: Issue }) {
           </>
         )}
         <span className="font-mono">{issue.identifier}</span>
-        {issue.external && <ExternalBadge external={issue.external} />}
         <div className="ml-auto flex items-center gap-1">
           {desktop && provider === 'claude' && (
             <Button size="sm" variant="ghost" onClick={() => navigate(`/${ws.workspace.id}/ai`, { state: { prompt: `Work on ${issue.identifier}: ${issue.title}\n\n${issue.description}`.trim() } })}>
@@ -115,7 +114,6 @@ function IssueDetail({ issue }: { issue: Issue }) {
             <EditableDescription issue={issue} disabled={!canEdit} />
             <IssueAgentPanel issue={issue} canEdit={canEdit} />
             <Attachments issue={issue} canEdit={canEdit} />
-            <IssueLinks issue={issue} />
             <SubIssues issue={issue} />
             <ActivityFeed issue={issue} />
           </div>
@@ -317,9 +315,9 @@ function ActivityFeed({ issue }: { issue: Issue }) {
             return (
               <li key={`a${a.id}`} className="flex items-center gap-2 pl-1 text-sm text-fg-muted">
                 <Avatar id={a.actorId} name={who?.displayName ?? '?'} photoURL={who?.photoURL} size={16} />
-                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? (a as { actorName?: string }).actorName ?? (a.via === 'agent' ? 'vBot Agent' : 'Automation') : a.via === 'integration' ? providerName(a.actorId) : 'Someone')}</b>{' '}
+                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? (a as { actorName?: string }).actorName ?? (a.via === 'agent' ? 'vBot Agent' : 'Automation') : 'Someone')}</b>{' '}
                   {a.kind === 'created' ? 'created the issue' : a.kind === 'archived' ? 'archived the issue' : a.kind === 'restored' ? 'restored the issue' : describe(a.field, a.to)}
-                  {a.via !== 'web' && a.via !== 'system' && <span className="ml-1 rounded bg-hover px-1 text-xs">via {a.via === 'integration' ? providerName(issue.external?.provider ?? a.actorId) : a.via}</span>}
+                  {a.via !== 'web' && a.via !== 'system' && <span className="ml-1 rounded bg-hover px-1 text-xs">via {a.via}</span>}
                 </span>
                 <span className="text-fg-subtle">· {timeAgo(a.createdAt)}</span>
               </li>
@@ -329,7 +327,6 @@ function ActivityFeed({ issue }: { issue: Issue }) {
           const who = ws.memberById.get(c.authorId);
           const automated = (c as { via?: string }).via === 'automation';
           const agent = (c as { via?: string }).via === 'agent';
-          const synced = c.external ? providerName(c.external.provider) : null;
           return (
             <li key={`c${c.id}`} className="rounded-lg border border-border bg-elevated p-3">
               <div className="mb-1 flex items-center gap-2 text-sm">
@@ -337,7 +334,6 @@ function ActivityFeed({ issue }: { issue: Issue }) {
                 <span className="font-medium">{who?.displayName ?? c.authorName ?? (automated ? 'vBot Automation' : 'Former member')}</span>
                 {automated && <span className="rounded bg-hover px-1 text-xs text-fg-muted">automation</span>}
                 {agent && <span className="rounded bg-hover px-1 text-xs text-fg-muted">agent</span>}
-                {synced && <span className="rounded bg-hover px-1 text-xs text-fg-muted" title={`Synced with ${synced}`}>{synced}</span>}
                 <span className="text-fg-subtle">{timeAgo(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
               </div>
               <div className="prose-yg"><Markdown remarkPlugins={[remarkGfm]} components={{ img: (p) => <MarkdownImage src={typeof p.src === 'string' ? p.src : undefined} alt={p.alt} wsId={ws.workspace.id} issueId={issue.id} files={files} /> }}>{c.body.replace(/@\[([^\]]+)\]\([^)]+\)/g, '**@$1**')}</Markdown></div>
@@ -403,44 +399,4 @@ function CommentBox({ issue }: { issue: Issue }) {
       </div>
     </div>
   );
-}
-
-
-const providerName = (p: string) => PROVIDER_LABEL[p as keyof typeof PROVIDER_LABEL] ?? 'Integration';
-
-/** The synced Linear/Plane item. URLs are server-written; only https links are rendered. */
-/** Links imported from Linear/Plane (pull requests, docs, …), server-written. */
-function IssueLinks({ issue }: { issue: Issue }) {
-  const ws = useWorkspace();
-  const { data } = useLiveQuery<{ id: string; url: string; title: string; source: string }>(
-    query(collection(db, `workspaces/${ws.workspace.id}/issues/${issue.id}/links`), limit(50)),
-    (id, d) => ({ ...(d as { url: string; title: string; source: string }), id }), [ws.workspace.id, issue.id],
-  );
-  if (!data.length) return null;
-  return (
-    <section aria-label="Links" className="mt-6">
-      <h2 className="mb-2 text-sm font-medium text-fg-muted">Links · {data.length}</h2>
-      <ul className="space-y-1">
-        {data.map((l) => (
-          <li key={l.id}>
-            <a href={l.url} target="_blank" rel="noreferrer noopener" className="flex items-center gap-2 rounded-md border border-border bg-elevated px-3 py-1.5 text-sm hover:border-border-strong">
-              <Link2 size={13} className="shrink-0 text-fg-subtle" /><span className="min-w-0 flex-1 truncate">{l.title}</span>
-              <span className="shrink-0 text-xs text-fg-subtle">{PROVIDER_LABEL[l.source as ExternalRef['provider']] ?? l.source}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function ExternalBadge({ external }: { external: ExternalRef }) {
-  const label = `${providerName(external.provider)}${external.identifier ? ` ${external.identifier}` : ''}`;
-  const safe = external.url && /^https:\/\//i.test(external.url) ? external.url : null;
-  const cls = 'inline-flex items-center gap-1 rounded bg-hover px-1.5 py-0.5 text-xs text-fg-muted';
-  return safe ? (
-    <a href={safe} target="_blank" rel="noopener noreferrer" className={cn(cls, 'hover:text-fg')} title={`Open in ${providerName(external.provider)} (changes sync both ways)`}>
-      {label}<ExternalLink size={11} aria-hidden />
-    </a>
-  ) : <span className={cls} title="Syncing">{label}</span>;
 }

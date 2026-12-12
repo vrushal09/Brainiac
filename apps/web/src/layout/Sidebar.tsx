@@ -4,7 +4,7 @@ import { DropdownMenu } from 'radix-ui';
 import { collection, limit, onSnapshot, query, where } from '@yg/localdb/client';
 import { toast } from 'sonner';
 import { Bookmark, ChevronDown, ChevronRight, CircleDot, FileText, Hexagon, Inbox, Link2, Monitor, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, SquarePen, Star, Sun, WifiOff, Workflow, X } from 'lucide-react';
-import { PROVIDER_LABEL, type Team, type Notification } from '@yg/domain';
+import { type Team, type Notification } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { reorderFavorites, toggleFavorite, useFavorites, type Favorite } from '@/data/recents';
@@ -171,7 +171,7 @@ function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-/** The workspace's projects (stored as teams), a synced Plane project among them. */
+/** The workspace's projects (stored as teams). */
 function ProjectsAccordion({ base, side, isFav }: { base: string; side: ReturnType<typeof useSidebarPrefs>; isFav: (kind: string, id: string) => boolean }) {
   const ws = useWorkspace();
   const open = !side.isCollapsed('section:projects');
@@ -199,7 +199,7 @@ function ProjectsAccordion({ base, side, isFav }: { base: string; side: ReturnTy
                     <NavItem
                       to={`${base}/team/${t.id}`} className="min-w-0 flex-1"
                       icon={<ProjectIcon project={t} size={13} />} label={t.name}
-                      trailing={t.integration || t.private ? <span className="shrink-0 text-[10px] text-fg-subtle group-hover/item:hidden" title={t.integration ? `Synced with ${PROVIDER_LABEL[t.integration.provider]}` : undefined}>{[t.integration && PROVIDER_LABEL[t.integration.provider], t.private && 'private'].filter(Boolean).join(' · ')}</span> : null}
+                      trailing={t.private ? <span className="shrink-0 text-[10px] text-fg-subtle group-hover/item:hidden">private</span> : null}
                     />
                     <TeamMenu team={t} base={base} fav={isFav('team', t.id)} />
                   </div>

@@ -12,7 +12,7 @@ A fast, keyboard-first project management platform that runs entirely on your PC
 - Cycles with burndown and rollover, calendar, timeline, roadmap, saved/shared views
 - Real-time updates, inbox notifications, favorites, recents, command palette (⌘K), keyboard shortcuts (`?`)
 - Projects with health and progress; Markdown docs/wiki with version history and conflict detection
-- Settings: teams, labels, API tokens, audit log, import & export (JSON backup/restore, CSV, Linear and Jira import), signed outbound webhooks
+- Settings: teams, labels, API tokens, audit log, import & export (JSON backup/restore, CSV, Linear and Jira import), signed outbound webhooks, GitHub sign-in (OAuth) for repositories and pull requests
 - REST API `/api/v1` with OpenAPI; MCP server — stdio (`yg-mcp`) and remote Streamable HTTP (`/mcp`, `/mcp/readonly`) — with scoped API tokens
 
 In progress / planned: automations, custom fields UI, OAuth for remote MCP. See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).

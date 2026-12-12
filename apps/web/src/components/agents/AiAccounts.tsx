@@ -74,14 +74,14 @@ function AutoStartSetting() {
       </div>
       {mode === 'auto' && (
         <p className="mt-1.5 text-xs text-fg-muted">
-          The task text drives an agent on your PC, so anyone who can write and assign a task (also in Plane or Linear) can influence it. The agent works on its own branch; merging is always your click.
+          The task text drives an agent on your PC, so anyone who can write and assign a task can influence it. The agent works on its own branch; merging is always your click.
         </p>
       )}
     </div>
   );
 }
 
-/** The signed-in person's own PC and automatic start, for every member (Settings → Linked accounts). */
+/** The signed-in person's own PC and automatic start, for every member (Settings → Integrations). */
 export function MyAgent() {
   const ws = useWorkspace();
   const devices = useDevices(ws);

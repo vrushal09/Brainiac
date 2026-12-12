@@ -3,7 +3,7 @@
  * including teams mirrored from Linear/Plane. Every workspace goes through loadWorkspaceContext and the
  * same team/project visibility rules as the rest of the app. Bounded: ≤ 20 workspaces × 200 issues / 100 projects.
  */
-import { memberCanSeeTeam, type DashboardIssue, type DashboardWorkspace, type ExternalRef } from '@yg/domain';
+import { memberCanSeeTeam, type DashboardIssue, type DashboardWorkspace } from '@yg/domain';
 import { db } from '../core/admin.js';
 import { loadWorkspaceContext, type Actor } from '../core/authz.js';
 import { AppError } from '../core/errors.js';
@@ -29,12 +29,10 @@ async function workspaceDashboard(actor: Actor, workspaceId: string): Promise<Da
     .filter((d) => !d.get('deletedAt') && d.get('draft') !== true && teamIds.has(d.get('teamId') as string) && visible(d.get('teamId') as string, d.get('teamPrivate')))
     .map((d): DashboardIssue => {
       const x = d.data();
-      const ext = x.external as ExternalRef | null | undefined;
       return {
         id: d.id, identifier: x.identifier, title: x.title, teamId: x.teamId, statusId: x.statusId, statusCategory: x.statusCategory,
         priority: x.priority ?? 0, dueDate: x.dueDate ?? null, projectId: x.projectId ?? null, updatedAt: x.updatedAt,
         startedAt: x.startedAt ?? null, completedAt: x.completedAt ?? null, canceledAt: x.canceledAt ?? null,
-        external: ext ? { provider: ext.provider, identifier: ext.identifier, url: ext.url } : null,
       };
     });
   // Statuses only for teams the caller has issues in (status pickers on the dashboard).
@@ -50,11 +48,10 @@ async function workspaceDashboard(actor: Actor, workspaceId: string): Promise<Da
     .map((p) => ({
       id: p.id, name: p.get('name'), state: p.get('state'), color: p.get('color') ?? '#6366F1', targetDate: p.get('targetDate') ?? null,
       issueCount: p.get('issueCount') ?? 0, completedIssueCount: p.get('completedIssueCount') ?? 0, leadId: p.get('leadId') ?? null,
-      provider: (p.get('external.provider') as string | undefined) ?? null,
     }));
   return {
     id: workspaceId, name: wsSnap.get('name'), kind: wsSnap.get('kind') ?? 'organization', role: ctx.role,
-    teams: teams.map((t) => ({ id: t.id, key: t.get('key'), name: t.get('name'), provider: (t.get('integration.provider') as string | undefined) ?? null })),
+    teams: teams.map((t) => ({ id: t.id, key: t.get('key'), name: t.get('name')})),
     statuses, issues, projects,
   };
 }

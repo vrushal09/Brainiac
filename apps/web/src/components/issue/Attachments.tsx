@@ -119,10 +119,7 @@ function Thumb({ url, name }: { url: string; name: string }) {
     : <span className="size-10 shrink-0 animate-pulse rounded bg-hover" aria-hidden />;
 }
 
-/**
- * Files copied from Linear/Plane keep their original URL in the issue's Markdown (so sync never echoes a
- * rewritten body back). This maps those URLs to the vBot copies so images render from vBot.
- */
+/** Copied files by the address they came from, so Markdown images with that address render from the copy. */
 export function useImportedFiles(wsId: string, issueId: string) {
   const { data } = useLiveQuery<Attachment>(
     query(collection(db, `workspaces/${wsId}/issues/${issueId}/attachments`), limit(MAX_ISSUE_ATTACHMENTS)),

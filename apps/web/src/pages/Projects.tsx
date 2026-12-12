@@ -6,7 +6,7 @@ import { Check, Hexagon, Link2, MoreHorizontal, Pencil, Plus, SquarePen, Star } 
 import { doc, updateDoc } from '@yg/localdb/client';
 import { db } from '@/lib/local';
 import { toast } from 'sonner';
-import { PROVIDER_LABEL, suggestTeamKey, teamKeySchema, type Member, type Team } from '@yg/domain';
+import { suggestTeamKey, teamKeySchema, type Member, type Team } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { LogoField } from '@/components/ui/LogoField';
@@ -52,7 +52,6 @@ export function ProjectsPage() {
                 <p className="line-clamp-2 min-h-10 text-sm text-fg-muted">{t.description || 'No description'}</p>
                 <div className="flex items-center gap-2 text-xs text-fg-subtle">
                   <span className="rounded-sm bg-hover px-1.5 py-0.5 text-fg-muted">{t.key}</span>
-                  {t.integration && <span>Synced with {PROVIDER_LABEL[t.integration.provider]}</span>}
                 </div>
               </li>
             ))}
@@ -109,7 +108,7 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const [repoIds, setRepoIds] = useState<string[]>([]);
   const [icon, setIcon] = useState<string | null>(null);
   const taken = ws.teams.map((t) => t.key);
-  const key = typedKey ?? (name.trim() ? suggestTeamKey(name, taken, 'plane') : '');
+  const key = typedKey ?? (name.trim() ? suggestTeamKey(name, taken) : '');
   const keyOk = teamKeySchema.safeParse(key).success && !taken.includes(key);
   const create = async () => {
     setBusy(true);

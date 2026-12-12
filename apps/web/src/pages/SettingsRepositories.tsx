@@ -1,133 +1,216 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { ChevronRight, FolderGit2, Unplug } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FolderGit2, Unplug } from 'lucide-react';
 import { toast } from 'sonner';
 import { agentRepoInputSchema, PREVIEW_TOKENS, type AgentRepo, type AgentRepoInput } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAgentRepos } from '@/data/agents';
-import { desktop, FINISH_IN_BROWSER } from '@/lib/desktop';
 import { api, errorMessage } from '@/lib/api';
-import { clearGithubInstall, githubInstallTried, goToGithubInstall } from '@/lib/github-install';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, inputCls, Spinner } from '@/components/ui/misc';
 import { GitLogo } from '@/components/ui/BrandIcons';
 
 interface GithubRepo { fullName: string; url: string; defaultBranch: string; private: boolean }
+interface GithubStatus { clientId: string | null; login: string | null }
+interface DeviceCode { userCode: string; verificationUri: string; interval: number; expiresIn: number }
 
-/**
- * Settings → Integrations: the repositories coding agents work on. Devices map them to checkouts.
- * `github`: link to choose repositories for vBot's GitHub App; null = not set up; undefined = still checking.
- */
-export function RepositorySettings({ github }: { github: string | null | undefined }) {
+/** Settings → Integrations: the GitHub sign-in and the repositories coding agents work on. Devices map them to checkouts. */
+export function RepositorySettings() {
   const ws = useWorkspace();
+  const workspaceId = ws.workspace.id;
   const repos = useAgentRepos(ws);
   const [editingRepo, setEditingRepo] = useState<AgentRepo | 'new' | null>(null);
-  const [opening, setOpening] = useState(false);
-  const [listing, setListing] = useState(false);
-  const connected = repos.data.length > 0;
-  const byUrl = () => { setListing(false); setEditingRepo('new'); };
-  const [params, setParams] = useSearchParams();
+  const [status, setStatus] = useState<GithubStatus | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [picking, setPicking] = useState(false);
 
-  const connect = async () => {
-    if (!github) { setEditingRepo('new'); return; }
-    setOpening(true);
+  useEffect(() => {
+    api.github({ action: 'status', workspaceId }).then((s) => setStatus(s as GithubStatus)).catch(() => setStatus({ clientId: null, login: null }));
+  }, [workspaceId]);
+
+  const signOut = async () => {
+    if (!confirm('Disconnect GitHub? Pull requests stop working until you connect again.')) return;
     try {
-      const { url } = await api.integrations({ action: 'githubStart', workspaceId: ws.workspace.id }) as { url: string };
-      if (!/^https:\/\//.test(url)) throw new Error('Unexpected sign-in address');
-      window.location.assign(url);
-      if (desktop) { toast.info(FINISH_IN_BROWSER); setOpening(false); }
+      await api.github({ action: 'disconnect', workspaceId });
+      setStatus((s) => s && { ...s, login: null });
     } catch (e) {
       toast.error(errorMessage(e));
-      setOpening(false);
     }
   };
 
-  // Back from GitHub sign-in: connect every repository chosen there that isn't connected yet.
-  const finishId = params.get('github');
-  useEffect(() => {
-    if (!finishId || github === undefined || repos.loading) return;
-    setParams({}, { replace: true });
-    const known = new Set(repos.data.map((r) => r.repoUrl));
-    const sync = async () => {
-      const pending = toast.loading('Connecting your repositories…');
-      let added = 0;
-      try {
-        const shared = await api.integrations({ action: 'githubRepos', workspaceId: ws.workspace.id, finishId }) as GithubRepo[];
-        const fresh = shared.filter((r) => !known.has(r.url));
-        // Nothing new to connect: open GitHub's page to choose the account or organization and repositories.
-        if (!fresh.length && github && !githubInstallTried()) { goToGithubInstall(github); return; }
-        clearGithubInstall();
-        for (const r of fresh) {
-          const repo = agentRepoInputSchema.parse({ name: r.fullName.slice(-80), repoUrl: r.url, defaultBranch: r.defaultBranch });
-          await agentCall({ action: 'createRepo', workspaceId: ws.workspace.id, repo });
-          added++;
-        }
-        if (added) toast.success(`Connected ${added} ${added === 1 ? 'repository' : 'repositories'}`, { id: pending });
-        else toast.info(shared.length ? 'Your selected repositories are already connected' : 'No repositories were selected on GitHub', { id: pending });
-      } catch (e) {
-        toast.error(added ? `Connected ${added}, then stopped: ${errorMessage(e)}` : errorMessage(e), { id: pending });
-      }
-    };
-    void sync();
-  }, [finishId, github, repos.loading, repos.data, setParams, ws.workspace.id]);
-
-  // Back from GitHub's chooser: sign in again (instant, already approved) to read what was picked.
-  const installed = params.get('githubInstalled');
-  const resumed = useRef(false);
-  useEffect(() => {
-    if (!installed || !github || resumed.current) return;
-    resumed.current = true;
-    setParams({}, { replace: true });
-    void connect();
-  });
-
   const disconnect = async (r: AgentRepo) => {
-    if (!confirm(`Disconnect ${r.name}? Devices forget its mapping; briefs that use it must pick another repository.`)) return;
-    try { await agentCall({ action: 'deleteRepo', workspaceId: ws.workspace.id, repoId: r.id }); toast.success(`Disconnected ${r.name}`); } catch (e) { toast.error(errorMessage(e)); }
+    if (!confirm(`Remove ${r.name}? Devices forget its mapping; briefs that use it must pick another repository.`)) return;
+    try { await agentCall({ action: 'deleteRepo', workspaceId: ws.workspace.id, repoId: r.id }); toast.success(`Removed ${r.name}`); } catch (e) { toast.error(errorMessage(e)); }
   };
 
   return (
     <>
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-elevated px-4 py-3">
-        <h2 className="mr-auto font-medium">Git integration</h2>
-        {connected ? (
-          <Button onClick={() => setListing(true)}>
-            <GitLogo />Connected
-            <span className="rounded-full bg-success/10 px-1.5 text-xs text-success">{repos.data.length}</span>
-            <ChevronRight size={14} aria-hidden />
-          </Button>
-        ) : (
-          <Button disabled={github === undefined || opening || repos.loading} onClick={() => void connect()}>{opening ? <Spinner /> : <GitLogo />}Connect with Git</Button>
-        )}
-      </div>
-      {github && !connected && (
-        <button type="button" className="mt-1.5 block text-xs text-fg-subtle underline hover:text-fg" onClick={byUrl}>Not on GitHub? Add a repository by URL</button>
-      )}
-
-      <Dialog open={listing && connected} onOpenChange={setListing} title="Connected repositories">
-        <div className="space-y-3 p-4">
-          <ul aria-label="Repositories" className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-md border border-border">
+      <section aria-labelledby="git-integration" className="mt-4 rounded-lg border border-border bg-elevated">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <h2 id="git-integration" className="mr-auto font-medium">Git integration</h2>
+          {status?.login ? (
+            <>
+              <span className="text-sm text-fg-muted">Signed in as <b className="font-medium text-fg">{status.login}</b></span>
+              <Button size="sm" onClick={() => setPicking(true)}><GitLogo />Add repositories</Button>
+              <Button size="sm" variant="ghost" onClick={() => void signOut()}><Unplug size={14} />Disconnect</Button>
+            </>
+          ) : (
+            <Button disabled={!status} onClick={() => setSigningIn(true)}>{status ? <GitLogo /> : <Spinner />}Connect with GitHub</Button>
+          )}
+        </div>
+        {repos.data.length > 0 && (
+          <ul aria-label="Repositories" className="divide-y divide-border border-t border-border">
             {repos.data.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+              <li key={r.id} className="flex items-center gap-3 px-4 py-2">
                 <FolderGit2 size={16} className="shrink-0 text-fg-subtle" />
-                <div className="min-w-0 flex-1">
+                <button type="button" className="min-w-0 flex-1 text-left" title="Edit" onClick={() => setEditingRepo(r)}>
                   <p className="truncate text-sm font-medium">{r.name}</p>
                   <p className="truncate text-xs text-fg-muted">from {r.defaultBranch}</p>
-                </div>
-                <Button size="sm" variant="ghost" aria-label={`Disconnect ${r.name}`} onClick={() => void disconnect(r)}><Unplug size={14} />Disconnect</Button>
+                </button>
+                <Button size="sm" variant="ghost" aria-label={`Remove ${r.name}`} onClick={() => void disconnect(r)}><Unplug size={14} />Remove</Button>
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" className="text-xs text-fg-subtle underline hover:text-fg" onClick={byUrl}>Add a repository by URL</button>
-            {github && <Button size="sm" disabled={opening} onClick={() => void connect()}>{opening ? <Spinner /> : <GitLogo />}Add from GitHub</Button>}
-          </div>
-        </div>
-      </Dialog>
+        )}
+      </section>
+      <button type="button" className="mt-1.5 block text-xs text-fg-subtle underline hover:text-fg" onClick={() => setEditingRepo('new')}>Add a repository by URL</button>
 
+      {signingIn && status && (
+        <GithubSignIn clientId={status.clientId} onClose={() => setSigningIn(false)}
+          onDone={(clientId, login) => { setStatus({ clientId, login }); setSigningIn(false); setPicking(true); }} />
+      )}
+      {picking && <RepoPicker known={repos.data.map((r) => r.repoUrl)} onClose={() => setPicking(false)} />}
       {editingRepo && <RepoDialog repo={editingRepo === 'new' ? null : editingRepo} onClose={() => setEditingRepo(null)} />}
     </>
+  );
+}
+
+/** GitHub's device sign-in: show a code, wait until it is approved on github.com. */
+function GithubSignIn({ clientId: saved, onClose, onDone }: { clientId: string | null; onClose: () => void; onDone: (clientId: string, login: string) => void }) {
+  const workspaceId = useWorkspace().workspace.id;
+  const [clientId, setClientId] = useState(saved ?? '');
+  const [code, setCode] = useState<DeviceCode | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!code) return;
+    let stopped = false;
+    let seconds = code.interval;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const r = await api.github({ action: 'poll', workspaceId }) as { login: string | null; slowDown: boolean };
+        if (stopped) return;
+        if (r.login) { toast.success(`Connected to GitHub as ${r.login}`); onDone(clientId.trim(), r.login); return; }
+        if (r.slowDown) seconds += 5;
+        timer = setTimeout(() => void poll(), seconds * 1000);
+      } catch (e) {
+        if (stopped) return;
+        toast.error(errorMessage(e));
+        setCode(null);
+      }
+    };
+    timer = setTimeout(() => void poll(), seconds * 1000);
+    return () => { stopped = true; clearTimeout(timer); };
+    // Restarts only for a new code.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
+
+  const start = async () => {
+    setBusy(true);
+    try {
+      const next = await api.github({ action: 'start', workspaceId, clientId: clientId.trim() }) as DeviceCode;
+      setCode(next);
+      window.open(next.verificationUri, '_blank', 'noopener');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="Connect with GitHub">
+      {code ? (
+        <div className="space-y-3 p-4 text-sm">
+          <p>Enter this code on GitHub:</p>
+          <p className="select-all text-center font-mono text-2xl font-semibold tracking-widest">{code.userCode}</p>
+          <p className="text-center"><a className="underline" href={code.verificationUri} target="_blank" rel="noopener noreferrer">{code.verificationUri}</a></p>
+          <p className="flex items-center gap-2 text-fg-muted"><Spinner />Waiting for you to approve it…</p>
+        </div>
+      ) : (
+        <form className="space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); void start(); }}>
+          {!saved && (
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-fg-muted">
+              <li><a className="underline" href="https://github.com/settings/applications/new" target="_blank" rel="noopener noreferrer">Register an OAuth app</a> on GitHub, once. Any homepage and callback URL will do, e.g. http://localhost:47100.</li>
+              <li>Tick <b>Enable Device Flow</b>.</li>
+              <li>Paste its <b>Client ID</b> here. No client secret is needed.</li>
+            </ol>
+          )}
+          <Field label="Client ID"><input required className={inputCls} value={clientId} onChange={(e) => setClientId(e.target.value)} /></Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={busy || !clientId.trim()}>{busy ? <Spinner /> : <GitLogo />}Sign in</Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+function RepoPicker({ known, onClose }: { known: string[]; onClose: () => void }) {
+  const workspaceId = useWorkspace().workspace.id;
+  const [list, setList] = useState<GithubRepo[] | null>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [filter, setFilter] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.github({ action: 'repos', workspaceId }).then((r) => setList(r as GithubRepo[])).catch((e: unknown) => { toast.error(errorMessage(e)); setList([]); });
+  }, [workspaceId]);
+
+  const shown = (list ?? []).filter((r) => !known.includes(r.url) && r.fullName.toLowerCase().includes(filter.toLowerCase()));
+  const add = async () => {
+    setBusy(true);
+    let added = 0;
+    try {
+      for (const r of (list ?? []).filter((x) => chosen.includes(x.url) && !known.includes(x.url))) {
+        const repo = agentRepoInputSchema.parse({ name: r.fullName.slice(-80), repoUrl: r.url, defaultBranch: r.defaultBranch });
+        await agentCall({ action: 'createRepo', workspaceId, repo });
+        added++;
+      }
+      toast.success(`Added ${added} ${added === 1 ? 'repository' : 'repositories'}`);
+      onClose();
+    } catch (e) {
+      toast.error(added ? `Added ${added}, then stopped: ${errorMessage(e)}` : errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title="Add repositories">
+      <div className="space-y-3 p-4">
+        <input className={inputCls} placeholder="Search" aria-label="Search repositories" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        {!list ? <Spinner /> : shown.length === 0 ? <p className="text-sm text-fg-muted">No other repositories found.</p> : (
+          <ul className="max-h-[45vh] divide-y divide-border overflow-y-auto rounded-md border border-border">
+            {shown.map((r) => (
+              <li key={r.url}>
+                <label className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <input type="checkbox" className="accent-[var(--yg-accent)]" checked={chosen.includes(r.url)}
+                    onChange={(e) => setChosen((c) => e.target.checked ? [...c, r.url] : c.filter((u) => u !== r.url))} />
+                  <span className="min-w-0 flex-1 truncate">{r.fullName}</span>
+                  {r.private && <span className="text-xs text-fg-subtle">private</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={busy || !chosen.length} onClick={() => void add()}>Add {chosen.length || ''}</Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

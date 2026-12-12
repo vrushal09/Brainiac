@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { collection, doc, limit, orderBy, query, setDoc, updateDoc, deleteDoc, where } from '@yg/localdb/client';
-import { ArrowDownUp, Cable, CircleUser, Copy, GitBranch, KeyRound, Link2, ScrollText, SlidersHorizontal, Tags, TextCursorInput, Trash2, Users, UsersRound, Webhook, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, Cable, CircleUser, Copy, GitBranch, KeyRound, ScrollText, SlidersHorizontal, Tags, TextCursorInput, Trash2, Users, UsersRound, Webhook, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { canAssignRole, ROLE_LABEL, TOKEN_SCOPES, type ApiToken, type Role, type Team, type TokenScope, type AuditLog } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
@@ -21,7 +21,6 @@ import { toLogoDataUrl } from '@/lib/logo';
 import { DataSettings } from './SettingsData';
 import { WebhookSettings } from './SettingsWebhooks';
 import { IntegrationSettings } from './SettingsIntegrations';
-import { LinkedAccounts } from './SettingsLinkedAccounts';
 import { FieldSettings, WorkflowSettings } from './SettingsWorkflow';
 
 export function SettingsPage() {
@@ -39,7 +38,6 @@ export function SettingsPage() {
         <p className={heading}>Account</p>
         {item('account', 'Preferences', SlidersHorizontal)}
         {item('tokens', 'API tokens', KeyRound)}
-        {item('linked-accounts', 'Linked accounts', Link2)}
         <p className={cn(heading, 'mt-4 border-t border-border pt-4')}>Workspace</p>
         {item('general', 'General', CircleUser)}
         {item('members', 'Members', Users)}
@@ -58,7 +56,6 @@ export function SettingsPage() {
             <Route index element={<Navigate to="account" replace />} />
             <Route path="account" element={<Account />} />
             <Route path="tokens" element={<Tokens />} />
-            <Route path="linked-accounts" element={<LinkedAccounts />} />
             <Route path="general" element={<General />} />
             <Route path="members" element={<Members />} />
             <Route path="teams" element={<Teams />} />

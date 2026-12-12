@@ -165,7 +165,6 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
   };
   app.all(/^\/api\//, raw, body, (req, res) => exported.api(req as Request, res));
   app.all(/^\/(mcp|oauth\/(authorize|token|revoke)|\.well-known\/oauth-)/, raw, body, (req, res) => exported.mcp(req as Request, res));
-  app.all(/^\/hooks\/integrations\//, raw, body, (req, res) => exported.integrationHook(req as Request, res));
 
   // ---------------------------------------------------------------- the app itself
   const webDir = options.webDir;

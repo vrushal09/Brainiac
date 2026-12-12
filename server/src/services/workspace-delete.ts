@@ -5,15 +5,13 @@
  * records keyed by the workspace, remote webhooks, Storage objects, and finally the workspace tree.
  * A tombstone in `_server/workspaceDeletions` lets the same owner re-run a deletion that failed half-way.
  */
-import type { CollectionReference, Query } from '@yg/localdb/admin';
-import { deleteWorkspaceInput, type Integration } from '@yg/domain';
+import type { Query } from '@yg/localdb/admin';
+import { deleteWorkspaceInput } from '@yg/domain';
 import { FieldPath } from '@yg/localdb/admin';
 const logger = console;
 import { db, now } from '../core/admin.js';
 import { authorize, type Actor } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';
-import { loadIntegration } from '../integrations/engine.js';
-import { cursorRef, integrationsCol, metaRef, registry, secretRef, syncStates } from '../integrations/store.js';
 import { webhookCollection, webhookSecret } from '../webhooks/store.js';
 import { attachmentBucket } from './attachments.js';
 
@@ -27,31 +25,6 @@ async function deleteQuery(query: Query, rounds = 200) {
     snap.docs.forEach((d) => batch.delete(d.ref));
     await batch.commit();
   }
-}
-
-/** Documents named `${ws}__…` (per-issue/per-project sync state). */
-const byPrefix = (col: CollectionReference, ws: string) =>
-  col.where(FieldPath.documentId(), '>=', `${ws}__`).where(FieldPath.documentId(), '<', `${ws}__`);
-
-async function removeIntegrations(ws: string) {
-  const snaps = await integrationsCol(ws).limit(50).get();
-  for (const snap of snaps.docs) {
-    const integration = { ...(snap.data() as Integration), id: snap.id };
-    const loaded = await loadIntegration(ws, snap.id).catch(() => null);
-    const secret = (await secretRef(snap.id).get()).get('webhooks') as Record<string, { id: string }> | undefined;
-    // Best effort: a provider that is unreachable or already revoked must not block the deletion.
-    for (const hook of Object.values(secret ?? {})) await loaded?.provider.deleteWebhook(hook.id).catch(() => undefined);
-    const batch = db.batch();
-    for (const linkId of [...Object.keys(integration.links ?? {}), 'projects']) batch.delete(cursorRef(snap.id, linkId));
-    batch.delete(secretRef(snap.id));
-    batch.delete(metaRef(snap.id));
-    batch.delete(registry.doc(snap.id));
-    batch.delete(db.doc(`_server/integrationPeople/items/${snap.id}`));
-    batch.delete(db.doc(`_server/integrationMigrations/items/${snap.id}`));
-    await batch.commit();
-  }
-  await deleteQuery(byPrefix(syncStates, ws));
-  await deleteQuery(byPrefix(db.collection('_server/integrationProjectSync/items'), ws));
 }
 
 export async function deleteWorkspace(actor: Actor, raw: unknown) {
@@ -100,12 +73,11 @@ export async function deleteWorkspace(actor: Actor, raw: unknown) {
     if (email) await db.doc(`_server/inviteIndex/emails/${encodeURIComponent(email)}/inviteEntries/${ws}`).delete();
   }
 
-  // 3. Integrations (remote webhooks first), outgoing webhooks and other server-side state.
-  await removeIntegrations(ws);
+  // 3. Outgoing webhooks, the GitHub connection and other server-side state.
+  await db.doc(`_server/github/items/${ws}`).delete();
   const hooks = await webhookCollection(ws).select().limit(100).get();
   for (const h of hooks.docs) await webhookSecret(h.id).delete();
   await deleteQuery(db.collection('_server/webhookDeliveries/items').where('workspaceId', '==', ws));
-  for (const path of ['_server/githubGrants/items', '_server/githubPulls/items']) await deleteQuery(db.collection(path).where('workspaceId', '==', ws));
   await db.recursiveDelete(db.doc(`_server/automationCreators/workspaces/${ws}`));
   // Records that name the workspace: approvals, connected apps (OAuth) and cycle numbering.
   for (const path of ['_server/approvals/items', '_server/oauth/requests', '_server/oauth/codes', '_server/oauth/grants']) {

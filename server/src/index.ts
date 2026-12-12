@@ -7,7 +7,5 @@ export * from './triggers/agents.js';
 export { api } from './api/index.js';
 export { mcp } from './mcp/index.js';
 export { runDueSoon } from './automations/due-soon.js';
-export {
-  integrations, integrationHook, integrationMigrate, integrationInbox, integrationSync, onIntegrationIssueWritten, onIntegrationCommentWritten, onIntegrationProjectWritten,
-} from './integrations/functions.js';
+export { github } from './github/functions.js';
 export { onAttachmentFinalized } from './triggers/attachments.js';

@@ -98,7 +98,6 @@ it('only the owner can delete, with the exact URL key, and everything goes', asy
   await db.doc(`workspaces/${workspaceId}/issues/i1`).set({ id: 'i1', teamId, title: 'x' });
   await db.doc(`workspaces/${workspaceId}/issues/i1/comments/c1`).set({ id: 'c1' });
   await db.doc(`users/${admin.uid}/notifications/n1`).set({ workspaceId, title: 'x' });
-  await db.doc(`_server/integrationSync/items/${workspaceId}__i1`).set({ workspaceId });
   const records = [`_server/approvals/items/a-${workspaceId}`, `_server/oauth/grants/g-${workspaceId}`, `_server/cycles/counters/${workspaceId}.${teamId}`];
   for (const path of records) await db.doc(path).set({ workspaceId });
   await db.doc('_server/cycles/counters/another-workspace.t').set({ number: 1 });
@@ -113,7 +112,6 @@ it('only the owner can delete, with the exact URL key, and everything goes', asy
   expect((await db.collection(`workspaces/${workspaceId}/members`).limit(1).get()).empty).toBe(true);
   for (const uid of [owner.uid, admin.uid]) expect((await db.doc(`users/${uid}/memberships/${workspaceId}`).get()).exists).toBe(false);
   expect((await db.doc(`users/${admin.uid}/notifications/n1`).get()).exists).toBe(false);
-  expect((await db.doc(`_server/integrationSync/items/${workspaceId}__i1`).get()).exists).toBe(false);
   expect((await db.doc(`_server/slugs/workspaces/${slug}`).get()).exists).toBe(false);
   for (const path of records) expect((await db.doc(path).get()).exists).toBe(false);
   expect((await db.doc('_server/cycles/counters/another-workspace.t').get()).exists).toBe(true);
@@ -140,14 +138,13 @@ it('the all-workspaces dashboard lists my issues and projects across workspaces,
     });
   await issue(a.workspaceId, 'a1', a.teamId, false);
   await issue(a.workspaceId, 'a2', secret, true); // private team I'm not in
-  await issue(b.workspaceId, 'b1', b.teamId, false, { external: { provider: 'linear', integrationId: 'x', linkId: 'y', id: 'r', identifier: 'MOB-1', url: 'https://linear.app/x' } });
+  await issue(b.workspaceId, 'b1', b.teamId, false);
   await db.doc(`workspaces/${b.workspaceId}/projects/p1`).set({ id: 'p1', name: 'Launch', state: 'started', archivedAt: null, private: false, issueCount: 4, completedIssueCount: 1 });
   await db.doc(`workspaces/${b.workspaceId}/projects/p2`).set({ id: 'p2', name: 'Hidden', state: 'started', archivedAt: null, private: true, memberIds: [] });
 
   const { workspaces } = await myDashboard(me);
   const byId = new Map(workspaces.map((w) => [w.id, w]));
   expect(byId.get(a.workspaceId)!.issues.map((i) => i.id)).toEqual(['a1']);
-  expect(byId.get(b.workspaceId)!.issues[0]!.external).toEqual({ provider: 'linear', identifier: 'MOB-1', url: 'https://linear.app/x' });
   expect(byId.get(b.workspaceId)!.projects.map((p) => p.name)).toEqual(['Launch']);
 
   await setTeamMember(a.owner, { workspaceId: a.workspaceId, teamId: secret, userId: me.uid, member: true });

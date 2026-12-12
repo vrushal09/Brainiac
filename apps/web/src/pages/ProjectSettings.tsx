@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { doc, updateDoc } from '@yg/localdb/client';
 import { toast } from 'sonner';
-import { PROVIDER_LABEL, type AgentRepo, type Team } from '@yg/domain';
+import { type AgentRepo, type Team } from '@yg/domain';
 import { ProjectRepos, saveRepoProjects } from '@/components/agents/ProjectRepos';
 import { useAgentRepos } from '@/data/agents';
 import { useWorkspace } from '@/data/workspace';
@@ -78,9 +78,9 @@ function Settings({ project }: { project: Team }) {
           {manage && (
             <section className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
               <p className="text-sm text-fg-muted">
-                {project.integration ? `Synced with ${PROVIDER_LABEL[project.integration.provider]}. Disconnect it in Settings → Integrations before deleting.` : 'Delete this project for everyone.'}
+                Delete this project for everyone.
               </p>
-              <Button variant="danger" disabled={!!project.integration} onClick={remove}>Delete project</Button>
+              <Button variant="danger" onClick={remove}>Delete project</Button>
             </section>
           )}
           <p className="text-xs text-fg-subtle">

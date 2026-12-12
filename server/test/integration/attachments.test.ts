@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';
 import { auth, db } from '../../src/core/admin.js';
 import type { Actor } from '../../src/core/authz.js';
-import { attachmentBucket, createAttachmentUpload, finalizeAttachment, importAttachment, WORKSPACE_ATTACHMENT_QUOTA_BYTES } from '../../src/services/attachments.js';
+import { attachmentBucket, createAttachmentUpload, finalizeAttachment, WORKSPACE_ATTACHMENT_QUOTA_BYTES } from '../../src/services/attachments.js';
 import { createApiToken } from '../../src/services/workspaces.js';
 import { exportPage } from '../../src/services/workspace-export.js';
 
@@ -133,22 +133,6 @@ describe('attachments with local files, the database and REST auth', () => {
     const { ref, file } = await upload('public', name, Buffer.from(body), declaredType);
     expect((await ref.get()).data()).toMatchObject({ state: 'rejected', rejectReason: 'unsupported-type', contentType: null });
     expect(await file.exists()).toEqual([false]);
-  });
-
-  it('accepts files copied from Linear/Plane, also on archived issues, once per source URL', async () => {
-    const source = 'https://uploads.linear.app/a/b/shot.png';
-    expect(await importAttachment(workspaceId, 'archived', owner.uid, { url: source, name: 'shot.png', bytes: png })).toBe('created');
-    expect(await importAttachment(workspaceId, 'archived', owner.uid, { url: source, name: 'shot.png', bytes: png })).toBe('exists');
-    const ref = (await root.collection('issues').doc('archived').collection('attachments').get()).docs[0]!.ref;
-    const path = `workspaces/${workspaceId}/issues/archived/attachments/${ref.id}/shot.png`;
-    pathFixtures.push(path);
-    for (let i = 0; i < 2 && (await ref.get()).get('state') === 'pending'; i++) {
-      const [meta] = await bucket.file(path).getMetadata();
-      await finalizeAttachment({ bucket: bucket.name, name: path, generation: meta.generation! });
-    }
-    expect((await ref.get()).data()).toMatchObject({ state: 'ready', contentType: 'image/png', sourceUrl: source, importedBy: owner.uid });
-    // Browser uploads to archived issues are still refused.
-    await expect(createAttachmentUpload(owner, { workspaceId, issueId: 'archived', name: 'x.png', size: png.length })).rejects.toThrow();
   });
 
   it('rejects over-quota content and removes the object', async () => {

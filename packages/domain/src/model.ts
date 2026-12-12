@@ -7,7 +7,6 @@
 import { z } from 'zod';
 import type { AgentKind } from './agents.js';
 import { ROLES } from './roles.js';
-import type { ExternalCommentRef, ExternalProjectRef, ExternalRef, IntegrationProvider } from './integrations.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -144,8 +143,6 @@ export interface Team {
   targetDate?: string | null;
   /** Bounded list of member ids for private teams (≤ 200). Public teams: []. */
   memberIds: string[];
-  /** Set when the team mirrors a Linear team or Plane project (server-written). */
-  integration?: { provider: IntegrationProvider; integrationId: string; linkId: string };
   createdAt: number;
   updatedAt: number;
   archivedAt: number | null;
@@ -207,8 +204,6 @@ export interface Issue {
   /** Lowercased tokens for prefix search (bounded ≤ 60). */
   searchTokens: string[];
   schemaVersion: number;
-  /** Set by the server when the issue is synced with Linear or Plane (docs/INTEGRATIONS.md). */
-  external?: ExternalRef | null;
 }
 
 export interface Recurrence {
@@ -237,8 +232,6 @@ export interface Comment {
   updatedAt: number;
   editedAt: number | null;
   deletedAt: number | null;
-  /** Set by the server for comments synced with Linear or Plane. */
-  external?: ExternalCommentRef | null;
   /** Display name for authors who aren't workspace members (automations, remote users). */
   authorName?: string;
 }
@@ -257,7 +250,7 @@ export interface Activity {
   id: string;
   issueId: string;
   actorId: string;
-  /** 'user' | 'api' | 'mcp' | 'automation' | 'integration' */
+  /** 'user' | 'api' | 'mcp' | 'automation' */
   via: string;
   kind: ActivityKind;
   field: string | null;
@@ -281,8 +274,6 @@ export interface Project {
   startDate: string | null;
   targetDate: string | null;
   private: boolean;
-  /** Set by the server when this project is synced with a Linear project. */
-  external?: ExternalProjectRef | null;
   /** Denormalized counters maintained by Functions triggers. */
   issueCount: number;
   completedIssueCount: number;
@@ -562,14 +553,13 @@ export interface DashboardIssue {
   id: string; identifier: string; title: string; teamId: string; statusId: string; statusCategory: StatusCategory;
   priority: Priority; dueDate: string | null; projectId: string | null; updatedAt: number;
   startedAt: number | null; completedAt: number | null; canceledAt: number | null;
-  external: Pick<ExternalRef, 'provider' | 'identifier' | 'url'> | null;
 }
 export interface DashboardWorkspace {
   id: string; name: string; kind: string; role: string;
-  teams: { id: string; key: string; name: string; provider: string | null }[];
+  teams: { id: string; key: string; name: string }[];
   statuses: { id: string; teamId: string; name: string; category: StatusCategory; color: string; position: number }[];
   issues: DashboardIssue[];
-  projects: { id: string; name: string; state: string; color: string; targetDate: string | null; issueCount: number; completedIssueCount: number; leadId: string | null; provider: string | null }[];
+  projects: { id: string; name: string; state: string; color: string; targetDate: string | null; issueCount: number; completedIssueCount: number; leadId: string | null }[];
   error?: string;
 }
 

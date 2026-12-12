@@ -28,7 +28,7 @@ import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { assertCanSeeTeam, authorize, canSeeTeam, loadWorkspaceContext, require as requirePermission, type Actor, type ServerMember, type WorkspaceContext, isWorkspacePaused } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';
-import { publicHookBase } from '../integrations/service.js';
+import { publicHookBase } from '../platform/public-url.js';
 import { pickRequests, setAutoStart } from './auto-start.js';
 import { sendMessage } from './run-chat.js';
 import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
@@ -335,7 +335,7 @@ export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, is
   }, t);
   if (!candidates.length) {
     const why = rejected.map((r) => `${r.device.name}: ${r.reason}`).join('; ');
-    throw new AppError('failed-precondition', devices.length ? `No device can take this run (${why})` : 'Connect your PC first: Settings → Linked accounts → AI agent');
+    throw new AppError('failed-precondition', devices.length ? `No device can take this run (${why})` : 'Connect your PC first: Settings → Integrations → AI integration');
   }
 
   const runRef = runsCol(ws).doc();

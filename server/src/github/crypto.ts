@@ -1,5 +1,5 @@
 /**
- * Envelope for third-party API keys and webhook secrets at rest (AES-256-GCM). The key is created on first use
+ * Envelope for third-party tokens at rest (AES-256-GCM). The key is created on first use
  * and kept in the data folder; `INTEGRATION_KEY` (32 bytes, base64) overrides it.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';

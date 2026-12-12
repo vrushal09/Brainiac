@@ -29,7 +29,7 @@ export const attachmentSchema = z.object({
   createdAt: z.number().int().nonnegative(),
   state: z.enum(['pending', 'ready', 'rejected']),
   rejectReason: z.enum(['unsupported-type', 'quota-exceeded', 'invalid-upload', 'access-revoked']).optional(),
-  /** Set when the file was copied from Linear/Plane: its original URL (images in Markdown render from the copy). */
+  /** A copied file's original URL: Markdown images with this address render from the copy. */
   sourceUrl: z.string().max(2048).optional(),
 });
 export type Attachment = z.output<typeof attachmentSchema>;

@@ -1,6 +1,6 @@
 /**
  * Pull requests for agent runs (docs/AUTOMATION_PLAN.md): a person raises one into the branch they choose,
- * follows its checks and merges it. vBot acts on GitHub only for repositories the workspace was granted, only
+ * follows its checks and merges it. vBot acts on GitHub only for the workspace's repositories, only
  * on the run's own branch, and never around branch protection.
  */
 import type { AgentRepo, AgentRun, FollowUpKind, MergeMethod, RunPullRequest } from '@yg/domain';
@@ -9,14 +9,10 @@ import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { assertCanSeeTeam, authorize, type Actor, type WorkspaceContext } from '../core/authz.js';
 import { AppError } from '../core/errors.js';
-import { sha256 } from '../integrations/crypto.js';
-import { githubError, pullState, repositoryApi, type GithubApi, type PullState } from '../integrations/github.js';
+import { githubError, pullState, repositoryApi, type GithubApi, type PullState } from '../github/repos.js';
 import {
   AGENT_ACTOR_ID, addEvent, agentComment, notify, prepareDispatch, reposCol, runsCol, publicRun,
 } from './agents.js';
-
-const pulls = db.collection('_server/githubPulls/items');
-const pullDoc = (ws: string, slug: string, number: number) => pulls.doc(sha256(`${ws}|${slug.toLowerCase()}#${number}`).slice(0, 40));
 
 interface Loaded { ctx: WorkspaceContext; run: AgentRun; api: GithubApi; slug: string }
 
@@ -120,7 +116,7 @@ export async function mergePr(actor: Actor, ws: string, input: { runId: string; 
   return { ok: true as const };
 }
 
-/** Records the pull request on the run; merging closes the task, which syncs back to Plane / Linear. */
+/** Records the pull request on the run; merging closes the task. */
 async function apply(ws: string, runId: string, slug: string, state: PullState, actorUid: string | null) {
   const ref = runsCol(ws).doc(runId);
   const { headRef: _r, headRepo: _h, ...fields } = state;
@@ -152,24 +148,6 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
       tx.update(issueRef, { statusId: done.id, ...statusTransitionPatch(issue, done.category, t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
     }
   });
-  // For GitHub's webhook, which only runs against the live database.
-  await pullDoc(ws, slug, state.number).set({ workspaceId: ws, runId, key: `${slug}#${state.number}`, updatedAt: now() });
-}
-
-/** GitHub says something happened to a pull request: read it again (the payload is only a hint). */
-export async function refreshFromWebhook(slug: string, number: number) {
-  const matches = await pulls.where('key', '==', `${slug.toLowerCase()}#${number}`).limit(10).get();
-  for (const m of matches.docs) {
-    const ws = m.get('workspaceId') as string;
-    try {
-      const run = (await runsCol(ws).doc(m.get('runId') as string).get()).data() as AgentRun | undefined;
-      if (!run) continue;
-      const api = await repositoryApi(ws, slug.toLowerCase());
-      await apply(ws, run.id, slug.toLowerCase(), await current(api, run, slug.toLowerCase()), null);
-    } catch (e) {
-      console.warn('GitHub delivery could not be applied', ws, e instanceof Error ? e.message : e);
-    }
-  }
 }
 
 /** A second agent pass over the run's branch: move it to another base, or fix checks and conflicts. */
