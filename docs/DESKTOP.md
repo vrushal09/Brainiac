@@ -49,7 +49,8 @@ Windows only. Every push to `main` runs `.github/workflows/release.yml`, which b
 workflow run number, shown in the sidebar) and publishes release `v0.1.N` marked **Latest**.
 
 The installed app checks the latest release at start and every five minutes, downloads a newer one in the background,
-and installs it when the app closes, or at once from the icon beside the build number.
+and installs it when the app closes, or at once from the icon beside the build number. The icon appears only once the
+download has finished. What the updater did is in `update.log` in the app's data folder (`%APPDATA%`).
 
 The repository is private, so the app asks the GitHub CLI on this PC for access: run `gh auth login` once.
 
