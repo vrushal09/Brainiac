@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';
 import { auth, db } from '../../src/core/admin.js';
 import type { Actor } from '../../src/core/authz.js';
-import { disconnectGithub, pollGithubSignIn, startGithubSignIn } from '../../src/github/connect.js';
+import { connectGithub, disconnectGithub, setGithubCliForTests } from '../../src/github/connect.js';
 import { setGithubHttpForTests, type HttpRequest } from '../../src/github/http.js';
 import { agentAction, runsCol } from '../../src/services/agents.js';
 import { onAssignment } from '../../src/services/auto-start.js';
@@ -14,14 +14,12 @@ import { createWorkspace } from '../../src/services/workspaces.js';
 
 // ---------------------------------------------------------------- a GitHub that remembers one pull request
 
-const gh = { calls: [] as string[], pr: null as null | { base: string; head: string; sha: string; merged: boolean }, check: 'success', approved: true };
+const gh = { calls: [] as string[], pr: null as null | { base: string; head: string; sha: string; merged: boolean }, check: 'success', signedIn: true };
 const SHA = 'a'.repeat(40);
 setGithubHttpForTests(async (req: HttpRequest) => {
   const path = req.url.replace('https://api.github.com', '');
   gh.calls.push(`${req.method} ${path}`);
   const json = (status: number, body: unknown) => ({ status, headers: {}, text: JSON.stringify(body) });
-  if (path.endsWith('/login/device/code')) return json(200, { device_code: 'dev', user_code: 'ABCD-1234', verification_uri: 'https://github.com/login/device', interval: 1, expires_in: 900 });
-  if (path.endsWith('/login/oauth/access_token')) return json(200, gh.approved ? { access_token: 'gho_test' } : { error: 'authorization_pending' });
   if (req.headers.Authorization !== 'Bearer gho_test') return json(401, {});
   if (path === '/user') return json(200, { login: 'mia' });
   const pr = () => ({
@@ -52,7 +50,8 @@ beforeAll(async () => {
   member = { uid: m!.uid, email: m!.email!, via: 'web' };
   other = { uid: x!.uid, email: x!.email!, via: 'web' };
 });
-beforeEach(() => { gh.calls = []; gh.pr = null; gh.check = 'success'; gh.approved = true; });
+beforeEach(() => { gh.calls = []; gh.pr = null; gh.check = 'success'; gh.signedIn = true; });
+setGithubCliForTests(async () => (gh.signedIn ? 'gho_test' : null));
 
 const act = <T>(actor: Actor, input: unknown) => agentAction(actor, input) as Promise<T>;
 
@@ -186,17 +185,16 @@ describe('raise and merge', () => {
     const merge = (actor: Actor, headSha = SHA) => act(actor, { action: 'mergePr', workspaceId: s.ws, runId, method: 'squash', headSha });
     return { ...s, issue, runId, run, raise, merge };
   }
-  const connect = async (ws: string) => { await startGithubSignIn(ws, 'Iv1.testclientid'); await pollGithubSignIn(ws); };
+  const connect = (ws: string) => connectGithub(ws);
 
-  it('does nothing on GitHub until the workspace signed in', async () => {
+  it('does nothing on GitHub until the workspace connected and the CLI is signed in', async () => {
     const s = await ready();
     await expect(s.raise(member)).rejects.toThrow(/Connect GitHub first/);
     expect(gh.calls).toHaveLength(0);
-    gh.approved = false;
-    await startGithubSignIn(s.ws, 'Iv1.testclientid');
-    expect(await pollGithubSignIn(s.ws)).toEqual({ login: null, slowDown: false });
-    gh.approved = true;
-    expect(await pollGithubSignIn(s.ws)).toEqual({ login: 'mia', slowDown: false });
+    gh.signedIn = false;
+    await expect(connectGithub(s.ws)).rejects.toThrow(/gh auth login/);
+    gh.signedIn = true;
+    expect(await connectGithub(s.ws)).toEqual({ login: 'mia' });
     expect(JSON.stringify((await db.doc(`_server/github/items/${s.ws}`).get()).data())).not.toContain('gho_test');
     await disconnectGithub(s.ws);
     await expect(s.raise(member)).rejects.toThrow(/Connect GitHub first/);

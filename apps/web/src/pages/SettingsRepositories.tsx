@@ -11,28 +11,40 @@ import { Field, inputCls, Spinner } from '@/components/ui/misc';
 import { GitLogo } from '@/components/ui/BrandIcons';
 
 interface GithubRepo { fullName: string; url: string; defaultBranch: string; private: boolean }
-interface GithubStatus { clientId: string | null; login: string | null }
-interface DeviceCode { userCode: string; verificationUri: string; interval: number; expiresIn: number }
-
-/** Settings → Integrations: the GitHub sign-in and the repositories coding agents work on. Devices map them to checkouts. */
+/** Settings → Integrations: the GitHub connection and the repositories coding agents work on. Devices map them to checkouts. */
 export function RepositorySettings() {
   const ws = useWorkspace();
   const workspaceId = ws.workspace.id;
   const repos = useAgentRepos(ws);
   const [editingRepo, setEditingRepo] = useState<AgentRepo | 'new' | null>(null);
-  const [status, setStatus] = useState<GithubStatus | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
+  /** undefined = still checking. */
+  const [login, setLogin] = useState<string | null | undefined>(undefined);
+  const [connecting, setConnecting] = useState(false);
   const [picking, setPicking] = useState(false);
 
   useEffect(() => {
-    api.github({ action: 'status', workspaceId }).then((s) => setStatus(s as GithubStatus)).catch(() => setStatus({ clientId: null, login: null }));
+    api.github({ action: 'status', workspaceId }).then((s) => setLogin((s as { login: string | null }).login)).catch(() => setLogin(null));
   }, [workspaceId]);
+
+  const connect = async () => {
+    setConnecting(true);
+    try {
+      const r = await api.github({ action: 'connect', workspaceId }) as { login: string };
+      setLogin(r.login);
+      toast.success(`Connected to GitHub as ${r.login}`);
+      setPicking(true);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setConnecting(false);
+    }
+  };
 
   const signOut = async () => {
     if (!confirm('Disconnect GitHub? Pull requests stop working until you connect again.')) return;
     try {
       await api.github({ action: 'disconnect', workspaceId });
-      setStatus((s) => s && { ...s, login: null });
+      setLogin(null);
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -48,14 +60,14 @@ export function RepositorySettings() {
       <section aria-labelledby="git-integration" className="mt-4 rounded-lg border border-border bg-elevated">
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
           <h2 id="git-integration" className="mr-auto font-medium">Git integration</h2>
-          {status?.login ? (
+          {login ? (
             <>
-              <span className="text-sm text-fg-muted">Signed in as <b className="font-medium text-fg">{status.login}</b></span>
+              <span className="text-sm text-fg-muted">Signed in as <b className="font-medium text-fg">{login}</b></span>
               <Button size="sm" onClick={() => setPicking(true)}><GitLogo />Add repositories</Button>
               <Button size="sm" variant="ghost" onClick={() => void signOut()}><Unplug size={14} />Disconnect</Button>
             </>
           ) : (
-            <Button disabled={!status} onClick={() => setSigningIn(true)}>{status ? <GitLogo /> : <Spinner />}Connect with GitHub</Button>
+            <Button disabled={login === undefined || connecting} onClick={() => void connect()}>{login === undefined || connecting ? <Spinner /> : <GitLogo />}Connect with GitHub</Button>
           )}
         </div>
         {repos.data.length > 0 && (
@@ -75,86 +87,9 @@ export function RepositorySettings() {
       </section>
       <button type="button" className="mt-1.5 block text-xs text-fg-subtle underline hover:text-fg" onClick={() => setEditingRepo('new')}>Add a repository by URL</button>
 
-      {signingIn && status && (
-        <GithubSignIn clientId={status.clientId} onClose={() => setSigningIn(false)}
-          onDone={(clientId, login) => { setStatus({ clientId, login }); setSigningIn(false); setPicking(true); }} />
-      )}
       {picking && <RepoPicker known={repos.data.map((r) => r.repoUrl)} onClose={() => setPicking(false)} />}
       {editingRepo && <RepoDialog repo={editingRepo === 'new' ? null : editingRepo} onClose={() => setEditingRepo(null)} />}
     </>
-  );
-}
-
-/** GitHub's device sign-in: show a code, wait until it is approved on github.com. */
-function GithubSignIn({ clientId: saved, onClose, onDone }: { clientId: string | null; onClose: () => void; onDone: (clientId: string, login: string) => void }) {
-  const workspaceId = useWorkspace().workspace.id;
-  const [clientId, setClientId] = useState(saved ?? '');
-  const [code, setCode] = useState<DeviceCode | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!code) return;
-    let stopped = false;
-    let seconds = code.interval;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      try {
-        const r = await api.github({ action: 'poll', workspaceId }) as { login: string | null; slowDown: boolean };
-        if (stopped) return;
-        if (r.login) { toast.success(`Connected to GitHub as ${r.login}`); onDone(clientId.trim(), r.login); return; }
-        if (r.slowDown) seconds += 5;
-        timer = setTimeout(() => void poll(), seconds * 1000);
-      } catch (e) {
-        if (stopped) return;
-        toast.error(errorMessage(e));
-        setCode(null);
-      }
-    };
-    timer = setTimeout(() => void poll(), seconds * 1000);
-    return () => { stopped = true; clearTimeout(timer); };
-    // Restarts only for a new code.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
-
-  const start = async () => {
-    setBusy(true);
-    try {
-      const next = await api.github({ action: 'start', workspaceId, clientId: clientId.trim() }) as DeviceCode;
-      setCode(next);
-      window.open(next.verificationUri, '_blank', 'noopener');
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Connect with GitHub">
-      {code ? (
-        <div className="space-y-3 p-4 text-sm">
-          <p>Enter this code on GitHub:</p>
-          <p className="select-all text-center font-mono text-2xl font-semibold tracking-widest">{code.userCode}</p>
-          <p className="text-center"><a className="underline" href={code.verificationUri} target="_blank" rel="noopener noreferrer">{code.verificationUri}</a></p>
-          <p className="flex items-center gap-2 text-fg-muted"><Spinner />Waiting for you to approve it…</p>
-        </div>
-      ) : (
-        <form className="space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); void start(); }}>
-          {!saved && (
-            <ol className="list-decimal space-y-1 pl-5 text-sm text-fg-muted">
-              <li><a className="underline" href="https://github.com/settings/applications/new" target="_blank" rel="noopener noreferrer">Register an OAuth app</a> on GitHub, once. Any homepage and callback URL will do, e.g. http://localhost:47100.</li>
-              <li>Tick <b>Enable Device Flow</b>.</li>
-              <li>Paste its <b>Client ID</b> here. No client secret is needed.</li>
-            </ol>
-          )}
-          <Field label="Client ID"><input required className={inputCls} value={clientId} onChange={(e) => setClientId(e.target.value)} /></Field>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button type="submit" variant="primary" disabled={busy || !clientId.trim()}>{busy ? <Spinner /> : <GitLogo />}Sign in</Button>
-          </div>
-        </form>
-      )}
-    </Dialog>
   );
 }
 

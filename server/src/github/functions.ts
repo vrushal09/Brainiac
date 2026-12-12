@@ -1,11 +1,11 @@
-/** The `github` callable: sign in, list repositories, sign out. */
+/** The `github` callable: connect, list repositories, disconnect. */
 import { githubActionSchema } from '@yg/domain';
 import { auth, REGION } from '../core/admin.js';
 import { authorize } from '../core/authz.js';
 import { parse, toHttpsError } from '../core/errors.js';
 import { rateLimit } from '../core/ratelimit.js';
 import { HttpsError, onCall } from '../platform/https.js';
-import { disconnectGithub, githubStatus, pollGithubSignIn, startGithubSignIn } from './connect.js';
+import { connectGithub, disconnectGithub, githubStatus } from './connect.js';
 import { listGithubRepos } from './repos.js';
 
 export const github = onCall({ region: REGION, maxInstances: 3 }, async (req) => {
@@ -27,8 +27,7 @@ export const github = onCall({ region: REGION, maxInstances: 3 }, async (req) =>
     await authorize({ uid, email, via: 'web' }, ws, 'agents.manage');
     switch (input.action) {
       case 'status': return await githubStatus(ws);
-      case 'start': return await startGithubSignIn(ws, input.clientId);
-      case 'poll': return await pollGithubSignIn(ws);
+      case 'connect': return await connectGithub(ws);
       case 'repos': return await listGithubRepos(ws);
       case 'disconnect': await disconnectGithub(ws); return { ok: true };
     }

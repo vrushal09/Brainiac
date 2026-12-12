@@ -1,10 +1,7 @@
 # GitHub connection
 
-Settings → Integrations → **Connect with GitHub** signs in with OAuth's device flow: vBot shows a code, you approve it
-on github.com. No client secret, callback address or tunnel is needed. The token (scope `repo`) is stored encrypted in
-the data folder and used to list your repositories and to raise, check and merge pull requests for agent runs.
+vBot uses the [GitHub CLI](https://cli.github.com) signed in on this PC (GitHub's own OAuth sign-in), as the earlier
+Assistant did. Run `gh auth login` once, then Settings → Integrations → **Connect with GitHub**.
 
-One-time setup: [register an OAuth app](https://github.com/settings/applications/new), tick **Enable Device Flow**, and
-paste its Client ID into the sign-in dialog (or set `YG_GITHUB_CLIENT_ID`).
-
-Disconnect forgets the token on this PC. To revoke it at GitHub: Settings → Applications → Authorized OAuth Apps.
+vBot stores no token: it asks the CLI for it when it lists your repositories or raises, checks and merges pull
+requests for agent runs. Disconnect stops vBot using it; the CLI stays signed in (`gh auth logout` signs it out).

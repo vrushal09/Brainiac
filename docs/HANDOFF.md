@@ -1,6 +1,6 @@
 # Handoff — resume point
 
-> 2026-12-12: the Linear and Plane connections were removed, and GitHub now signs in with OAuth (docs/GITHUB.md). Older notes below that mention them are history.
+> 2026-12-12: the Linear and Plane connections were removed, and GitHub now uses the GitHub CLI sign-in (docs/GITHUB.md). Older notes below that mention them are history.
 
 **Firebase has been removed** (local server + SQLite; see ARCHITECTURE.md). Notes below about production, emulators and deploys are history. Not yet done: a check in a real browser, rewriting the removed end-to-end tests, and updating the older docs.
 
