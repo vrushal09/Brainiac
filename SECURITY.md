@@ -9,5 +9,5 @@ Only the latest `main` / latest production deploy receives fixes.
 ## Practices
 - The server listens on the loopback address only and checks Host, Origin and a per-install session token; every action, API and MCP handler authorizes. Anything running as your user can read the data folder.
 - No secrets in git; server secrets in Secret Manager. API tokens are stored only as sha256 hashes.
-- Dependency auditing in CI (`npm audit`, Dependabot).
+- Dependency auditing in CI (`npm audit`).
 - Threat model and known gaps: [docs/SECURITY.md](docs/SECURITY.md).
