@@ -13,6 +13,7 @@ const bridge: DesktopBridge = {
     return () => { ipcRenderer.removeListener('yg:update', handler); };
   },
   providers: () => invoke('providers'),
+  usage: () => invoke('usage'),
   useProvider: (agent) => invoke('useProvider', agent),
   disconnectProvider: () => invoke('disconnectProvider'),
   accounts: () => invoke('accounts'),

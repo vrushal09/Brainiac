@@ -88,3 +88,9 @@ Not done:
 - Done: Electron shell, browser sign-in, Claude account / session / model / permission selection, continue or start a session, start from an issue. See `docs/DESKTOP.md`.
 - Verified by the owner (2026-12-12): Google sign-in, Claude and Codex selection, Plane sign-in page opens.
 - Open: how YG uses the chosen provider (owner to decide); Codex chat; installer; per-tool approvals; record a run on the issue.
+
+## PRJ-1: AI usage in the sidebar (2026-12-13)
+
+- Done (desktop app only): a ring around each provider's logo at the bottom of the sidebar; click opens a popover with overall vs. by-vBot tokens for the last 5 hours and 7 days, sessions and top models. Read from the CLIs' own local logs (`apps/desktop/src/usage.ts`); "by vBot" = sessions that ran in a `.yg-runner` folder.
+- Codex shows its real quota percentage and reset time (from its logs). Claude Code keeps no quota locally, so Claude shows token counts only, with a full ring.
+- Open: not checked in the running Electron app; the browser version has no access to local logs, so it shows nothing.

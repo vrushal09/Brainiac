@@ -14,6 +14,7 @@ import { findAccounts } from '../../../packages/runner/src/accounts.js';
 import { exec } from '../../../packages/runner/src/exec.js';
 import { childEnv, claudeArgs, findClaude, runTurn, type Turn } from './claude.js';
 import { allProviders, connectProvider } from './providers.js';
+import { readUsage } from './usage.js';
 import { findSession, listSessions, readTranscript } from './sessions.js';
 import { startServer, type YgServer } from '@yg/server';
 import { agentDevice, codeFolder, forgetCodeFolder, pickCodeFolder, resumeAgents, startAgent, stopAgents } from './agent-runner.js';
@@ -124,6 +125,7 @@ function register() {
   handle('checkUpdate', checkUpdate);
   handle('installUpdate', installUpdate);
   handle('providers', providers);
+  handle('usage', async () => readUsage((await settings()).configDirs));
   handle('useProvider', async (agent: AgentKind) => {
     await connectProvider(agent);
     await save({ ...(await settings()), provider: agent });
