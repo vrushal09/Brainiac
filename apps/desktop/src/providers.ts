@@ -44,6 +44,19 @@ export async function providerStatus(agent: AgentKind, deps: ProviderDeps = real
 
 export const allProviders = (deps: ProviderDeps = real) => Promise.all(AGENT_KINDS.map((agent) => providerStatus(agent, deps)));
 
+/** Codex's one-shot answer: read only, no repository needed. The final message is what it prints on stdout. */
+export const CODEX_COMPLETE_ARGS = ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '-'];
+
+export async function completeWithCodex(prompt: string, cwd: string, deps: ProviderDeps = real, timeoutMs = 60_000): Promise<string> {
+  const binary = deps.find('codex');
+  if (!binary) throw new Error('Codex was not found on this PC');
+  const result = await deps.exec(binary, CODEX_COMPLETE_ARGS, { cwd, env: process.env, input: prompt, timeoutMs });
+  if (result.code !== 0) throw new Error(result.stderr.trim().slice(-300) || `Codex stopped (exit ${result.code})`);
+  const text = result.stdout.trim();
+  if (!text) throw new Error('Codex returned no answer');
+  return text;
+}
+
 /** Signs in if needed (the CLI opens its own page in the browser). Throws when that doesn't end signed in. */
 export async function connectProvider(agent: AgentKind, deps: ProviderDeps = real): Promise<void> {
   if (!AGENT_KINDS.includes(agent)) throw new Error('Unknown provider');

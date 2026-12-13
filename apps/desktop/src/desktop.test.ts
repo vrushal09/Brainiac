@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { childEnv, claudeArgs } from './claude.js';
-import { connectProvider, providerStatus, type ProviderDeps } from './providers.js';
+import { CODEX_COMPLETE_ARGS, completeWithCodex, connectProvider, providerStatus, type ProviderDeps } from './providers.js';
 import { listSessions, messagesOf, readTranscript } from './sessions.js';
 
 const ID = '11111111-2222-3333-4444-555555555555';
@@ -66,5 +66,15 @@ describe('providers', () => {
   it('reports a CLI that is not installed', async () => {
     const missing: ProviderDeps = { find: () => null, exec: deps([]).exec };
     expect(await providerStatus('codex', missing)).toMatchObject({ installed: false, connected: false });
+  });
+  it('answers a one-shot prompt with Codex, read only, prompt on stdin', async () => {
+    const calls: { args: string[]; input?: string }[] = [];
+    const codex: ProviderDeps = { find: () => 'codex', exec: async (_, args, o) => { calls.push({ args, input: o?.input }); return { code: 0, stdout: ' answer \n', stderr: '' }; } };
+    expect(await completeWithCodex('hi', tmpdir(), codex)).toBe('answer');
+    expect(calls[0]).toMatchObject({ args: CODEX_COMPLETE_ARGS, input: 'hi' });
+    expect(CODEX_COMPLETE_ARGS).toContain('read-only');
+    const failing: ProviderDeps = { find: () => 'codex', exec: async () => ({ code: 1, stdout: '', stderr: 'boom' }) };
+    await expect(completeWithCodex('hi', tmpdir(), failing)).rejects.toThrow('boom');
+    await expect(completeWithCodex('hi', tmpdir(), { ...codex, find: () => null })).rejects.toThrow('not found');
   });
 });

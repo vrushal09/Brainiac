@@ -8,7 +8,9 @@ import { createIssue } from '@/data/issues';
 import { api, errorMessage } from '@/lib/api';
 import { uploadFile } from '@/lib/local';
 import { desktop } from '@/lib/desktop';
-import { modKey } from '@/lib/utils';
+import { cn, modKey, pastedFiles } from '@/lib/utils';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useUi } from '@/stores/ui';
 import { Dialog } from '../ui/Dialog';
 import { Button } from '../ui/Button';
@@ -42,6 +44,7 @@ export function CreateIssueDialog() {
   const [busy, setBusy] = useState(false);
   const [improving, setImproving] = useState(false);
   const [warnOpen, setWarnOpen] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const titleRef = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -60,6 +63,7 @@ export function CreateIssueDialog() {
     setDescription('');
     setFiles([]);
     setWarnOpen(false);
+    setPreview(false);
     // Only when the dialog opens: live workspace updates must not undo what was typed or picked.
   }, [createOpen, createDefaults]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -142,10 +146,17 @@ export function CreateIssueDialog() {
   const chip = 'inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg';
   const team = ws.teamById.get(teamId);
   return (
-    <Dialog open={createOpen} onOpenChange={(o) => !o && closeCreate()} title="New issue" hideTitle>
+    <Dialog open={createOpen} onOpenChange={(o) => !o && closeCreate()} title="New issue" hideTitle className="top-1/2 max-h-[90vh] w-[min(860px,calc(100vw-24px))] -translate-y-1/2">
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); } }}
+        onPaste={(e) => {
+          // Copied files and screenshots become attachments; text pastes are left alone.
+          const pasted = pastedFiles(e.clipboardData);
+          if (!pasted.length) return;
+          e.preventDefault();
+          addFiles(pasted);
+        }}
         className="flex flex-col"
       >
         <div className="flex items-center gap-2 px-4 pt-3 text-sm text-fg-muted">
@@ -171,14 +182,28 @@ export function CreateIssueDialog() {
           maxLength={255}
           className="mx-4 mt-3 bg-transparent text-xl font-semibold outline-none placeholder:text-fg-subtle"
         />
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Add description… (Markdown supported)"
-          aria-label="Description"
-          rows={5}
-          className="mx-4 mt-2 resize-none bg-transparent text-base outline-none placeholder:text-fg-subtle"
-        />
+        <div className="mx-4 mt-2 flex items-center gap-1 text-xs" role="tablist" aria-label="Description mode">
+          {(['write', 'preview'] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={preview === (m === 'preview')} onClick={() => setPreview(m === 'preview')}
+              className={cn('rounded-md px-2 py-0.5 capitalize', preview === (m === 'preview') ? 'bg-hover font-medium text-fg' : 'text-fg-muted hover:text-fg')}>{m}</button>
+          ))}
+        </div>
+        {preview ? (
+          <div className="prose-yg mx-4 mt-2 min-h-[16rem] overflow-y-auto">
+            {description.trim()
+              ? <Markdown remarkPlugins={[remarkGfm]} components={{ img: (p) => <span className="text-fg-subtle">[image: {p.alt || 'attachment'}]</span> }}>{description}</Markdown>
+              : <p className="text-fg-subtle">Nothing to preview</p>}
+          </div>
+        ) : (
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Add description… (Markdown supported, paste images to attach them)"
+            aria-label="Description"
+            rows={12}
+            className="mx-4 mt-2 min-h-[16rem] resize-none bg-transparent text-base outline-none placeholder:text-fg-subtle"
+          />
+        )}
         {desktop && (title.trim() || description.trim()) && (
           <div className="relative mx-4 mt-1 flex items-center gap-1.5">
             <button type="button" onClick={() => void improve()} disabled={improving} className={`${chip} text-accent-text`}>
