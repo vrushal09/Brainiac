@@ -94,6 +94,15 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.email == verifiedEmail();
     }
 
+    // Bringing a PC's existing data: a new workspace may start marked `importing`, and until the mark is removed its
+    // owner writes its records as they were (old dates, bot authors). Nothing can put the mark on later.
+    function importing(ws) {
+      return signedIn() && get(wsDoc(ws)).data.get('importing', false) == true && get(wsDoc(ws)).data.ownerId == uid();
+    }
+    match /workspaces/{ws}/{document=**} {
+      allow read, write: if importing(ws);
+    }
+
     // ---------------------------------------------------------------- platform
     match /platform/{docId} {
       allow read: if signedIn();
@@ -126,6 +135,7 @@ service cloud.firestore {
       match /notifications/{nid} {
         allow read, delete: if signedIn() && uid() == userId;
         allow update: if signedIn() && uid() == userId && onlyChanged(['readAt', 'archivedAt', 'approval']);
+        allow create, update: if signedIn() && uid() == userId && importing(request.resource.data.workspaceId);
         // Sent by whoever made the change, to someone in the same workspace.
         allow create: if signedIn() && isMember(request.resource.data.workspaceId)
           && exists(memberDoc(request.resource.data.workspaceId, userId))
@@ -153,6 +163,7 @@ service cloud.firestore {
     // ---------------------------------------------------------------- workspaces
     match /workspaces/{ws} {
       allow read: if isMember(ws);
+      allow read, update: if signedIn() && resource.data.get('importing', false) == true && resource.data.ownerId == uid();
       allow update: if !paused(ws) && (atLeast(ws, 'admin')
         && onlyChanged(['name', 'settings', 'updatedAt'])
         && isStr(request.resource.data.name, 1, 80)

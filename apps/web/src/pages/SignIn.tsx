@@ -23,6 +23,7 @@ export function SignInPage({ problem, onSignedIn }: { problem: string | null; on
       <p className="text-sm text-fg-muted">Your Work. Your Control.</p>
       <Button variant="primary" disabled={busy} onClick={() => void signIn()}>{busy ? <Spinner /> : null}Continue with Google</Button>
       {busy && link && <p className="text-sm text-fg-muted">Finish signing in in your browser. <a className="underline" href={link} target="_blank" rel="noopener noreferrer">Open the page again</a></p>}
+      <p className="max-w-sm text-xs text-fg-subtle">Signing in keeps your projects in vBot’s cloud, including those already on this PC, so you can share them.</p>
       {(error ?? problem) && <p role="alert" className="max-w-sm text-sm text-danger">{error ?? problem}</p>}
     </main>
   );
