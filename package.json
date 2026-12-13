@@ -28,7 +28,6 @@
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration -w @yg/server",
     "desktop": "npm run build -w packages/domain && npm run build -w @yg/mcp && npm run build -w apps/web && npm run build -w apps/desktop && npm run start -w apps/desktop",
-    "team:migrate": "npm run build -w @yg/domain && npm run team:migrate -w @yg/server --",
     "test:rules": "firebase emulators:exec --only firestore --project demo-vbot \"vitest run --config tests/rules/vitest.config.mjs\""
   },
   "devDependencies": {

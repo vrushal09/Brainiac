@@ -14,10 +14,8 @@ export const auth: { currentUser: (LocalUser & { getIdToken(): Promise<string> }
 
 type Session = { uid: string; email?: string; displayName?: string; photoURL?: string | null; token: string };
 
-/** Whether Google sign-in (Firebase) is on for this vBot. */
+/** Whether Google sign-in (Firebase) is on for this vBot; with it, others can be invited. */
 export let googleSignIn = false;
-/** Whether others can be invited (team mode). */
-export let teamEnabled = false;
 
 function adopt(session: Session): LocalUser {
   token = session.token;
@@ -32,7 +30,7 @@ const KEPT = 'yg.session';
 export async function loadSession(): Promise<LocalUser | null> {
   const config = await fetch('/local/config');
   if (!config.ok) throw new Error(`The vBot server answered ${config.status}`);
-  ({ signIn: googleSignIn, team: teamEnabled } = (await config.json()) as { signIn: boolean; team: boolean });
+  googleSignIn = ((await config.json()) as { signIn: boolean }).signIn;
   if (googleSignIn) {
     const kept = localStorage.getItem(KEPT);
     if (!kept) return null;

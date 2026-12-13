@@ -38,7 +38,7 @@ const app = (uid: string, engine: Engine) => {
 const set = (path: string, data: object, merge = true) => ({ type: 'set' as const, path, data, merge });
 
 beforeAll(async () => {
-  env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { rules: readFileSync('firestore.team.rules', 'utf8') } });
+  env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
   await env.clearFirestore();
 });
 afterAll(() => env.cleanup());

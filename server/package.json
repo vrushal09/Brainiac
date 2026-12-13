@@ -14,7 +14,6 @@
     "start": "node lib/main.js",
     "dev": "node build.mjs && node --enable-source-maps lib/main.js --dev",
     "typecheck": "tsc --noEmit",
-    "team:migrate": "node build.mjs && node lib/migrate.js",
     "test": "npm run build -w @yg/mcp && vitest run test/unit",
     "test:integration": "npm run build -w @yg/mcp && vitest run test/integration --testTimeout=60000"
   },

@@ -7,7 +7,7 @@ import { canAssignRole, ROLE_LABEL, TOKEN_SCOPES, type ApiToken, type Role, type
 import { useWorkspace } from '@/data/workspace';
 import { useLiveQuery } from '@/hooks/useLive';
 import { api, errorMessage } from '@/lib/api';
-import { auth, db, teamEnabled } from '@/lib/local';
+import { auth, db, googleSignIn } from '@/lib/local';
 import { cn, timeAgo } from '@/lib/utils';
 import { useSession, type Density, type Theme } from '@/stores/session';
 import { Avatar } from '@/components/ui/Avatar';
@@ -229,7 +229,7 @@ function Members() {
   return (
     <>
       <H sub={`${ws.members.length} active members`}>Members</H>
-      {teamEnabled && ws.can('members.invite') && <Invites />}
+      {googleSignIn && ws.can('members.invite') && <Invites />}
       <Card className="divide-y divide-border">
         {ws.members.map((m) => (
           <div key={m.userId} className="flex items-center gap-3 px-4 py-2.5">

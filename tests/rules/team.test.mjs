@@ -32,7 +32,7 @@ function accept(uid, inviteId, role, extra = {}) {
 const sendInvite = (from, id, role, email) => setDoc(doc(as(from), `workspaces/w/invites/${id}`), invite(id, email, role, { invitedBy: from }));
 
 beforeAll(async () => {
-  env = await initializeTestEnvironment({ projectId: 'demo-vbot', firestore: { rules: readFileSync('firestore.team.rules', 'utf8') } });
+  env = await initializeTestEnvironment({ projectId: 'demo-vbot', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 });
 afterAll(() => env.cleanup());
 beforeEach(async () => {
