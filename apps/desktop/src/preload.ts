@@ -28,6 +28,7 @@ const bridge: DesktopBridge = {
   forgetCodeFolder: (repoUrl) => invoke('forgetCodeFolder', repoUrl),
   send: (input) => invoke('send', input),
   stop: (runId) => invoke('stop', runId),
+  complete: (prompt) => invoke('complete', prompt),
   onEvent: (listener) => {
     const handler = (_: unknown, event: DesktopEvent) => listener(event);
     ipcRenderer.on('yg:event', handler);

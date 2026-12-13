@@ -84,6 +84,8 @@ export interface DesktopBridge {
   pickFolder(): Promise<string | null>;
   send(input: DesktopSend): Promise<{ runId: string }>;
   stop(runId: string): Promise<void>;
+  /** One answer from Claude Code on this PC, with no session and no tools. Rejects when it can't answer. */
+  complete(prompt: string): Promise<string>;
   onEvent(listener: (event: DesktopEvent) => void): () => void;
   /** The device this PC works as in a workspace, or null when it isn't taking tasks. */
   agentDevice(workspaceId: string): Promise<string | null>;
