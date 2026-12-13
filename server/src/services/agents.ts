@@ -284,7 +284,7 @@ export interface DispatchOptions {
   skipWithoutBrief?: boolean;
   /** A second pass over an earlier run's branch: same repository, developer and pull request. */
   followUp?: { kind: FollowUpKind; previous: AgentRun; baseBranch: string };
-  /** vBot raises the pull request itself when the agent finishes. */
+  /** vBot raises the pull request itself when the agent finishes. On unless set to false; Raise PR stays as the retry. */
   autoPr?: boolean;
   fromStatusId?: string | null;
   /** A brief being written in this same transaction. A task someone moved to In progress needs no checklist. */
@@ -360,7 +360,7 @@ export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, is
     requestedBy: opts.requestedBy, runAsUserId, runAsEmail: runAs.email ?? null, agent: brief.agent, model: brief.model, effort: brief.effort,
     branch, baseBranch, status: 'queued', attempt: 1, prUrl: previous?.prUrl ?? null, previewUrl: null, summary: null, error: null,
     externalId: null, externalUrl: null, via: opts.via, createdAt: t, updatedAt: t, claimedAt: null, startedAt: null,
-    finishedAt: null, leaseExpiresAt: null, cancelRequestedAt: null, autoPr: opts.autoPr ?? previous?.autoPr ?? false,
+    finishedAt: null, leaseExpiresAt: null, cancelRequestedAt: null, autoPr: opts.autoPr ?? previous?.autoPr ?? true,
     fromStatusId: opts.fromStatusId ?? null,
   };
   const target = pinned ? candidates[0]!.name : candidates.length === 1 ? candidates[0]!.name : `the first free of ${candidates.length} devices`;
