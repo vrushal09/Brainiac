@@ -481,6 +481,12 @@ export function notify(tx: Transaction, ws: string, uids: Iterable<string>, run:
   }
 }
 
+export async function findBacklogStatus(tx: Transaction, ws: string, teamId: string) {
+  const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', teamId).limit(100));
+  return statuses.docs.filter((s) => s.get('category') === 'backlog')
+    .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+}
+
 /** Ends a run (failed/canceled) and frees the issue for a new one. Reads first: call before other writes. */
 async function finishRunTx(tx: Transaction, ws: string, ref: DocumentReference, run: AgentRun, patch: Partial<AgentRun> & { status: 'failed' | 'canceled' }, at: number, comment: string | null) {
   const briefRef = briefsCol(ws).doc(run.issueId);
@@ -492,9 +498,7 @@ async function finishRunTx(tx: Transaction, ws: string, ref: DocumentReference, 
   if (patch.status === 'failed' && run.pr?.state !== 'open') {
     task = (await tx.get(taskRef)).data() as Issue | undefined;
     if (task && (task.statusCategory === 'started' || task.statusCategory === 'unstarted')) {
-      const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', task.teamId).limit(100));
-      backlog = statuses.docs.filter((s) => s.get('category') === 'backlog')
-        .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+      backlog = await findBacklogStatus(tx, ws, task.teamId);
     }
   }
   if (task && backlog) tx.update(taskRef, { statusId: backlog, ...statusTransitionPatch(task, 'backlog', at), updatedAt: at, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });

@@ -7,11 +7,11 @@ import type { AgentRepo, AgentRun, FollowUpKind, MergeMethod, RunPullRequest } f
 import { mergeBlocker, prNumberFromUrl, repoSlug, statusTransitionPatch, type Issue, type WorkflowStatus } from '@yg/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
-import { assertCanSeeTeam, authorize, type Actor, type WorkspaceContext } from '../core/authz.js';
+import { assertCanSeeTeam, authorize, isWorkspacePaused, type Actor, type WorkspaceContext } from '../core/authz.js';
 import { AppError } from '../core/errors.js';
 import { githubError, pullState, repositoryApi, type GithubApi, type PullState } from '../github/repos.js';
 import {
-  AGENT_ACTOR_ID, addEvent, agentComment, findReviewStatus, notify, prepareDispatch, reposCol, runsCol, publicRun,
+  AGENT_ACTOR_ID, addEvent, agentComment, findBacklogStatus, findReviewStatus, notify, prepareDispatch, reposCol, runsCol, publicRun,
 } from './agents.js';
 
 interface Loaded { ctx: WorkspaceContext; run: AgentRun; api: GithubApi; slug: string }
@@ -116,6 +116,24 @@ export async function mergePr(actor: Actor, ws: string, input: { runId: string; 
   return { ok: true as const };
 }
 
+/** Looks at open pull requests again, so failing or passing checks move the task without anyone opening it. */
+export async function sweepOpenPrs(limit = 50) {
+  const open = await db.collectionGroup('agentRuns').where('pr.state', '==', 'open').limit(limit).get();
+  for (const doc of open.docs) {
+    const ws = doc.ref.parent.parent!.id;
+    const run = doc.data() as AgentRun;
+    if (run.status !== 'review') continue;
+    try {
+      if (await isWorkspacePaused(ws)) continue;
+      const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
+      const slug = repo ? repoSlug(repo.repoUrl) : null;
+      if (slug) await apply(ws, run.id, slug, await current(await repositoryApi(ws, slug), run, slug), null);
+    } catch (e) {
+      console.warn(`${run.identifier}: the pull request could not be checked`, e instanceof Error ? e.message : e);
+    }
+  }
+}
+
 /** Records the pull request on the run; merging closes the task. */
 async function apply(ws: string, runId: string, slug: string, state: PullState, actorUid: string | null) {
   const ref = runsCol(ws).doc(runId);
@@ -144,10 +162,22 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
       const repo = (await tx.get(reposCol(ws).doc(run.repoId))).data() as AgentRepo | undefined;
       if (issue && issue.statusCategory !== 'completed' && issue.statusCategory !== 'canceled') review = await findReviewStatus(tx, ws, issue, repo?.reviewStatusName);
     }
+    // Tests that fail on the pull request send the task to the Backlog, once per push: moving it back by hand sticks.
+    const failing = state.state === 'open' && state.checks === 'failing' && (before?.checks !== 'failing' || before.headSha !== state.headSha);
+    let backlog: string | undefined;
+    if (failing) {
+      issue ??= (await tx.get(issueRef)).data() as Issue | undefined;
+      if (issue && (issue.statusCategory === 'started' || issue.statusCategory === 'unstarted')) backlog = await findBacklogStatus(tx, ws, issue.teamId);
+    }
     const pr: RunPullRequest = { ...fields, updatedAt: t };
     tx.update(ref, { pr, prUrl: state.url, updatedAt: t });
     if (review && issue) {
       tx.update(issueRef, { statusId: review.id, ...statusTransitionPatch(issue, review.category, t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
+    }
+    if (failing) {
+      if (issue && backlog) tx.update(issueRef, { statusId: backlog, ...statusTransitionPatch(issue, 'backlog', t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
+      agentComment(tx, ws, run.issueId, `**Tests are failing** on pull request #${state.number}. Open the task to have the agent fix it.\n${state.url}`, t);
+      notify(tx, ws, [run.requestedBy, run.runAsUserId], run, `Tests are failing on ${run.identifier}`, t);
     }
     if (!changed) return;
     const word = state.state === 'open' ? `opened into \`${state.base}\`` : state.state === 'merged' ? `merged into \`${state.base}\`` : 'closed without merging';

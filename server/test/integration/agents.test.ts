@@ -195,6 +195,8 @@ describe('agent runs', { timeout: 30_000 }, () => {
     for (const i of [issue, second]) {
       await act(member, { action: 'saveBrief', workspaceId: ws, issueId: i.id, brief: readyBrief(repoId) });
       runs.push((await act<{ id: string }>(member, { action: 'startRun', workspaceId: ws, issueId: i.id })).id);
+      // Queued in this order even when both land in the same millisecond.
+      await runsCol(ws).doc(runs.at(-1)!).update({ createdAt: runs.length });
     }
     await expect(act(member, { action: 'setWorkers', workspaceId: ws, maxParallel: 0 })).rejects.toThrow();
     await expect(act(guest, { action: 'setWorkers', workspaceId: ws, maxParallel: 1 })).rejects.toThrow(/agents.run/);

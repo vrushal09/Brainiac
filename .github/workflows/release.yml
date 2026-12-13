@@ -7,9 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# One release at a time, in push order: several merges in a row wait their turn instead of replacing each other.
 concurrency:
   group: release
-  cancel-in-progress: true
+  queue: max
 
 env:
   VERSION: 0.1.${{ github.run_number }}

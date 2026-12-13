@@ -11,6 +11,7 @@ import { agentAction, runsCol } from '../../src/services/agents.js';
 import { onAssignment } from '../../src/services/auto-start.js';
 import { bucket } from '../../src/platform/storage.js';
 import { createIssue } from '../../src/services/issues.js';
+import { sweepOpenPrs } from '../../src/services/pull-requests.js';
 import { createWorkspace } from '../../src/services/workspaces.js';
 
 // ---------------------------------------------------------------- a GitHub that remembers one pull request
@@ -328,8 +329,12 @@ describe('a task moved to In progress', () => {
     };
     expect(((await s.runs())[0] as AgentRun).pr).toMatchObject({ state: 'open', checks: 'pending' });
     expect(await statusName()).not.toBe('In Review');
+    // Failing tests send it to the Backlog; the periodic look brings it back once they pass.
+    gh.check = 'failure';
+    await sweepOpenPrs(500);
+    expect(await statusName()).toBe('Backlog');
     gh.check = 'success';
-    await act(member, { action: 'refreshPr', workspaceId: s.ws, runId: claim.run.id });
+    await sweepOpenPrs(500);
     expect(await statusName()).toBe('In Review');
   });
 
