@@ -16,7 +16,7 @@ CLAUDE.md is a pointer to this file; keep a single source of truth here.
 | `docs/` | Project docs. `docs/PROGRESS.md` = backlog, `docs/HANDOFF.md` = resume point. |
 
 ## Rules
-1. **Local server**: no cloud hosting. Firebase (Google/GitHub sign-in, Firestore copy of the data) and ImageKit (files) are optional and on only when configured (`docs/FIREBASE.md`); without them everything stays on this PC. The server listens on the loopback address and checks Host, Origin and the session token; keep it that way.
+1. **Local server**: no cloud hosting. Firebase (Google/GitHub sign-in, sharing through Firestore) and ImageKit (file backup) are optional and on only when configured (`docs/FIREBASE.md`); without them everything stays on this PC. The server listens on the loopback address and checks Host, Origin and the session token; keep it that way.
 2. Every action, API and MCP handler calls the helpers in `server/src/core/authz.ts`.
 3. **No secrets in git.** Keys are generated into the data folder (`%LOCALAPPDATA%\YG`).
 4. Automated tests use a throwaway database (`server/vitest.config.ts`), never the real data folder.

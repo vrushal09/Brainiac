@@ -1,13 +1,21 @@
 /**
- * Moves the single-owner data on this PC into the shared Firestore under the owner's own Google account, using the
- * service account (the rules would refuse old timestamps and bot authors). The local database is only read, and a
- * workspace already in Firestore is left alone.
+ * Moves the data already on this PC into Firestore under the signed-in owner's account, using the service account
+ * (the rules would refuse old timestamps and bot authors). The local database is only read, and a workspace someone
+ * else already has in Firestore is left alone.
  */
-import type { Firestore, DocumentData as RemoteData } from 'firebase-admin/firestore';
+import { createHash } from 'node:crypto';
+import { existsSync, writeFileSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { dataDir } from '@yg/localdb/admin';
+import { backupDatabase } from '@yg/localdb/backup';
+import { Engine } from '@yg/localdb/engine';
+import { getFirestore, type Firestore, type DocumentData as RemoteData } from 'firebase-admin/firestore';
 import { isShared } from '@yg/localdb/engine';
 import type { DocumentData } from '@yg/localdb/values';
 import type { Metadata } from '../platform/storage.js';
-import { toRemote } from './firestore.js';
+import type { CloudConfig } from './config.js';
+import { adminApp, toRemote } from './firestore.js';
 import { firestoreFiles } from './firestore-files.js';
 import type { Rest } from './rest.js';
 
@@ -41,7 +49,11 @@ export async function migrate({ firestore, owner, docs, files }: MigrateInput) {
   });
   const workspaces = shared.map((d) => /^workspaces\/([^/]+)$/.exec(d.path)?.[1]).filter((id): id is string => !!id);
   const skipped: string[] = [];
-  for (const id of workspaces) if ((await firestore.doc(`workspaces/${id}`).get()).exists) skipped.push(id);
+  for (const id of workspaces) {
+    const there = await firestore.doc(`workspaces/${id}`).get();
+    // A copy still naming the local owner was mirrored from this PC, so it is replaced.
+    if (there.exists && there.get('ownerId') !== 'local-owner') skipped.push(id);
+  }
   const skip = (path: string) => skipped.some((id) => path.startsWith(`workspaces/${id}/`) || path === `workspaces/${id}` || path.endsWith(`/memberships/${id}`));
   const moving = shared.filter((d) => !skip(d.path));
 
@@ -72,4 +84,22 @@ export async function migrate({ firestore, owner, docs, files }: MigrateInput) {
   }
   await writer.close();
   return { documents: moving.length, files: copied, skipped, failed };
+}
+
+/** Runs once, at the first sign-in on a PC that has the key. The data stays on this PC too. */
+export async function moveLocalData(config: NonNullable<CloudConfig['firebase']>, owner: MigrateInput['owner']) {
+  const database = join(dataDir(), 'yg.db');
+  const done = join(dataDir(), 'moved-to-team.json');
+  if (!config.serviceAccount || existsSync(done) || !existsSync(database)) return;
+  backupDatabase(database);
+  const folder = join(dataDir(), 'files');
+  const files: MigrateInput['files'] = [];
+  for (const entry of await readdir(folder).catch(() => [] as string[])) {
+    if (!entry.endsWith('.json')) continue;
+    const meta = JSON.parse(await readFile(join(folder, entry), 'utf8')) as Metadata;
+    files.push({ meta, read: () => readFile(join(folder, createHash('sha256').update(meta.name).digest('hex'))) });
+  }
+  const result = await migrate({ firestore: getFirestore(adminApp(config)), owner, docs: new Engine(database).all(), files });
+  if (result.failed.length) throw new Error(`Not everything was moved; it is tried again at the next start: ${result.failed.slice(0, 5).join(', ')}`);
+  writeFileSync(done, JSON.stringify({ uid: owner.uid, at: Date.now(), ...result }));
 }

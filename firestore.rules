@@ -1,9 +1,728 @@
 rules_version = '2';
-// Only the vBot server (with its service account, which skips these rules) reads or writes. No browser may.
+
+// Rules for the shared (team) mode, where each desktop app talks to Firestore as the signed-in person. There is no
+// server in between, so these rules are what enforces roles. See docs/TEAM_MODE.md.
+// Deny by default. Role ranks mirror packages/domain/src/roles.ts. Tests: tests/rules/team.test.mjs.
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
+
+    // ---------------------------------------------------------------- helpers
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isPlatformOwner() { return signedIn() && request.auth.token.platformOwner == true; }
+
+    function memberPath(ws) { return /databases/$(database)/documents/workspaces/$(ws)/members/$(uid()); }
+    function isMember(ws) {
+      return signedIn() && exists(memberPath(ws)) && get(memberPath(ws)).data.deactivated != true;
+    }
+    function member(ws) { return get(memberPath(ws)).data; }
+    function roleRank(role) {
+      return role == 'owner' ? 50 : role == 'admin' ? 40 : role == 'member' ? 30
+           : role == 'guest' ? 20 : role == 'viewer' ? 10 : 0;
+    }
+    function rank(ws) { return isMember(ws) ? roleRank(member(ws).role) : 0; }
+    function atLeast(ws, role) { return rank(ws) >= roleRank(role); }
+
+    // Team-scoped visibility. Guests/viewers only see teams they belong to; private teams
+    // are visible to their members and admins. `teamPrivate` is denormalized on child docs.
+    function canSeeTeam(ws, teamId, teamPrivate) {
+      return isMember(ws) && (
+        atLeast(ws, 'admin')
+        || teamId in member(ws).teamIds
+        || (atLeast(ws, 'member') && teamPrivate != true)
+      );
+    }
+    // Writing team data requires seeing it and at least guest rank (viewers are read-only).
+    function canWriteTeam(ws, teamId, teamPrivate) {
+      return atLeast(ws, 'guest') && canSeeTeam(ws, teamId, teamPrivate);
+    }
+
+    // A paused workspace is read-only: every client write under it checks this (setWorkspacePaused).
+    function paused(ws) {
+      return get(/databases/$(database)/documents/workspaces/$(ws)).data.get('pausedAt', null) != null;
+    }
+
+    function projectVisible(ws, d) {
+      return isMember(ws) && (d.private != true || atLeast(ws, 'admin') || uid() in d.memberIds || d.leadId == uid());
+    }
+    function now() { return request.time.toMillis(); }
+    function unchanged(fields) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields); }
+    function onlyChanged(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function isStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function isOptStr(v, max) { return v == null || (v is string && v.size() <= max); }
+    function isDateOnly(v) { return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+    function isIdList(v, max) { return v is list && v.size() <= max; }
+    function isRecentMillis(v) { return v is int && v > now() - 300000 && v < now() + 300000; }
+
+    // ---------------------------------------------------------------- accounts and invitations
+    function verifiedEmail() { return signedIn() && request.auth.token.email_verified == true ? request.auth.token.email.lower() : ''; }
+    function wsDoc(ws) { return /databases/$(database)/documents/workspaces/$(ws); }
+    function memberDoc(ws, id) { return /databases/$(database)/documents/workspaces/$(ws)/members/$(id); }
+    function inviteDoc(ws, id) { return /databases/$(database)/documents/workspaces/$(ws)/invites/$(id); }
+    // True only inside the batch that creates the workspace, for the person creating it.
+    function founding(ws) { return signedIn() && !exists(wsDoc(ws)) && getAfter(wsDoc(ws)).data.ownerId == uid(); }
+    function pending(inv) { return inv.acceptedAt == null && inv.revokedAt == null && inv.expiresAt > now(); }
+    // Mirrors canAssignRole: only owners touch owners and admins.
+    function mayAssign(ws, current, target) {
+      return atLeast(ws, 'admin') && roleRank(target) > 0
+        && (member(ws).role == 'owner' || (!(current in ['owner', 'admin']) && !(target in ['owner', 'admin'])));
+    }
+    // The new member document matches a live invitation to the caller's verified email.
+    function joinsByInvite(ws, d) {
+      return d.inviteId is string
+        && get(inviteDoc(ws, d.inviteId)).data.email == verifiedEmail()
+        && pending(get(inviteDoc(ws, d.inviteId)).data)
+        && d.role == get(inviteDoc(ws, d.inviteId)).data.role
+        && d.teamIds.toSet().hasOnly(get(inviteDoc(ws, d.inviteId)).data.teamIds)
+        && d.get('projectAccess', 'all') == get(inviteDoc(ws, d.inviteId)).data.get('projectAccess', 'all')
+        && getAfter(inviteDoc(ws, d.inviteId)).data.acceptedBy == uid();
+    }
+    function validMember(d, id) {
+      return d.keys().hasOnly(['userId', 'role', 'customRoleId', 'displayName', 'email', 'photoURL', 'joinedAt', 'teamIds',
+          'deactivated', 'membershipGeneration', 'projectAccess', 'inviteId'])
+        && d.userId == id && d.deactivated == false && d.customRoleId == null
+        && d.teamIds is list && d.teamIds.size() <= 100 && isStr(d.displayName, 0, 120);
+    }
+
+    // What the app writes for its own bots (automations, coding agents) on a member's PC.
+    function botIds() { return ['yg-agent', 'vbot-agent', 'yg-automation']; }
+    function actedBy(id) { return id == uid() || id in botIds(); }
+
+    // Lets a person find the invitations addressed to them, in any workspace.
+    match /{path=**}/invites/{inviteId} {
+      allow read: if signedIn() && resource.data.email == verifiedEmail();
+    }
+
+    // ---------------------------------------------------------------- platform
+    match /platform/{docId} {
+      allow read: if signedIn();
+      allow write: if isPlatformOwner();
+    }
+
+    // ---------------------------------------------------------------- users
+    match /users/{userId} {
+      allow read: if signedIn() && uid() == userId;
+      allow create: if signedIn() && uid() == userId
+        && request.resource.data.keys().hasOnly(['id', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt', 'defaultWorkspaceId'])
+        && request.resource.data.id == userId
+        && request.resource.data.email == request.auth.token.email
+        && isStr(request.resource.data.displayName, 0, 120);
+      allow update: if signedIn() && uid() == userId
+        && onlyChanged(['displayName', 'photoURL', 'updatedAt', 'defaultWorkspaceId'])
+        && isStr(request.resource.data.displayName, 0, 120)
+        && isOptStr(request.resource.data.photoURL, 2048);
+      allow delete: if false;
+
+      // Which workspaces a person is in. The role shown here must match the membership itself.
+      match /memberships/{wsId} {
+        allow read: if signedIn() && uid() == userId;
+        allow create, update: if signedIn()
+          && (uid() == userId || atLeast(wsId, 'admin'))
+          && request.resource.data.workspaceId == wsId
+          && request.resource.data.role == getAfter(memberDoc(wsId, userId)).data.role;
+        allow delete: if signedIn() && (uid() == userId || atLeast(wsId, 'admin'));
+      }
+      match /notifications/{nid} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow update: if signedIn() && uid() == userId && onlyChanged(['readAt', 'archivedAt', 'approval']);
+        // Sent by whoever made the change, to someone in the same workspace.
+        allow create: if signedIn() && isMember(request.resource.data.workspaceId)
+          && exists(memberDoc(request.resource.data.workspaceId, userId))
+          && get(memberDoc(request.resource.data.workspaceId, userId)).data.deactivated != true
+          && actedBy(request.resource.data.actorId)
+          && request.resource.data.readAt == null && request.resource.data.archivedAt == null
+          && isStr(request.resource.data.title, 1, 1000);
+      }
+      match /preferences/{pid} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if signedIn() && uid() == userId && request.resource.data.size() < 200;
+      }
+      match /favorites/{fid} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if signedIn() && uid() == userId
+          && request.resource.data.keys().hasOnly(['workspaceId', 'kind', 'targetId', 'label', 'createdAt', 'position']);
+      }
+      match /recents/{rid} {
+        allow read, delete: if signedIn() && uid() == userId;
+        allow create, update: if signedIn() && uid() == userId
+          && request.resource.data.keys().hasOnly(['workspaceId', 'kind', 'targetId', 'label', 'visitedAt']);
+      }
+    }
+
+    // ---------------------------------------------------------------- workspaces
+    match /workspaces/{ws} {
+      allow read: if isMember(ws);
+      allow update: if !paused(ws) && (atLeast(ws, 'admin')
+        && onlyChanged(['name', 'settings', 'updatedAt'])
+        && isStr(request.resource.data.name, 1, 80)
+        && request.resource.data.settings is map
+        && isOptStr(request.resource.data.settings.get('logoUrl', null), 100000)
+        && isOptStr(request.resource.data.settings.get('description', null), 500));
+      allow create: if signedIn() && verifiedEmail() != ''
+        && request.resource.data.ownerId == uid() && request.resource.data.id == ws
+        && isStr(request.resource.data.name, 1, 80) && request.resource.data.get('pausedAt', null) == null;
+      allow delete: if false; // removing a workspace's contents needs a later stage
+
+      // What changed, so others' apps fetch only that. Entries hold paths, not content.
+      match /changes/{changeId} {
+        allow read: if isMember(ws);
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['by', 'paths', 'at'])
+          && request.resource.data.by == uid() && request.resource.data.at == request.time
+          && request.resource.data.paths is list && request.resource.data.paths.size() <= 500
+          && (isMember(ws) || existsAfter(memberDoc(ws, uid())));
+      }
+
+      match /members/{memberId} {
+        allow read: if isMember(ws);
+        // Either the founder of a new workspace, or an invited person.
+        allow create: if signedIn() && uid() == memberId && validMember(request.resource.data, memberId)
+          && ((founding(ws) && request.resource.data.role == 'owner')
+            || (exists(wsDoc(ws)) && !paused(ws) && joinsByInvite(ws, request.resource.data)));
+        allow update: if !paused(ws) && signedIn() && (
+          // own presentation fields
+          (uid() == memberId && isMember(ws) && onlyChanged(['displayName', 'photoURL', 'aiAgent'])
+            && request.resource.data.get('aiAgent', null) in [null, 'claude', 'codex'])
+          // leaving; an owner is first demoted by another owner, so one always remains
+          || (uid() == memberId && isMember(ws) && resource.data.role != 'owner'
+            && onlyChanged(['deactivated', 'deactivatedAt', 'leftAt', 'teamIds', 'membershipGeneration'])
+            && request.resource.data.deactivated == true && request.resource.data.teamIds.size() == 0)
+          // admins managing someone else
+          || (uid() != memberId && mayAssign(ws, resource.data.role, request.resource.data.role)
+            && onlyChanged(['role', 'teamIds', 'deactivated', 'deactivatedAt', 'projectAccess', 'membershipGeneration']))
+          // coming back with an invitation sent after the removal
+          || (uid() == memberId && resource.data.deactivated == true && request.resource.data.deactivated == false
+            && joinsByInvite(ws, request.resource.data)
+            && get(inviteDoc(ws, request.resource.data.inviteId)).data.createdAt > resource.data.get('deactivatedAt', 0))
+        );
+        allow delete: if false;
+      }
+
+      match /teams/{teamId} {
+        allow read: if canSeeTeam(ws, teamId, resource.data.private);
+        allow update: if !paused(ws) && ((
+            atLeast(ws, 'admin')
+            // privacy is denormalized onto issues: changing it needs a server-side migration (YG-05)
+            // `integration` marks a team mirrored from Linear/Plane; only the server links or unlinks it
+            && unchanged(['issueCounter', 'key', 'createdAt', 'private', 'integration'])
+            && isStr(request.resource.data.name, 1, 80)
+            && isOptStr(request.resource.data.get('icon', null), 100000)
+          ) || (
+            // Issue-number allocation: +1 only, in the same transaction as an issue create
+            // (issue rule checks getAfter(team).issueCounter == issue.number).
+            canWriteTeam(ws, teamId, resource.data.private)
+            && onlyChanged(['issueCounter'])
+            && request.resource.data.issueCounter == resource.data.issueCounter + 1
+          ));
+        allow create: if (founding(ws) || (!paused(ws) && atLeast(ws, 'member')))
+          && request.resource.data.id == teamId && request.resource.data.issueCounter == 0
+          && isStr(request.resource.data.name, 1, 80);
+        allow delete: if false;
+      }
+
+      match /statuses/{statusId} {
+        function validStatus(d) {
+          return isStr(d.name, 1, 60)
+            && d.category in ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled']
+            && d.color is string && d.color.matches('^#[0-9a-fA-F]{6}$')
+            && d.position is number && isStr(d.description, 0, 500);
+        }
+        allow read: if isMember(ws);
+        // A new project's workflow is written together with the project.
+        function newTeam(id) {
+          return !exists(/databases/$(database)/documents/workspaces/$(ws)/teams/$(id))
+            && existsAfter(/databases/$(database)/documents/workspaces/$(ws)/teams/$(id));
+        }
+        allow create: if validStatus(request.resource.data) && request.resource.data.teamId is string
+          && (founding(ws) || (!paused(ws)
+            && ((atLeast(ws, 'member') && newTeam(request.resource.data.teamId))
+              || (atLeast(ws, 'admin') && exists(/databases/$(database)/documents/workspaces/$(ws)/teams/$(request.resource.data.teamId))))));
+        // Issues store a copy of their status category, so team and category never change; deleting a
+        // status moves its issues to a replacement on the server (deleteStatus callable).
+        allow update: if !paused(ws) && (atLeast(ws, 'admin') && validStatus(request.resource.data) && unchanged(['teamId', 'category']));
+        allow delete: if false;
+      }
+
+      match /labels/{labelId} {
+        allow read: if isMember(ws);
+        allow create: if isStr(request.resource.data.name, 1, 60) && (founding(ws) || (!paused(ws) && atLeast(ws, 'member')));
+        allow update: if !paused(ws) && (atLeast(ws, 'member') && isStr(request.resource.data.name, 1, 60));
+        allow delete: if !paused(ws) && (atLeast(ws, 'member'));
+      }
+
+      match /fields/{fieldId} { // custom field definitions (packages/domain/src/fields.ts)
+        function validField(d, id) {
+          return d.keys().hasOnly(['id', 'name', 'description', 'type', 'options', 'teamIds', 'position', 'createdAt', 'updatedAt', 'archivedAt'])
+            && d.id == id && isStr(d.name, 1, 60) && isStr(d.description, 0, 500)
+            && d.type in ['text', 'number', 'select', 'date', 'checkbox', 'url']
+            && d.options is list && d.options.size() <= 50 && (d.type == 'select' || d.options.size() == 0)
+            && d.teamIds is list && d.teamIds.size() <= 50
+            && d.position is number && isRecentMillis(d.updatedAt)
+            && (d.archivedAt == null || d.archivedAt is int);
+        }
+        allow read: if isMember(ws);
+        allow create: if !paused(ws) && (atLeast(ws, 'admin') && validField(request.resource.data, fieldId)
+          && isRecentMillis(request.resource.data.createdAt) && request.resource.data.archivedAt == null);
+        // The type is fixed once values exist; archive instead of deleting so values stay interpretable.
+        allow update: if !paused(ws) && (atLeast(ws, 'admin') && validField(request.resource.data, fieldId) && unchanged(['id', 'type', 'createdAt']));
+        allow delete: if false;
+      }
+
+      match /templates/{templateId} {
+        allow read: if isMember(ws);
+        allow create, update: if !paused(ws) && (atLeast(ws, 'member'));
+        allow delete: if !paused(ws) && (atLeast(ws, 'member'));
+      }
+
+      // ------------------------------------------------------------ chat (packages/domain/src/chat.ts)
+      match /chats/{chatId} {
+        function dmUsers() { return chatId[3:chatId.size()].split('~'); }
+        function inProjectChat() {
+          let p = get(/databases/$(database)/documents/workspaces/$(ws)/projects/$(chatId[8:chatId.size()])).data;
+          return p != null && (atLeast(ws, 'admin') || uid() in p.memberIds || p.leadId == uid()
+            // shared projects inherit the workspace's people unless their project access was narrowed
+            || (p.get('private', false) != true
+              && get(/databases/$(database)/documents/workspaces/$(ws)/members/$(uid())).data.get('projectAccess', 'all') == 'all'));
+        }
+        function inTeamChat() {
+          let team = /databases/$(database)/documents/workspaces/$(ws)/teams/$(chatId[5:chatId.size()]);
+          // exists first: an admin passes canSeeTeam without the team ever being read
+          return exists(team) && canSeeTeam(ws, chatId[5:chatId.size()], get(team).data.private);
+        }
+        // Direct chats are private to the two people: workspace admins get no access.
+        function canChat() {
+          return isMember(ws) && (
+            chatId == 'workspace'
+            || (chatId.matches('dm_[A-Za-z0-9_-]+~[A-Za-z0-9_-]+') && uid() in dmUsers() && dmUsers()[0] < dmUsers()[1])
+            || (chatId.matches('team_[A-Za-z0-9_-]+') && inTeamChat())
+            || (chatId.matches('project_[A-Za-z0-9_-]+') && inProjectChat())
+          );
+        }
+        function validFile(f) {
+          return f == null || (f is map && f.keys().hasOnly(['id', 'name', 'size'])
+            && f.id is string && f.id.matches('[A-Za-z0-9_-]{1,128}')
+            && f.name is string && f.name.matches('[A-Za-z0-9][A-Za-z0-9._-]{0,119}')
+            && f.size is int && f.size > 0 && f.size <= 10 * 1024 * 1024);
+        }
+        function otherIsMember() {
+          return !chatId.matches('dm_.*') || (
+            exists(/databases/$(database)/documents/workspaces/$(ws)/members/$(dmUsers()[0]))
+            && exists(/databases/$(database)/documents/workspaces/$(ws)/members/$(dmUsers()[1])));
+        }
+        match /messages/{messageId} {
+        allow read: if canChat();
+        allow create: if !paused(ws) && (canChat() && atLeast(ws, 'guest') && otherIsMember()
+          && request.resource.data.keys().hasOnly(['id', 'authorId', 'body', 'mentions', 'file', 'createdAt', 'deletedAt'])
+          && request.resource.data.id == messageId
+          && request.resource.data.authorId == uid()
+          && request.resource.data.body is string && request.resource.data.body.size() <= 8000
+          && isIdList(request.resource.data.mentions, 50)
+          && validFile(request.resource.data.file)
+          && (request.resource.data.body.size() > 0 || request.resource.data.file != null)
+          && request.resource.data.deletedAt == null
+          && isRecentMillis(request.resource.data.createdAt));
+        // The author can only withdraw a message: its content is cleared, never rewritten.
+        allow update: if !paused(ws) && (canChat() && resource.data.authorId == uid()
+          && resource.data.deletedAt == null
+          && onlyChanged(['body', 'mentions', 'file', 'deletedAt'])
+          && request.resource.data.body == '' && request.resource.data.mentions.size() == 0
+          && request.resource.data.file == null && isRecentMillis(request.resource.data.deletedAt));
+        // What the message's commands changed, noted by the author's app.
+        allow update: if !paused(ws) && canChat() && resource.data.authorId == uid() && onlyChanged(['applied']);
+        allow delete: if false;
+        }
+
+        // Files sent in this chat: a header and its pieces.
+        match /files/{fileId} {
+          allow read: if canChat();
+          allow create: if !paused(ws) && canChat() && atLeast(ws, 'guest') && request.resource.data.by == uid();
+          allow update, delete: if !paused(ws) && canChat() && resource.data.by == uid();
+          match /parts/{part} {
+            allow read: if canChat();
+            allow create: if !paused(ws) && canChat() && atLeast(ws, 'guest') && request.resource.data.by == uid();
+            allow update, delete: if !paused(ws) && canChat() && resource.data.by == uid();
+          }
+        }
+      }
+
+      // ------------------------------------------------------------ issues
+      match /issues/{issueId} {
+        function teamPath(teamId) { return /databases/$(database)/documents/workspaces/$(ws)/teams/$(teamId); }
+
+        function validIssue(d) {
+          return isStr(d.title, 1, 255)
+            && d.description is string && d.description.size() <= 100000
+            && isStr(d.type, 1, 40)
+            && d.statusId is string
+            && d.statusCategory in ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled']
+            && d.priority in [0, 1, 2, 3, 4]
+            && isIdList(d.assigneeIds, 10)
+            && isIdList(d.labelIds, 30)
+            && isIdList(d.subscriberIds, 100)
+            && isIdList(d.searchTokens, 200)
+            && isDateOnly(d.startDate) && isDateOnly(d.dueDate)
+            && (d.estimate == null || (d.estimate is number && d.estimate >= 0 && d.estimate <= 1000))
+            && d.customFields is map && d.customFields.size() <= 50
+            && isStr(d.sortOrder, 1, 64)
+            && d.draft is bool;
+        }
+
+        allow read: if canSeeTeam(ws, resource.data.teamId, resource.data.teamPrivate);
+
+        allow create: if !paused(ws) && (canWriteTeam(ws, request.resource.data.teamId, get(teamPath(request.resource.data.teamId)).data.private)
+          && validIssue(request.resource.data)
+          && request.resource.data.cycleId == null
+          && request.resource.data.creatorId == uid()
+          && request.resource.data.lastActorId == uid()
+          && request.resource.data.lastVia in ['web', 'api', 'mcp']
+          && !request.resource.data.keys().hasAny(['lastAutomation', 'attachmentUploads', 'external'])
+          && request.resource.data.teamPrivate == get(teamPath(request.resource.data.teamId)).data.private
+          // Unique, gap-free-under-normal-use identifiers via transactional counter.
+          && request.resource.data.number == get(teamPath(request.resource.data.teamId)).data.issueCounter + 1
+          && getAfter(teamPath(request.resource.data.teamId)).data.issueCounter == request.resource.data.number
+          && request.resource.data.identifier == get(teamPath(request.resource.data.teamId)).data.key + '-' + string(request.resource.data.number)
+          && request.resource.data.archivedAt == null
+          && request.resource.data.deletedAt == null
+          // Drafts would need author-only reads that list queries can't prove (YG-04).
+          && request.resource.data.draft == false
+          && request.resource.data.schemaVersion == 1
+          && isRecentMillis(request.resource.data.createdAt)
+          && request.resource.data.updatedAt == request.resource.data.createdAt);
+
+        // Attaching a file notes the upload, and commenting subscribes the person; neither changes anything else.
+        // Which fields changed is checked first: Firestore stops a check after 1000 expressions.
+        allow update: if (onlyChanged(['attachmentUploads'])
+            || (onlyChanged(['subscriberIds'])
+              && request.resource.data.subscriberIds.toSet().difference(resource.data.subscriberIds.toSet()).hasOnly([uid()])
+              && request.resource.data.subscriberIds.hasAll(resource.data.subscriberIds)))
+          && !paused(ws) && canWriteTeam(ws, resource.data.teamId, resource.data.teamPrivate);
+        allow update: if !paused(ws) && (canWriteTeam(ws, resource.data.teamId, resource.data.teamPrivate)
+          && unchanged(['id', 'teamId', 'teamPrivate', 'number', 'identifier', 'creatorId', 'createdAt', 'schemaVersion'])
+          && onlyChanged([
+            'title', 'description', 'type', 'statusId', 'statusCategory', 'priority', 'assigneeIds',
+            'labelIds', 'projectId', 'milestoneId', 'parentId', 'estimate', 'startDate',
+            'dueDate', 'sortOrder', 'subscriberIds', 'customFields', 'recurrence', 'updatedAt',
+            'startedAt', 'completedAt', 'canceledAt', 'archivedAt', 'deletedAt',
+            'searchTokens', 'lastActorId', 'lastVia', 'lastAutomation'
+          ])
+          && actedBy(request.resource.data.lastActorId)
+          && request.resource.data.lastVia in ['web', 'api', 'mcp', 'agent', 'automation']
+          && isRecentMillis(request.resource.data.updatedAt)
+          && validIssue(request.resource.data)
+          // Only admins may move items to trash or restore from it.
+          && (unchanged(['deletedAt']) || atLeast(ws, 'admin') || resource.data.creatorId == uid()));
+
+        allow delete: if false; // purge is server-side after retention period
+
+        match /attachments/{attachmentId} {
+          function parentIssue() {
+            return get(/databases/$(database)/documents/workspaces/$(ws)/issues/$(issueId)).data;
+          }
+          function canReadAttachments(issue) {
+            return issue.get('draft', false) == false
+              && issue.get('deletedAt', null) == null && issue.get('archivedAt', null) == null
+              && canSeeTeam(ws, issue.teamId, issue.teamPrivate);
+          }
+          function canAttach() { return canWriteTeam(ws, parentIssue().teamId, parentIssue().teamPrivate); }
+          allow read: if canReadAttachments(parentIssue());
+          allow create: if !paused(ws) && canAttach() && request.resource.data.uploadedBy == uid();
+          allow update, delete: if !paused(ws) && canAttach() && (resource.data.uploadedBy == uid() || atLeast(ws, 'admin'));
+        }
+
+        // The bytes of this issue's attachments: a header and its pieces.
+        match /files/{fileId} {
+          function fileIssue() { return get(/databases/$(database)/documents/workspaces/$(ws)/issues/$(issueId)).data; }
+          function canSee() { return canSeeTeam(ws, fileIssue().teamId, fileIssue().teamPrivate); }
+          function canAdd() { return canWriteTeam(ws, fileIssue().teamId, fileIssue().teamPrivate); }
+          allow read: if canSee();
+          allow create: if !paused(ws) && canAdd() && request.resource.data.by == uid();
+          allow update, delete: if !paused(ws) && canAdd() && (resource.data.by == uid() || atLeast(ws, 'admin'));
+          match /parts/{part} {
+            allow read: if canSee();
+            allow create: if !paused(ws) && canAdd() && request.resource.data.by == uid();
+            allow update, delete: if !paused(ws) && canAdd() && (resource.data.by == uid() || atLeast(ws, 'admin'));
+          }
+        }
+
+        // Links imported from Linear/Plane ("Import everything"); server-written.
+        match /links/{linkId} {
+          function linkParent() { return get(/databases/$(database)/documents/workspaces/$(ws)/issues/$(issueId)).data; }
+          allow read: if canSeeTeam(ws, linkParent().teamId, linkParent().teamPrivate);
+          allow write: if false;
+        }
+
+        match /comments/{commentId} {
+          function issue() { return get(/databases/$(database)/documents/workspaces/$(ws)/issues/$(issueId)).data; }
+          allow read: if canSeeTeam(ws, issue().teamId, issue().teamPrivate);
+          allow create: if !paused(ws) && (canWriteTeam(ws, issue().teamId, issue().teamPrivate)
+            && request.resource.data.authorId == uid()
+            && request.resource.data.issueId == issueId
+            && isStr(request.resource.data.body, 1, 20000)
+            && isIdList(request.resource.data.mentions, 50)
+            && request.resource.data.via in ['web', 'api', 'mcp']
+            && !request.resource.data.keys().hasAny(['lastAutomation', 'authorName', 'external'])
+            // reactions are not offered yet; a shared map can't bind entries to their author (YG-19)
+            && request.resource.data.reactions == {}
+            && request.resource.data.deletedAt == null);
+          allow update: if !paused(ws) && (canWriteTeam(ws, issue().teamId, issue().teamPrivate)
+            && resource.data.authorId == uid()
+            && onlyChanged(['body', 'mentions', 'updatedAt', 'editedAt', 'deletedAt'])
+            && isStr(request.resource.data.body, 0, 20000));
+          allow delete: if false;
+        }
+
+        match /activity/{activityId} {
+          function issue() { return get(/databases/$(database)/documents/workspaces/$(ws)/issues/$(issueId)).data; }
+          allow read: if canSeeTeam(ws, issue().teamId, issue().teamPrivate);
+          // History is written with the change and never edited.
+          allow create: if !paused(ws) && canWriteTeam(ws, issue().teamId, issue().teamPrivate)
+            && request.resource.data.issueId == issueId && actedBy(request.resource.data.actorId);
+          allow update, delete: if false;
+        }
+
+        // Time tracking isn't offered yet; closed until it ships with immutable ownership (YG-07).
+        match /timeEntries/{entryId} {
+          allow read, write: if false;
+        }
+      }
+
+      // A relation holds ids only; the issues it names keep their own read rules.
+      match /relations/{relationId} {
+        allow read: if isMember(ws);
+        allow create: if !paused(ws) && request.resource.data.createdBy == uid()
+          && canWriteTeam(ws, request.resource.data.fromTeamId, get(/databases/$(database)/documents/workspaces/$(ws)/teams/$(request.resource.data.fromTeamId)).data.private);
+        allow delete: if !paused(ws)
+          && canWriteTeam(ws, resource.data.fromTeamId, get(/databases/$(database)/documents/workspaces/$(ws)/teams/$(resource.data.fromTeamId)).data.private);
+      }
+
+      // ------------------------------------------------------------ projects & planning
+      match /projects/{projectId} {
+        function canSeeProject(d) { return projectVisible(ws, d); }
+        allow read: if canSeeProject(resource.data);
+        allow create: if !paused(ws) && (atLeast(ws, 'member')
+          && isStr(request.resource.data.name, 1, 120)
+          && request.resource.data.issueCount == 0
+          && request.resource.data.completedIssueCount == 0
+          && request.resource.data.get('external', null) == null // sync target is server-owned (integrations)
+          && isIdList(request.resource.data.memberIds, 200));
+        // Someone invited to this project adds themselves to it, and nothing else.
+        allow update: if onlyChanged(['memberIds']) && isMember(ws)
+          && request.resource.data.memberIds.toSet().difference(resource.data.memberIds.toSet()).hasOnly([uid()])
+          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+          && projectId in get(inviteDoc(ws, member(ws).inviteId)).data.projectIds;
+        // Progress counts move by one as issues change.
+        allow update: if !paused(ws) && atLeast(ws, 'guest') && canSeeProject(resource.data)
+          && onlyChanged(['issueCount', 'completedIssueCount'])
+          && request.resource.data.issueCount - resource.data.issueCount in [-1, 0, 1]
+          && request.resource.data.completedIssueCount - resource.data.completedIssueCount in [-1, 0, 1];
+        allow update: if !paused(ws) && (atLeast(ws, 'member') && canSeeProject(resource.data)
+          // privacy is denormalized onto documents (restricted): API updateProject cascades it (YG-02)
+          && unchanged(['issueCount', 'completedIssueCount', 'createdAt', 'private', 'external'])
+          && isStr(request.resource.data.name, 1, 120));
+        allow delete: if false;
+
+        // Children inherit the parent project's visibility (private projects).
+        function parentProject() { return get(/databases/$(database)/documents/workspaces/$(ws)/projects/$(projectId)).data; }
+        match /milestones/{milestoneId} {
+          allow read: if canSeeProject(parentProject());
+          allow write: if !paused(ws) && (atLeast(ws, 'member') && canSeeProject(parentProject()));
+        }
+        match /updates/{updateId} {
+          allow read: if canSeeProject(parentProject());
+          allow create: if !paused(ws) && (atLeast(ws, 'member') && canSeeProject(parentProject())
+            && request.resource.data.authorId == uid()
+            && request.resource.data.health in ['on_track', 'at_risk', 'off_track']
+            && isRecentMillis(request.resource.data.createdAt));
+          // authorship and timestamps are immutable (YG-07)
+          allow update: if !paused(ws) && (atLeast(ws, 'member') && canSeeProject(parentProject()) && resource.data.authorId == uid()
+            && onlyChanged(['body', 'health', 'updatedAt'])
+            && request.resource.data.health in ['on_track', 'at_risk', 'off_track']);
+          allow delete: if !paused(ws) && (atLeast(ws, 'member') && canSeeProject(parentProject()) && resource.data.authorId == uid());
+        }
+      }
+
+      match /initiatives/{initiativeId} {
+        allow read: if isMember(ws);
+        allow write: if !paused(ws) && (atLeast(ws, 'member'));
+      }
+
+      match /views/{viewId} {
+        allow read: if isMember(ws) && (resource.data.ownerId == uid() || resource.data.shared == true);
+        allow create: if !paused(ws) && (atLeast(ws, 'viewer') && request.resource.data.ownerId == uid()
+          && (request.resource.data.shared == false || atLeast(ws, 'member')));
+        allow update: if !paused(ws) && (isMember(ws) && resource.data.ownerId == uid()
+          && unchanged(['ownerId'])
+          && (request.resource.data.shared == false || atLeast(ws, 'member')));
+        allow delete: if !paused(ws) && (isMember(ws) && (resource.data.ownerId == uid() || atLeast(ws, 'admin')));
+      }
+
+      // ------------------------------------------------------------ documents
+      match /documents/{docId} {
+        // ACL (YG-02): a document of a private project (`teamId`), or linked to a private inner project
+        // (`projectId`), is `restricted`; its readers are that project's readers. `restricted` is derived from the project and validated on every write.
+        // Children are bound to their parent's project so the tree can't leak restricted pages.
+        // Non-admin list queries must filter `restricted == false`, `teamId in [their projects]` or
+        // `projectId == <visible project>`.
+        function projectPath(pid) { return /databases/$(database)/documents/workspaces/$(ws)/projects/$(pid); }
+        function docPath(id) { return /databases/$(database)/documents/workspaces/$(ws)/documents/$(id); }
+        function teamPath(tid) { return /databases/$(database)/documents/workspaces/$(ws)/teams/$(tid); }
+        function canReadDoc(d) {
+          return isMember(ws) && (d.restricted == false || atLeast(ws, 'admin')
+            || ('teamId' in d && d.teamId is string && canSeeTeam(ws, d.teamId, true))
+            || (d.projectId is string && projectVisible(ws, get(projectPath(d.projectId)).data)));
+        }
+        function aclValid(d) {
+          return d.restricted == ((d.projectId != null && get(projectPath(d.projectId)).data.private == true)
+              || (d.get('teamId', null) != null && get(teamPath(d.teamId)).data.private == true))
+            && (d.get('teamId', null) == null || canSeeTeam(ws, d.teamId, get(teamPath(d.teamId)).data.private))
+            && (d.parentId == null || (get(docPath(d.parentId)).data.projectId == d.projectId
+              && get(docPath(d.parentId)).data.get('teamId', null) == d.get('teamId', null)));
+        }
+        allow read: if canReadDoc(resource.data);
+        allow create: if !paused(ws) && (atLeast(ws, 'member')
+          && request.resource.data.authorId == uid()
+          && request.resource.data.lastEditedBy == uid()
+          && isStr(request.resource.data.title, 0, 255)
+          && request.resource.data.content is string && request.resource.data.content.size() <= 500000
+          && request.resource.data.version == 1
+          // the web may link a page to a shared project; private projects go through the API (visibility-checked)
+          && (request.resource.data.projectId == null
+            || get(projectPath(request.resource.data.projectId)).data.private != true)
+          && request.resource.data.get('issueIds', []).size() == 0
+          && aclValid(request.resource.data));
+        allow update: if !paused(ws) && (atLeast(ws, 'member') && canReadDoc(resource.data)
+          && unchanged(['authorId', 'createdAt', 'projectId', 'teamId', 'restricted', 'issueIds'])
+          && request.resource.data.lastEditedBy == uid()
+          // optimistic concurrency: version must increase by exactly one
+          && request.resource.data.version == resource.data.version + 1
+          && request.resource.data.content.size() <= 500000
+          && (unchanged(['parentId']) || aclValid(request.resource.data)));
+        allow delete: if false;
+
+        // Revision history (YG-07): one snapshot per version, id == version, written atomically with
+        // the edit it records, and equal to the content being replaced.
+        match /versions/{versionId} {
+          allow read: if canReadDoc(get(docPath(docId)).data);
+          allow create: if !paused(ws) && (atLeast(ws, 'member') && canReadDoc(get(docPath(docId)).data)
+            && request.resource.data.editedBy == uid()
+            && versionId == string(request.resource.data.version)
+            && get(docPath(docId)).data.version == request.resource.data.version
+            && getAfter(docPath(docId)).data.version == request.resource.data.version + 1
+            && request.resource.data.title == get(docPath(docId)).data.title
+            && request.resource.data.content == get(docPath(docId)).data.content);
+          allow update, delete: if false;
+        }
+      }
+
+      // ------------------------------------------------------------ admin-only / server-only
+      match /invites/{inviteId} {
+        allow read: if atLeast(ws, 'admin');
+        allow create: if !paused(ws) && mayAssign(ws, '', request.resource.data.role)
+          && request.resource.data.keys().hasOnly(['id', 'email', 'role', 'invitedBy', 'createdAt', 'expiresAt', 'acceptedAt',
+              'revokedAt', 'teamIds', 'projectAccess', 'projectIds', 'workspaceName'])
+          && request.resource.data.id == inviteId
+          && request.resource.data.email == request.resource.data.email.lower() && isStr(request.resource.data.email, 3, 320)
+          && request.resource.data.invitedBy == uid()
+          && request.resource.data.workspaceName == get(wsDoc(ws)).data.name
+          && request.resource.data.teamIds is list && request.resource.data.teamIds.size() <= 50
+          && request.resource.data.acceptedAt == null && request.resource.data.revokedAt == null
+          && request.resource.data.createdAt > now() - 300000 && request.resource.data.createdAt < now() + 300000
+          && request.resource.data.expiresAt <= now() + 15 * 86400000;
+        allow update: if (
+          // an admin withdraws it
+          (!paused(ws) && mayAssign(ws, '', resource.data.role)
+            && (onlyChanged(['revokedAt']) || (pending(resource.data) && onlyChanged(['teamIds', 'projectIds']))))
+          // the invited person accepts (together with their membership) or declines
+          || (signedIn() && resource.data.email == verifiedEmail() && pending(resource.data)
+            && ((onlyChanged(['acceptedAt', 'acceptedBy']) && request.resource.data.acceptedBy == uid()
+                  && getAfter(memberDoc(ws, uid())).data.inviteId == inviteId)
+              || onlyChanged(['revokedAt', 'declinedAt'])))
+        );
+        allow delete: if false;
+      }
+      match /apiTokens/{tokenId} {
+        allow read: if isMember(ws) && (resource.data.userId == uid() || atLeast(ws, 'admin'));
+        allow write: if false; // callable: createApiToken / revokeApiToken (secret hashed)
+      }
+      match /auditLogs/{logId} {
+        allow read: if atLeast(ws, 'admin');
+        allow create: if (founding(ws) || isMember(ws)) && request.resource.data.actorId == uid() && request.resource.data.id == logId;
+        allow update, delete: if false;
+      }
+      match /automations/{automationId} {
+        allow read: if atLeast(ws, 'admin');
+        allow write: if false; // REST API
+        match /runs/{runId} {
+          allow read: if atLeast(ws, 'admin');
+          allow write: if false;
+        }
+      }
+      match /webhooks/{webhookId} {
+        allow read: if atLeast(ws, 'admin');
+        allow write: if false; // REST API (signing secrets are under _server)
+      }
+      match /integrations/{integrationId} { // Linear/Plane sync; credentials live under _server
+        allow read: if atLeast(ws, 'admin');
+        allow write: if false; // `integrations` callable
+      }
+      // ------------------------------------------------------------ agent runs (docs/AGENT_RUNS.md)
+      // All writes go through the `agents` callable, REST/MCP or the device runner API (server-validated).
+      match /devices/{deviceId} {
+        // Machine details (hostnames, local projects) are for members, not guests or viewers.
+        allow read: if atLeast(ws, 'member');
+        allow write: if false;
+      }
+      match /deviceSecrets/{deviceId} {
+        allow read, write: if false; // sha256 of device tokens
+      }
+      match /agentRepos/{repoId} {
+        allow read: if isMember(ws);
+        allow write: if false;
+      }
+      match /agentPrefs/{userId} { // whether assigned tasks start an agent; written by the server
+        allow read: if isMember(ws) && userId == uid();
+        allow write: if false;
+      }
+      match /agentBriefs/{issueId} {
+        allow read: if canSeeTeam(ws, resource.data.teamId, resource.data.teamPrivate);
+        allow write: if false;
+      }
+      match /agentRuns/{runId} {
+        function run() { return get(/databases/$(database)/documents/workspaces/$(ws)/agentRuns/$(runId)).data; }
+        allow read: if canSeeTeam(ws, resource.data.teamId, resource.data.teamPrivate);
+        allow write: if false;
+        match /events/{eventId} {
+          allow read: if canSeeTeam(ws, run().teamId, run().teamPrivate);
+          allow write: if false;
+        }
+        match /messages/{messageId} {
+          allow read: if canSeeTeam(ws, run().teamId, run().teamPrivate);
+          allow write: if false;
+        }
+        match /prompt/{promptId} {
+          allow read: if canSeeTeam(ws, run().teamId, run().teamPrivate);
+          allow write: if false;
+        }
+      }
+      match /customRoles/{roleId} {
+        allow read: if isMember(ws);
+        allow write: if !paused(ws) && (atLeast(ws, 'owner'));
+      }
+      match /stats/{statId} {
+        allow read: if isMember(ws);
+        allow write: if false;
+      }
+      match /intakeForms/{formId} {
+        allow read: if isMember(ws);
+        allow write: if !paused(ws) && (atLeast(ws, 'admin'));
+      }
+    }
+
+    // Server-only collections (rate limits, idempotency keys, secrets, job queues).
+    match /_server/{document=**} {
       allow read, write: if false;
     }
+
+    // Anything not matched above is denied.
   }
 }

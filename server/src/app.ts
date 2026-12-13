@@ -10,9 +10,7 @@ import { dataDir, DbError, getDatabase, type DocumentData } from '@yg/localdb/ad
 import type { Write } from '@yg/localdb/engine';
 import { allowedOrigins } from './api/auth.js';
 import { cloudConfig } from './cloud/config.js';
-import { firestoreRemote } from './cloud/firestore.js';
 import { browserSignIn } from './cloud/browser-signin.js';
-import { createSync } from './cloud/sync.js';
 import { teamMode } from './cloud/team.js';
 import * as exported from './index.js';
 import { auth, owner, ownerToken } from './platform/auth.js';
@@ -47,19 +45,11 @@ const internal = (path: string) => path.startsWith('_');
 export async function startServer(options: ServerOptions = {}): Promise<YgServer> {
   const port = options.port ?? (Number(process.env.YG_PORT) || 47100);
   const { firebase } = cloudConfig();
-  // Team mode keeps its own database file, so the data of the single-owner app is never touched.
-  const shared = !!firebase && !firebase.serviceAccount;
+  // With Firebase, people share workspaces (team mode). It has its own database file, so what was here is never touched.
+  const shared = !!firebase;
   if (shared) process.env.YG_DB_FILE ??= join(dataDir(), 'team.db');
   const db = getDatabase();
-  const team = shared ? teamMode(firebase, db) : null;
-  let stopSync = () => team?.close();
-  if (firebase && !team) {
-    // Before the triggers start, so taking the cloud copy does not set them off.
-    const sync = createSync(db.engine, firestoreRemote(firebase));
-    await sync.start().catch((e: unknown) => console.error('Cannot reach Firestore; using the copy on this PC', e));
-    const stopWatching = sync.watch();
-    stopSync = () => { stopWatching(); void sync.push(); };
-  }
+  const team = firebase ? teamMode(firebase, db) : null;
   const stopTriggers = startTriggers(exported, db);
   // Scheduled jobs would run once on every member's PC, so team mode leaves them off.
   const stopSchedules = team ? () => {} : startSchedules(exported, db);
@@ -98,7 +88,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
 
   /** Whether sign-in (Firebase) is on. */
   app.get('/local/config', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ signIn: !!firebase, team: shared });
+    res.set('Cache-Control', 'no-store').json({ signIn: !!firebase });
   });
 
   app.get('/local/session', (_req, res) => {
@@ -107,7 +97,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
   });
 
   // Sign-in happens in the system browser, on the Firebase Hosting page in `hosting/`.
-  const flow = firebase && browserSignIn(firebase, port, undefined, team);
+  const flow = firebase && team && browserSignIn(firebase, port, team);
   const off = (res: Response) => void res.status(404).json({ error: { code: 'not-found', message: 'Sign-in is off' } });
 
   app.post('/local/signin/start', express.json(), (req, res) => {
@@ -254,7 +244,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
   return {
     origin: `http://localhost:${typeof address === 'object' && address ? address.port : port}`,
     close: () => {
-      stopSync();
+      team?.close();
       stopTriggers();
       stopSchedules();
       clearInterval(sweep);

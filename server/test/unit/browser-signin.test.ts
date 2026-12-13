@@ -1,29 +1,31 @@
-import { afterAll, describe, expect, it } from 'vitest';
-import { browserSignIn } from '../../src/cloud/browser-signin.js';
+import { describe, expect, it } from 'vitest';
+import { browserSignIn, SignInError } from '../../src/cloud/browser-signin.js';
+import type { Team } from '../../src/cloud/team.js';
 
-process.env.YG_DB_FILE = ':memory:';
-const config = { web: { apiKey: 'k', authDomain: 'd', projectId: 'demo-x', appId: 'a' }, serviceAccount: { project_id: 'demo-x', client_email: 'e', private_key: 'p' }, allowedEmail: null };
-const claims = (uid: string) => async () => ({ uid, email: `${uid}@example.test`, email_verified: true, firebase: { sign_in_provider: 'google.com' } });
-let who = 'owner';
-const flow = browserSignIn(config, 47100, () => claims(who)());
+const config = { web: { apiKey: 'k', authDomain: 'd', projectId: 'demo-x', appId: 'a' }, serviceAccount: null };
+const team = {
+  signIn: async (idToken: string) => {
+    if (idToken !== 'good') throw new SignInError('Sign in with a verified Google account.');
+    return { uid: 'u', email: 'u@example.test', displayName: 'U', photoURL: null, token: 's' };
+  },
+  confirm: async (idToken: string) => { if (idToken !== 'good') throw new SignInError('That is a different account.'); },
+} as unknown as Team;
+const flow = browserSignIn(config, 47100, team);
 
 describe('sign-in in the browser', () => {
-  afterAll(() => { who = 'owner'; });
-
   it('links to the hosted page and hands the session out once', async () => {
     const { state, url } = flow.start('google');
     expect(url).toBe(`https://demo-x.web.app/?state=${state}&port=47100&provider=google`);
     expect(flow.collect(state)).toBeNull();
-    expect(await flow.finish({ state, idToken: 't' })).toBeNull();
-    expect(flow.collect(state)).toMatchObject({ session: { email: 'owner@example.test' } });
+    expect(await flow.finish({ state, idToken: 'good' })).toBeNull();
+    expect(flow.collect(state)).toMatchObject({ session: { email: 'u@example.test' } });
     expect(flow.collect(state)).toHaveProperty('error');
   });
 
-  it('refuses an unknown state and anyone but the owner', async () => {
-    expect(await flow.finish({ state: 'made-up', idToken: 't' })).toMatch(/expired/);
-    who = 'stranger';
+  it('refuses an unknown state and a different account', async () => {
+    expect(await flow.finish({ state: 'made-up', idToken: 'good' })).toMatch(/expired/);
     const { state } = flow.start('github');
-    expect(await flow.finish({ state, idToken: 't', githubToken: 'gho' })).toMatch(/does not own/);
+    expect(await flow.finish({ state, idToken: 'bad', githubToken: 'gho' })).toMatch(/different account/);
     expect(flow.collect(state)).not.toHaveProperty('githubToken');
   });
 });

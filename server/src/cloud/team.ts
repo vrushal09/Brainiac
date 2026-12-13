@@ -7,7 +7,8 @@ import { backupTeamFiles, setTeamFiles, shareFiles } from '../platform/storage.j
 import type { CloudConfig } from './config.js';
 import { firestoreFiles } from './firestore-files.js';
 import { firestoreRest } from './rest.js';
-import { SignInError } from './signin.js';
+import { SignInError } from './browser-signin.js';
+import { moveLocalData } from './migrate.js';
 import { sendInviteEmail, teamInvites, type Me } from './team-invites.js';
 import { createTeamSync } from './team-sync.js';
 
@@ -80,11 +81,17 @@ export function teamMode(config: Firebase, db: LocalDatabase) {
     return sync;
   }
 
+  /** Brings the data already on this PC along. A failure does not stop the sign-in. */
+  async function move(owner: { uid: string; email?: string; displayName?: string }) {
+    await moveLocalData(config, { uid: owner.uid, email: owner.email!, displayName: owner.displayName ?? owner.email! })
+      .catch((e: unknown) => console.error('The data on this PC was not moved yet', e));
+  }
+
   return {
     /** Picks up the sign-in from last time. */
     resume() {
       const session = kept();
-      if (session) void start(session.uid).sync().then(shareFiles);
+      if (session) void auth.getUser(session.uid).then(move).then(() => start(session.uid).sync()).then(shareFiles);
     },
 
     async signIn(value: string, refreshToken: string) {
@@ -92,6 +99,7 @@ export function teamMode(config: Firebase, db: LocalDatabase) {
       if (!refreshToken) throw new SignInError('Sign in again from the app.');
       keep({ uid: user.uid, refreshToken });
       token = { value: '', expires: 0 };
+      await move(user);
       const sync = start(user.uid);
       const record = { ...user, photoURL: user.photoURL ?? undefined, emailVerified: true };
       await auth.createUser(record).catch(() => auth.updateUser(user.uid, record));

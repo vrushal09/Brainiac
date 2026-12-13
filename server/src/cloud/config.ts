@@ -10,10 +10,8 @@ import { dataDir } from '@yg/localdb/admin';
 export interface CloudConfig {
   firebase: {
     web: { apiKey: string; authDomain: string; projectId: string; appId: string };
-    /** Null in team mode, where each person's own sign-in is used instead. */
+    /** Only on the owner's PC: used once, to move the data already there to their account. */
     serviceAccount: { project_id: string; client_email: string; private_key: string } | null;
-    /** When set, only this Google account may sign in. */
-    allowedEmail: string | null;
   } | null;
   imagekit: { publicKey: string; privateKey: string; urlEndpoint: string } | null;
 }
@@ -23,16 +21,14 @@ const set = (v: string | undefined) => (v && !/replace[_-]?me|your[_-]/i.test(v)
 export function parseCloudConfig(env: Record<string, string | undefined>, baseDir: string, warn: (m: string) => void = console.warn): CloudConfig {
   let firebase: CloudConfig['firebase'] = null;
   const [apiKey, authDomain, projectId, appId, account] = ['FIREBASE_API_KEY', 'FIREBASE_AUTH_DOMAIN', 'FIREBASE_PROJECT_ID', 'FIREBASE_APP_ID', 'FIREBASE_SERVICE_ACCOUNT'].map((k) => set(env[k]));
-  const team = set(env.VBOT_TEAM_MODE) === 'true';
-  if (team && apiKey && authDomain && projectId && appId) {
-    firebase = { web: { apiKey, authDomain, projectId, appId }, serviceAccount: null, allowedEmail: null };
-  } else if (apiKey && authDomain && projectId && appId) {
+  if (apiKey && authDomain && projectId && appId) {
+    firebase = { web: { apiKey, authDomain, projectId, appId }, serviceAccount: null };
     const file = account && (isAbsolute(account) ? account : resolve(baseDir, account));
-    if (!file || !existsSync(file)) warn('Firebase is off: FIREBASE_SERVICE_ACCOUNT does not point to a service account key file. Data stays on this PC.');
-    else {
+    if (file && !existsSync(file)) warn('FIREBASE_SERVICE_ACCOUNT does not point to a file, so data already on this PC is not moved.');
+    else if (file) {
       const serviceAccount = JSON.parse(readFileSync(file, 'utf8')) as NonNullable<NonNullable<CloudConfig['firebase']>['serviceAccount']>;
       if (serviceAccount.project_id !== projectId) throw new Error(`The service account key is for “${serviceAccount.project_id}”, not FIREBASE_PROJECT_ID “${projectId}”`);
-      firebase = { web: { apiKey, authDomain, projectId, appId }, serviceAccount, allowedEmail: set(env.VBOT_ALLOWED_EMAIL)?.toLowerCase() ?? null };
+      firebase.serviceAccount = serviceAccount;
     }
   }
   const [publicKey, privateKey, urlEndpoint] = ['IMAGEKIT_PUBLIC_KEY', 'IMAGEKIT_PRIVATE_KEY', 'IMAGEKIT_URL_ENDPOINT'].map((k) => set(env[k]));

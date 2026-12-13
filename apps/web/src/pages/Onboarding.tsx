@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Plus } from 'lucide-react';
 import { ROLE_LABEL, slugSchema, type Role } from '@yg/domain';
 import { api, errorMessage } from '@/lib/api';
-import { teamEnabled } from '@/lib/local';
+import { googleSignIn } from '@/lib/local';
 import { slugify } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -78,7 +78,7 @@ export function Onboarding() {
   };
   return (
     <>
-      {teamEnabled && <Invitations onJoined={(id) => navigate(`/${id}`)} />}
+      {googleSignIn && <Invitations onJoined={(id) => navigate(`/${id}`)} />}
       <HomeHeader title="Workspaces" count={memberships.loading ? undefined : existing.length}>
         <Button variant="primary" onClick={() => setCreating(true)}><Plus size={14} />New workspace</Button>
       </HomeHeader>
