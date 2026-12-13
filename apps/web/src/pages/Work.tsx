@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Bot, CircleCheck, Eye, Folder, LoaderCircle, MonitorSmartphone, Search, SlidersHorizontal, TriangleAlert, Users, Workflow } from 'lucide-react';
-import { projectRepo, type Automation } from '@yg/domain';
+import { Bot, CalendarDays, CircleCheck, Eye, Flag, Folder, LoaderCircle, MonitorSmartphone, Search, SlidersHorizontal, Tag, TriangleAlert, Users, Workflow } from 'lucide-react';
+import { PRIORITY_LABEL, projectRepo, type Automation } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
 import { useAgentRepos, useWorkspaceRuns } from '@/data/agents';
@@ -51,6 +51,9 @@ export function AutomationsPage() {
 
   const tab = (params.get('tab') ?? 'active') as WorkTab | 'rules';
   const person = params.get('user') ?? '';
+  const priority = params.get('priority') ?? '';
+  const labelId = params.get('tag') ?? '';
+  const days = Number(params.get('days') ?? 0) || 0;
   const only = project?.id ?? params.get('project') ?? '';
   const [search, setSearch] = useState('');
   const repos = useAgentRepos(ws);
@@ -61,10 +64,16 @@ export function AutomationsPage() {
     return next;
   }, { replace: true });
 
-  const all = useMemo(() => workItems(runs.data, issues.data, { teamId: only || undefined, userId: person || undefined }), [runs.data, issues.data, only, person]);
+  const viewer = useMemo(() => ({ userId: ws.me.userId, admin: ws.isAdmin }), [ws.me.userId, ws.isAdmin]);
+  const all = useMemo(() => workItems(runs.data, issues.data, {
+    teamId: only || undefined, userId: person || undefined, viewer,
+    priority: priority ? Number(priority) : undefined, labelId: labelId || undefined,
+    since: days > 0 ? Date.now() - days * 86_400_000 : undefined,
+  }), [runs.data, issues.data, only, person, viewer, priority, labelId, days]);
   const words = search.trim().toLowerCase();
   const list = tab === 'rules' ? [] : all[tab].filter((i) => !words || `${i.identifier} ${i.title}`.toLowerCase().includes(words));
-  const selected = runs.data.find((r) => r.id === params.get('run')) ?? list.find((i) => i.run)?.run;
+  // Only a run in the list can be opened: someone not on the task cannot reach it through a link either.
+  const selected = list.find((i) => i.run?.id === params.get('run'))?.run ?? list.find((i) => i.run)?.run;
   const issueById = useMemo(() => new Map(issues.data.map((i) => [i.id, i])), [issues.data]);
   const name = (uid: string) => (uid === ws.me.userId ? 'You' : ws.memberById.get(uid)?.displayName ?? 'Someone');
   const chip = (active: boolean) => cn('inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm', active ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover');
@@ -115,6 +124,29 @@ export function AutomationsPage() {
                   </Filter>
                 )}
               </div>
+              <div className="flex gap-2">
+                <Filter icon={Flag}>
+                  <select aria-label="Priority" className={cn(inputCls, 'h-7 text-sm')} value={priority} onChange={(e) => set('priority', e.target.value)}>
+                    <option value="">Any priority</option>
+                    {Object.entries(PRIORITY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </Filter>
+                <Filter icon={Tag}>
+                  <select aria-label="Tag" className={cn(inputCls, 'h-7 text-sm')} value={labelId} onChange={(e) => set('tag', e.target.value)}>
+                    <option value="">Any tag</option>
+                    {ws.labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                </Filter>
+              </div>
+              <Filter icon={CalendarDays}>
+                <select aria-label="Date" className={cn(inputCls, 'h-7 text-sm')} value={days || ''} onChange={(e) => set('days', e.target.value)}>
+                  <option value="">Any time</option>
+                  <option value="1">Last 24 hours</option>
+                  <option value="7">Last 7 days</option>
+                  <option value="30">Last 30 days</option>
+                  <option value="90">Last 90 days</option>
+                </select>
+              </Filter>
             </div>
             {warnings.map((w) => (
               <div key={w.text} className="flex items-center gap-2 border-b border-border bg-warning/10 px-3 py-2 text-xs text-warning">
