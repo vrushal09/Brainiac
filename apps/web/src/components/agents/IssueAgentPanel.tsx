@@ -4,7 +4,7 @@ import { Bot, Check, ChevronDown, ChevronRight, Circle, MessageSquare, Play, Plu
 import { toast } from 'sonner';
 import {
   AGENT_EFFORTS, AGENT_KINDS, AGENT_LABEL, briefReadiness, deviceEligible, deviceOnline, emptyBrief, isActiveRunStatus,
-  memberCanSeeTeam, type AgentBriefFields, type AgentRun, type Issue,
+  memberCanSeeTeam, PREVIEW_REQUEST, type AgentBriefFields, type AgentRun, type Issue,
 } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAgentRepos, useBrief, useDevices, useIssueRuns } from '@/data/agents';
@@ -94,6 +94,22 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
     }
   };
 
+  const latest = runs.data[0];
+  // Same rule as the chat header: a finished run can be previewed, even after its pull request is merged.
+  const canPreview = !!latest && !!latest.chat && latest.status === 'review' && canRun
+    && (latest.runAsUserId === ws.me.userId || ws.can('members.manage'));
+  const preview = async (run: AgentRun) => {
+    setBusy('start');
+    try {
+      await agentCall({ action: 'sendMessage', workspaceId: ws.workspace.id, runId: run.id, text: PREVIEW_REQUEST });
+      onChat(run.id);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const team = ws.teamById.get(issue.teamId);
   const developers = ws.members.filter((m) => memberCanSeeTeam(m, issue.teamId, team?.private ?? true) && m.role !== 'viewer');
   const runAsId = form.runAsUserId ?? issue.assigneeIds[0] ?? ws.me.userId;
@@ -142,10 +158,15 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
       )}
 
       {runs.data[0] && (
-        <div className="border-t border-border px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
           <Button size="sm" onClick={() => onChat(runs.data[0]!.id)}>
             <MessageSquare size={13} />{runs.data[0].waiting ? 'The agent has a question. Answer it' : 'Chat with the agent'}
           </Button>
+          {canPreview && (
+            <Button size="sm" variant="primary" disabled={busy !== null} onClick={() => void preview(runs.data[0]!)}>
+              <Play size={12} />Preview
+            </Button>
+          )}
         </div>
       )}
 
