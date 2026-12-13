@@ -5,8 +5,8 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AgentKind, DesktopAccount, DesktopProviders, DesktopSend } from '@yg/domain';
@@ -112,6 +112,28 @@ async function send(input: DesktopSend): Promise<{ runId: string }> {
   return { runId };
 }
 
+/** One answer from Claude: read only, in an empty temp folder, stopped after a minute. */
+async function complete(prompt: unknown): Promise<string> {
+  const binary = findClaude();
+  if (!binary) throw new Error('Claude Code was not found on this PC');
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 60_000) throw new Error('Nothing to answer');
+  const cwd = await mkdtemp(join(tmpdir(), 'vbot-assist-'));
+  try {
+    return await new Promise<string>((resolve, reject) => {
+      const parts: string[] = [];
+      const turn = runTurn({
+        binary, args: claudeArgs({ sessionId: null, model: null, effort: null, permission: 'plan' }), cwd,
+        env: childEnv(process.env, null), prompt,
+        onMessage: (m) => { if (m.role === 'assistant') parts.push(m.text); },
+        onDone: (r) => { clearTimeout(timer); if (r.error) reject(new Error(r.error)); else resolve(parts.join('\n')); },
+      });
+      const timer = setTimeout(() => { turn.stop(); reject(new Error('Claude took too long to answer')); }, 60_000);
+    });
+  } finally {
+    void rm(cwd, { recursive: true, force: true });
+  }
+}
+
 function handle<A extends unknown[]>(channel: string, fn: (...args: A) => unknown) {
   ipcMain.handle(`yg:${channel}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     if (!event.senderFrame?.url.startsWith(`${server.origin}/`)) throw new Error('Not allowed');
@@ -158,6 +180,7 @@ function register() {
   handle('forgetCodeFolder', (repoUrl: string) => forgetCodeFolder(repoUrl));
   handle('send', send);
   handle('stop', (runId: string) => turns.get(runId)?.stop());
+  handle('complete', complete);
 }
 
 function openOutside(url: string) {

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { UserRound } from 'lucide-react';
-import { PRIORITY_LABEL, type Priority } from '@yg/domain';
+import { Sparkles, TriangleAlert, UserRound } from 'lucide-react';
+import { PRIORITY_LABEL, buildImprovePrompt, buildLabelPrompt, parseImproved, parseLabelIds, type Priority } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { createIssue } from '@/data/issues';
 import { errorMessage } from '@/lib/api';
+import { desktop } from '@/lib/desktop';
 import { modKey } from '@/lib/utils';
 import { useUi } from '@/stores/ui';
 import { Dialog } from '../ui/Dialog';
@@ -38,6 +39,8 @@ export function CreateIssueDialog() {
   const [dueDate, setDue] = useState<string | null>(null);
   const [createMore, setCreateMore] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [improving, setImproving] = useState(false);
+  const [warnOpen, setWarnOpen] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -52,18 +55,48 @@ export function CreateIssueDialog() {
     setDue(null);
     setTitle('');
     setDescription('');
+    setWarnOpen(false);
     // Only when the dialog opens: live workspace updates must not undo what was typed or picked.
   }, [createOpen, createDefaults]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const statuses = ws.statusesByTeam.get(teamId) ?? [];
   const status = (statusId && ws.statusById.get(statusId)) || statuses.find((s) => s.category === 'unstarted') || statuses[0];
 
+  const teamLabels = ws.labels.filter((l) => !l.teamId || l.teamId === teamId);
+
+  /** Labels left empty are picked by reading the task. Never blocks creating: any failure means no labels. */
+  const autoLabels = async (): Promise<string[]> => {
+    if (!desktop || !teamLabels.length) return [];
+    try {
+      return parseLabelIds(await desktop.complete(buildLabelPrompt(title, description, teamLabels)), teamLabels);
+    } catch {
+      return [];
+    }
+  };
+
+  const improve = async () => {
+    if (!desktop || improving || (!title.trim() && !description.trim())) return;
+    setImproving(true);
+    try {
+      const next = parseImproved(await desktop.complete(buildImprovePrompt(title, description)));
+      if (!next) throw new Error('The answer could not be read');
+      setTitle(next.title);
+      if (description.trim()) setDescription(next.description);
+      toast.success('Text improved. Read it once before assigning.');
+    } catch (e) {
+      toast.error(`Couldn't improve the text: ${errorMessage(e)}`);
+    } finally {
+      setImproving(false);
+    }
+  };
+
   const submit = async () => {
-    if (!title.trim() || !teamId || busy) return;
+    if (!title.trim() || !teamId || busy || improving) return;
     setBusy(true);
     try {
+      const chosenLabels = labelIds.length ? labelIds : await autoLabels();
       const issue = await createIssue(ws, {
-        teamId, title, description, statusId: status?.id, priority, assigneeIds, labelIds, projectId, dueDate,
+        teamId, title, description, statusId: status?.id, priority, assigneeIds, labelIds: chosenLabels, projectId, dueDate,
         parentId: createDefaults.parentId ?? null,
       });
       toast.success(`Created ${issue.identifier}`, {
@@ -121,6 +154,21 @@ export function CreateIssueDialog() {
           rows={5}
           className="mx-4 mt-2 resize-none bg-transparent text-base outline-none placeholder:text-fg-subtle"
         />
+        {desktop && (title.trim() || description.trim()) && (
+          <div className="relative mx-4 mt-1 flex items-center gap-1.5">
+            <button type="button" onClick={() => void improve()} disabled={improving} className={`${chip} text-accent-text`}>
+              <Sparkles size={14} />{improving ? 'Improving…' : 'Improve it'}
+            </button>
+            <button type="button" onClick={() => setWarnOpen((o) => !o)} aria-label="About improving" aria-expanded={warnOpen} className="rounded-md p-1 text-warning hover:bg-hover">
+              <TriangleAlert size={15} />
+            </button>
+            {warnOpen && (
+              <p role="tooltip" className="absolute left-0 top-9 z-10 w-72 rounded-md border border-border bg-elevated p-2.5 text-xs text-fg shadow-lg">
+                Read the improved text once, carefully, before assigning. It is rewritten by an AI agent, so it can drift from what you meant.
+              </p>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap gap-1.5 px-4 py-3">
           <Picker
             placeholder="Status…"
@@ -149,8 +197,8 @@ export function CreateIssueDialog() {
             placeholder="Labels…"
             value={labelIds}
             onChange={(v) => setLabels((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]))}
-            options={ws.labels.filter((l) => !l.teamId || l.teamId === teamId).map((l) => ({ value: l.id, label: l.name, icon: <LabelDot color={l.color} /> }))}
-            trigger={<button type="button" className={chip}>{labelIds.length ? labelIds.map((id) => ws.labelById.get(id)?.name).join(', ') : 'Labels'}</button>}
+            options={teamLabels.map((l) => ({ value: l.id, label: l.name, icon: <LabelDot color={l.color} /> }))}
+            trigger={<button type="button" className={chip}>{labelIds.length ? labelIds.map((id) => ws.labelById.get(id)?.name).join(', ') : desktop ? 'Labels (auto)' : 'Labels'}</button>}
           />
           <input type="date" value={dueDate ?? ''} onChange={(e) => setDue(e.target.value || null)} aria-label="Due date" className={`${chip} bg-transparent`} />
         </div>

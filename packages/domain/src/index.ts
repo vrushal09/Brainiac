@@ -16,3 +16,4 @@ export * from './chat-updates.js';
 export * from './desktop.js';
 export * from './automation-modes.js';
 export * from './automation.js';
+export * from './issue-assist.js';
