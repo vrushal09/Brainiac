@@ -14,6 +14,7 @@ import { exec } from '../../../packages/runner/src/exec.js';
 declare const __UPDATE_REPO__: string;
 
 const CHECK_EVERY_MS = 5 * 60_000;
+const NEWEST_WAIT_MS = 60_000;
 let available: DesktopUpdate | null = null;
 
 export const currentUpdate = () => available;
@@ -27,7 +28,8 @@ let newest: () => Promise<void> = async () => undefined;
 
 export async function installUpdate() {
   if (!available) return;
-  await newest().catch(() => undefined);
+  // A stuck check or download must not leave the button doing nothing: after a while install what is downloaded.
+  await Promise.race([newest().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, NEWEST_WAIT_MS))]);
   electronUpdater.autoUpdater.quitAndInstall(true, true);
 }
 
@@ -55,6 +57,11 @@ export function watchForUpdates(changed: (update: DesktopUpdate) => void) {
   // Fetching only the changed parts does not work with a private repository: it can hang and nothing gets installed.
   autoUpdater.disableDifferentialDownload = true;
   autoUpdater.on('update-downloaded', (info) => { available = { version: info.version, ready: true }; changed(available); });
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('checking-for-update', () => log.info(`Checking (installed ${app.getVersion()})`));
+  autoUpdater.on('update-not-available', (info) => log.info(`No newer release (latest ${info.version})`));
+  autoUpdater.on('update-available', (info) => log.info(`Found ${info.version}, downloading`));
   autoUpdater.on('error', (error) => log.error(`Update failed: ${error.message}`));
   const check = async (): Promise<DesktopUpdateCheck> => {
     const token = await githubToken();
