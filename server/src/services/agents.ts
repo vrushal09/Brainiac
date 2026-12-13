@@ -544,7 +544,7 @@ export async function agentAction(actor: Actor, raw: unknown) {
     case 'refreshPr': return refreshPr(actor, ws, input.runId);
     case 'mergePr': return mergePr(actor, ws, input);
     case 'followUpRun': return followUpRun(actor, ws, input);
-    case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text);
+    case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text, input.attachmentIds);
     case 'setAutoStart': return setAutoStart(actor, ws, input.mode, input.agent);
     case 'setWorkers': return setWorkers(actor, ws, input.maxParallel);
     case 'setProjectCode': return setProjectCode(actor, ws, input);
@@ -601,7 +601,15 @@ export async function heartbeat(d: DeviceActor, raw: unknown) {
   // Runs that ended on the server side (canceled in Brainiac, or failed by the sweeper) — the runner stops them.
   const ended = stop.length ? await db.getAll(...stop.map((id) => runsCol(d.workspaceId).doc(id))) : [];
   const replies = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('pendingInput', '==', true).limit(5).get();
+  // Merged runs: this device removes their worktrees (told once).
+  const merged = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('cleanupWorktree', '==', true).limit(20).get();
+  if (merged.size) {
+    const clear = db.batch();
+    for (const r of merged.docs) clear.update(r.ref, { cleanupWorktree: false });
+    await clear.commit();
+  }
   return {
+    cleanup: merged.docs.map((r) => r.id),
     inputs: device.paused ? [] : replies.docs.filter((r) => ['running', 'review'].includes(r.get('status') as string)).map((r) => r.id),
     picks: device.paused ? [] : await pickRequests(d.workspaceId, d.deviceId),
     device: { id: device.id, name: device.name, adapter: device.adapter, maxConcurrent: device.maxConcurrent, paused: device.paused, repos: device.repos },
@@ -670,11 +678,11 @@ export async function claim(d: DeviceActor): Promise<ClaimedRun | null> {
 }
 
 /** The task's uploaded files. The runner is on this PC (the server only listens locally), so it gets their paths. */
-async function taskFiles(ws: string, issueId: string) {
+export async function taskFiles(ws: string, issueId: string, only?: string[]) {
   const issue = `${wsPath(ws)}/issues/${issueId}`;
-  const snap = await db.collection(`${issue}/attachments`).where('state', '==', 'ready').limit(20).get();
+  const snap = await db.collection(`${issue}/attachments`).where('state', '==', 'ready').limit(50).get();
   const files: { name: string; path: string }[] = [];
-  for (const d of snap.docs) {
+  for (const d of only ? snap.docs.filter((x) => only.includes(x.id)) : snap.docs.slice(0, 20)) {
     const name = d.get('fileName') as string;
     // A file that can't be fetched (offline, not shared yet) is left out rather than failing the run.
     const path = await bucket.file(`${issue}/attachments/${d.id}/${name}`).localPath().catch(() => null);

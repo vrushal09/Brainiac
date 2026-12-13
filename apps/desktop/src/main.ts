@@ -13,7 +13,7 @@ import type { AgentKind, DesktopAccount, DesktopProviders, DesktopSend } from '@
 import { findAccounts } from '../../../packages/runner/src/accounts.js';
 import { exec } from '../../../packages/runner/src/exec.js';
 import { childEnv, claudeArgs, findClaude, runTurn, type Turn } from './claude.js';
-import { allProviders, connectProvider } from './providers.js';
+import { allProviders, completeWithCodex, connectProvider } from './providers.js';
 import { readUsage } from './usage.js';
 import { findSession, listSessions, readTranscript } from './sessions.js';
 import { startServer, type YgServer } from '@yg/server';
@@ -115,11 +115,15 @@ async function send(input: DesktopSend): Promise<{ runId: string }> {
 
 /** One answer from Claude: read only, in an empty temp folder, stopped after a minute. */
 async function complete(prompt: unknown): Promise<string> {
-  const binary = findClaude();
-  if (!binary) throw new Error('Claude Code was not found on this PC');
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 60_000) throw new Error('Nothing to answer');
+  const { provider } = await settings();
+  const binary = findClaude();
+  if (provider !== 'codex' && !binary) throw new Error('Claude Code was not found on this PC');
   const cwd = await mkdtemp(join(tmpdir(), 'vbot-assist-'));
   try {
+    // The provider chosen in Settings is the one that answers.
+    if (provider === 'codex') return await completeWithCodex(prompt, cwd);
+    if (!binary) throw new Error('Claude Code was not found on this PC');
     return await new Promise<string>((resolve, reject) => {
       const parts: string[] = [];
       const turn = runTurn({

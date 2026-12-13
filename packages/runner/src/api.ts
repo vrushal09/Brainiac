@@ -3,6 +3,8 @@ import type { AgentKind, ClaimedRun, DeviceAdapter, DeviceRepoMapping, RunnerHea
 export interface HeartbeatResult {
   device: { id: string; name: string; adapter: DeviceAdapter; maxConcurrent: number; paused: boolean; repos: Record<string, DeviceRepoMapping> };
   stop: { runId: string; status: string; cancel: boolean }[];
+  /** Merged runs whose worktrees this device removes. */
+  cleanup?: string[];
   /** Tasks whose repository Brainiac could not decide; this device's agent is asked. */
   picks?: { issueId: string; agent: AgentKind; prompt: string }[];
   /** Runs with a reply waiting for this device. */
