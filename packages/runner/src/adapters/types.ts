@@ -12,8 +12,8 @@ export interface TrackedRun {
   startedAt: number;
   /** Remove the worktree once the branch is pushed. */
   removeWorktree?: boolean;
-  /** The automatic preview after the first finish has been asked for. */
-  previewed?: boolean;
+  /** The run failed; its worktree is kept. */
+  failed?: boolean;
   externalId?: string;
   externalUrl?: string;
   /** Checkout the agent works in (where the runner looks for the pull request). */

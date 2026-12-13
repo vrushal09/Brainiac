@@ -4,12 +4,13 @@
  */
 import type { Transaction } from '@yg/localdb/admin';
 import {
-  isActiveRunStatus, MAX_RUN_MESSAGES, PREVIEW_REQUEST, runnerMessagesSchema, type AgentRun, type RunMessage,
+  isActiveRunStatus, MAX_RUN_MESSAGES, PREVIEW_REQUEST, runnerMessagesSchema, statusTransitionPatch,
+  type AgentRun, type Issue, type RunMessage,
 } from '@yg/domain';
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, type Actor } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';
-import { briefsCol, notify, runsCol, type DeviceActor } from './agents.js';
+import { addEvent, briefsCol, notify, runsCol, type DeviceActor } from './agents.js';
 
 const messagesCol = (ws: string, runId: string) => runsCol(ws).doc(runId).collection('messages');
 
@@ -26,20 +27,43 @@ export async function sendMessage(actor: Actor, ws: string, runId: string, text:
       throw new AppError('permission-denied', 'Only the developer this agent works for, or an admin, can reply to it');
     }
     if (!run.chat) throw new AppError('failed-precondition', 'This run does not take replies');
-    if (run.status !== 'running' && run.status !== 'review') throw new AppError('failed-precondition', 'This run has ended. Start the agent again');
+    // A failed run can be talked to: its agent picks the task up again.
+    const retry = run.status === 'failed';
+    if (!retry && run.status !== 'running' && run.status !== 'review') throw new AppError('failed-precondition', 'This run has ended. Start the agent again');
     // A finished task can still be previewed; anything else needs a new run.
     if (run.pr && run.pr.state !== 'open' && text !== PREVIEW_REQUEST) throw new AppError('failed-precondition', 'The pull request is already closed. Start the agent again');
     if ((run.messageCount ?? 0) >= MAX_RUN_MESSAGES) throw new AppError('resource-exhausted', 'This chat is full. Start the agent again');
     const brief = await tx.get(briefsCol(ws).doc(run.issueId));
     const active = brief.get('activeRunId') as string | null | undefined;
+    if (retry && brief.get('lastRunId') !== runId) throw new AppError('failed-precondition', 'A newer agent run replaced this one');
     if (active && active !== runId) {
       const other = (await tx.get(runsCol(ws).doc(active))).data() as AgentRun | undefined;
       if (other && isActiveRunStatus(other.status)) throw new AppError('already-exists', 'Another agent run is working on this issue');
     }
     const t = now();
+    // Retrying takes the task out of the Backlog again.
+    const taskRef = db.doc(`workspaces/${ws}/issues/${run.issueId}`);
+    let task: Issue | undefined;
+    let started: string | undefined;
+    if (retry) {
+      task = (await tx.get(taskRef)).data() as Issue | undefined;
+      if (task?.statusCategory === 'backlog') {
+        const statuses = await tx.get(db.collection(`workspaces/${ws}/statuses`).where('teamId', '==', task.teamId).limit(100));
+        started = statuses.docs.filter((s) => s.get('category') === 'started')
+          .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+      }
+    }
     const message = messagesCol(ws, runId).doc();
     tx.create(message, { id: message.id, at: t, role: 'user', text, authorId: actor.uid, pending: true } satisfies RunMessage);
-    tx.update(ref, { pendingInput: true, waiting: false, messageCount: (run.messageCount ?? 0) + 1, updatedAt: t });
+    tx.update(ref, {
+      pendingInput: true, waiting: false, messageCount: (run.messageCount ?? 0) + 1, updatedAt: t,
+      ...(retry ? { status: 'running', retry: true, error: null, finishedAt: null } : {}),
+    });
+    if (retry) {
+      tx.set(briefsCol(ws).doc(run.issueId), { activeRunId: runId }, { merge: true });
+      addEvent(tx, ref, { kind: 'status', status: 'running', message: 'Trying again after a reply' }, t);
+      if (task && started) tx.update(taskRef, { statusId: started, ...statusTransitionPatch(task, 'started', t), updatedAt: t, lastActorId: actor.uid, lastVia: 'web' });
+    }
   });
   return { ok: true as const };
 }
@@ -87,6 +111,6 @@ export async function takeInput(device: DeviceActor, runId: string) {
     for (const d of pending.docs) tx.update(d.ref, { pending: false });
     tx.update(runsCol(ws).doc(runId), { pendingInput: false, waiting: false, updatedAt: now() });
     const preview = texts.length === 1 && texts[0] === PREVIEW_REQUEST;
-    return { text: texts.join('\n\n') || null, ...(preview ? { preview } : {}) };
+    return { text: texts.join('\n\n') || null, ...(preview ? { preview } : {}), ...(run.retry ? { retry: true } : {}) };
   });
 }

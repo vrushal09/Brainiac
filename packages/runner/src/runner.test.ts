@@ -325,6 +325,27 @@ describe('agent chat', () => {
     expect(out).toMatchObject({ sessionId: session, result: { ok: true, text: 'Done' } });
   });
 
+  it('fails a run the agent gave up on, keeping its chat and worktree', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yg-gave-up-'));
+    try {
+      const logFile = join(dir, 'agent.log');
+      appendFileSync(logFile, lines({ type: 'result', result: 'I tried.\n**FAILED:** no access' }));
+      const api = fakeApi([], heartbeat({ adapter: 'command', maxConcurrent: 1 }));
+      const exec = fakeExec(() => ({ code: 0, stdout: '' }));
+      const runner = new Runner({
+        api, exec, spawn: vi.fn(), config: config(), homeDir: dir, env: {}, log: () => undefined, statePath: null,
+        adapters: { command: { start: async () => ({ chat: true, logFile, worktree: dir, repoDir: dir, message: 'started', exited: Promise.resolve(0) }) } },
+      });
+      await runner.launch(claim(), 'command');
+      await runner.tick();
+      expect(api.report).toHaveBeenLastCalledWith('run1', { status: 'failed', error: expect.stringContaining('could not do the task: no access') });
+      expect(runner.sessions.get('run1')?.failed).toBe(true);
+      expect(exec).not.toHaveBeenCalledWith('git', expect.arrayContaining(['remove']), expect.anything());
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('waits when the agent asks, then resumes the same session with the reply', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'yg-chat-'));
     try {

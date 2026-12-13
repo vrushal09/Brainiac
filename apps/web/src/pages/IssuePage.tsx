@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { collection, limit, query, where } from '@yg/localdb/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Archive, ArchiveRestore, ArrowRight, Link2, Maximize2, Minimize2, Plus, SquareTerminal } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Link2, Maximize2, Minimize2, Plus, SquareTerminal } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseIdentifier, PRIORITY_LABEL, type Issue } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
@@ -26,6 +26,8 @@ import { AssigneePicker, DueDatePicker, LabelPicker, PriorityPicker, StatusPicke
 import { RecordRecent } from '@/data/recents';
 import { IssueAgentPanel } from '@/components/agents/IssueAgentPanel';
 import { OwnAiBadge } from '@/components/agents/AiBadge';
+import { RunChat } from '@/components/agents/RunChat';
+import { useIssueRuns } from '@/data/agents';
 
 export function useIssueByIdentifier(identifier: string | undefined) {
   const ws = useWorkspace();
@@ -87,6 +89,10 @@ function IssueDetail({ issue, controls }: { issue: Issue; controls: React.ReactN
   const team = ws.teamById.get(issue.teamId);
   const parent = useIssueById(issue.parentId);
   const canEdit = ws.can('issues.update');
+  // The agent's chat takes over the panel until "Back to the task".
+  const [chatId, setChatId] = useState<string | null>(null);
+  const runs = useIssueRuns(ws, issue);
+  const chatRun = runs.data.find((r) => r.id === chatId);
   const [picker, setPicker] = useState<null | 'status' | 'priority' | 'assignee' | 'label' | 'project'>(null);
   useShortcut('s', () => canEdit && setPicker('status'), { top: true });
   useShortcut('p', () => canEdit && setPicker('priority'), { top: true });
@@ -99,6 +105,18 @@ function IssueDetail({ issue, controls }: { issue: Issue; controls: React.ReactN
     await navigator.clipboard.writeText(`${webOrigin()}/${ws.workspace.id}/issue/${issue.identifier}`);
     toast.success('Link copied');
   };
+
+  if (chatRun) {
+    return (
+      <>
+        <header className="flex h-11 shrink-0 items-center gap-1 px-3">
+          {controls}
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setChatId(null)}><ArrowLeft size={14} />Back to the task</Button>
+        </header>
+        <div className="min-h-0 flex-1 border-t border-border"><RunChat key={chatRun.id} run={chatRun} issue={issue} /></div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -143,7 +161,7 @@ function IssueDetail({ issue, controls }: { issue: Issue; controls: React.ReactN
             <DueDatePicker issue={issue} withLabel />
           </div>
           <EditableDescription issue={issue} disabled={!canEdit} />
-          <IssueAgentPanel issue={issue} canEdit={canEdit} />
+          <IssueAgentPanel issue={issue} canEdit={canEdit} onChat={setChatId} />
           <SubIssues issue={issue} />
           <Attachments issue={issue} canEdit={canEdit} />
           <section className="mt-8 border-t border-border pt-5" aria-label="Details">

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parsePreview, PREVIEW_REQUEST, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
+import { parsePreview, PREVIEW_REQUEST, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
 import { findAccounts } from './accounts.js';
 import type { HeartbeatResult, RunnerApi } from './api.js';
 import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent } from './adapters/command.js';
@@ -67,8 +67,14 @@ export class Runner {
       const saved = JSON.parse(await readFile(this.deps.statePath, 'utf8')) as { runs?: TrackedRun[]; sessions?: TrackedRun[] };
       for (const run of saved.sessions ?? []) this.sessions.set(run.runId, run);
       for (const run of saved.runs ?? []) this.tracked.set(run.runId, run);
+      // Worktrees left over from before (a preview open when vBot closed): that work is pushed.
+      for (const run of this.sessions.values()) if (run.removeWorktree && !run.failed) await this.cleanUp(run);
       if (this.tracked.size) this.log(`Resumed tracking ${this.tracked.size} run(s)`);
     } catch { /* first start */ }
+  }
+
+  private async cleanUp(run: TrackedRun) {
+    await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
   }
 
   /** Ends the preview server, if one is up. */
@@ -176,7 +182,7 @@ export class Runner {
     const current = this.tracked.get(runId);
     if (this.previewing.has(runId) || (current && !current.waiting)) return;
     const run = current ?? this.sessions.get(runId);
-    const { text, preview } = await this.deps.api.input(runId);
+    const { text, preview, retry } = await this.deps.api.input(runId);
     if (!text) return;
     try {
       if (!run) throw new Error('This PC no longer has the run’s session. Start the agent again');
@@ -188,6 +194,10 @@ export class Runner {
       const next: TrackedRun = { ...run, waiting: false, pid: child.pid };
       delete next.exitCode;
       delete next.result;
+      delete next.failed;
+      delete next.resumes;
+      delete next.retryAt;
+      delete next.limited;
       this.sessions.delete(runId);
       this.tracked.set(runId, next);
       void child.exited.then((code) => { next.exitCode = code; });
@@ -195,6 +205,8 @@ export class Runner {
     } catch (e) {
       await this.deps.api.messages(runId, { messages: [{ role: 'activity', text: errorText(e) }] });
       this.log(errorText(e));
+      // A failed run that could not be picked up again is failed again.
+      if (retry && !current) await this.deps.api.report(runId, { status: 'failed', error: tail(errorText(e), 1900) });
     }
   }
 
@@ -222,7 +234,7 @@ export class Runner {
       const last = this.preview?.runId;
       this.stopPreview();
       const old = last && last !== run.runId ? this.sessions.get(last) : undefined;
-      if (old?.removeWorktree) await removeWorktree(old, { exec: this.deps.exec, env: this.env }).catch(() => undefined);
+      if (old?.removeWorktree && !old.failed) await this.cleanUp(old);
       const { preview, ready } = await startPreview(run.runId, spec, {
         worktree: run.worktree, runDir: join(this.deps.homeDir, '.yg-runner', 'runs', run.runId), spawn: this.deps.spawn, env: this.env,
       });
@@ -232,7 +244,7 @@ export class Runner {
       void ready.then(say).catch((e: unknown) => this.log(errorText(e)));
     } catch (e) {
       await say(errorText(e));
-      if (run.removeWorktree) await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch(() => undefined);
+      if (run.removeWorktree) await this.cleanUp(run);
     }
   }
 
@@ -282,7 +294,7 @@ export class Runner {
         runId: run.id, identifier: run.identifier, adapter: adapterName, branch: run.branch, baseBranch: run.baseBranch, startedAt: this.now(),
         ...(started.externalId ? { externalId: started.externalId } : {}), ...(started.externalUrl ? { externalUrl: started.externalUrl } : {}),
         ...(started.worktree ? { worktree: started.worktree } : {}), ...(started.repoDir ? { repoDir: started.repoDir } : {}),
-        ...(run.autoPr ? { removeWorktree: true } : {}), ...(started.pid ? { pid: started.pid } : {}),
+        removeWorktree: true, ...(started.pid ? { pid: started.pid } : {}),
         ...(started.logFile ? { logFile: started.logFile } : {}), ...(run.followUp === 'rebase' ? { rebase: true } : {}),
         ...(started.chat ? { chat: true, agent: run.agent, model: run.model, effort: run.effort } : {}),
       };
@@ -326,14 +338,14 @@ export class Runner {
     // The agent stopped (app restarted, no internet, a crash): carry on in the same session instead of giving up.
     if (run.exitCode !== undefined && run.exitCode !== 0 && await this.tryResume(run)) return;
     if (run.exitCode !== undefined) {
-      const log =run.chat ? run.result?.text.trim() ?? '' : run.logFile ? (await readFile(run.logFile, 'utf8').catch(() => '')).trim() : '';
+      const log = run.chat ? run.result?.text.trim() ?? '' : run.logFile ? (await readFile(run.logFile, 'utf8').catch(() => '')).trim() : '';
       let why = run.exitCode === -1 ? 'The agent process stopped while the runner was not watching' : run.exitCode === 0 ? '' : `The agent exited with code ${run.exitCode}`;
+      const gaveUp = run.chat && !why ? run.result?.text.split('\n').map((l) => l.replace(/^[\s*_#>]+/, '')).find((l) => l.startsWith(FAILED_PREFIX)) : undefined;
+      if (gaveUp) why = `The agent could not do the task: ${gaveUp.slice(FAILED_PREFIX.length).replace(/^[\s*_]+|[\s*_.]+$/g, '')}`;
       if (!why) {
         try {
           await publishBranch(run, { exec: this.deps.exec, env: this.env });
         } catch (e) {
-          // Nothing to push yet, but the agent can be answered.
-          if (run.chat && e instanceof NoChange) return this.wait(run);
           // Most likely no internet: the work is safe in the worktree, so try the push again later.
           if (!(e instanceof NoChange) && this.scheduleRetry(run)) {
             this.log(`${run.identifier}: could not push (${errorText(e)}), trying again later`);
@@ -346,15 +358,11 @@ export class Runner {
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
       else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
       this.tracked.delete(run.runId);
-      if (run.chat && !why) this.keepSession(run);
-      // A task started from In progress is previewed as soon as it is done. A failed run keeps its worktree,
-      // so the work in it can be looked at.
-      if (!why && run.removeWorktree && run.chat && run.sessionId && !run.previewed) {
-        run.previewed = true;
-        await this.askForPreview(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
-      } else if (!why && run.removeWorktree && this.preview?.runId !== run.runId) {
-        await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
-      }
+      // A failed run's session is kept too, so its chat can carry on.
+      if (run.chat) this.keepSession(run);
+      if (why) run.failed = true;
+      // The work is pushed, so the worktree goes. A failed run keeps its own, so the work in it can be looked at.
+      if (!why && run.removeWorktree && this.preview?.runId !== run.runId) await this.cleanUp(run);
       this.log(`${run.identifier}: agent process ended (${run.exitCode})`);
     }
   }

@@ -15,7 +15,7 @@ export interface RunnerApi {
   report(runId: string, input: RunnerReport): Promise<{ status: string; ignored?: boolean }>;
   pick(issueId: string, answer: string): Promise<unknown>;
   messages(runId: string, input: RunnerMessages): Promise<unknown>;
-  input(runId: string): Promise<{ text: string | null; preview?: boolean }>;
+  input(runId: string): Promise<{ text: string | null; preview?: boolean; retry?: boolean }>;
 }
 
 export class RunnerApiError extends Error {

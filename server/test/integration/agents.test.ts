@@ -224,6 +224,25 @@ describe('agent runs', { timeout: 30_000 }, () => {
     expect((await runsCol(ws).doc(run.id).get()).data()).toMatchObject({ status: 'failed', error: expect.stringContaining('did not start') });
   });
 
+  it('moves a task the agent could not do to the Backlog, and takes it back on a reply', async () => {
+    const { ws, repoId, issue, token, status, root } = await setup();
+    await heartbeat(token);
+    await act(member, { action: 'saveBrief', workspaceId: ws, issueId: issue.id, brief: readyBrief(repoId) });
+    const run = await act<{ id: string }>(member, { action: 'startRun', workspaceId: ws, issueId: issue.id });
+    await runner(token, 'claim');
+    await runner(token, `runs/${run.id}/report`, { status: 'running' });
+    await runner(token, `runs/${run.id}/messages`, { messages: [], chat: true });
+    const taskRef = root.collection('issues').doc(issue.id);
+    await taskRef.update({ statusId: status('In Progress'), statusCategory: 'started' });
+    await runner(token, `runs/${run.id}/report`, { status: 'failed', error: 'No access to the API' });
+    expect((await taskRef.get()).data()).toMatchObject({ statusId: status('Backlog'), statusCategory: 'backlog' });
+
+    await act(member, { action: 'sendMessage', workspaceId: ws, runId: run.id, text: 'Use the mock' });
+    expect((await runsCol(ws).doc(run.id).get()).data()).toMatchObject({ status: 'running', error: null });
+    expect((await taskRef.get()).get('statusCategory')).toBe('started');
+    expect((await runner(token, `runs/${run.id}/input`)).body.data).toEqual({ text: 'Use the mock', retry: true });
+  });
+
   it('starts an agent from an automation, skipping issues without a brief', async () => {
     const { ws, teamId, repoId, issue, token, status, root } = await setup();
     await heartbeat(token);

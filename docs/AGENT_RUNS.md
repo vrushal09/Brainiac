@@ -21,13 +21,13 @@ YG is where the team writes a task, and where that task is sent to a coding agen
 4. The desktop app runs the runner itself (no terminal). The agent gets the task and its files, and works in a new worktree from the branch on GitHub; uncommitted edits in your folder are not touched or included.
 5. When it finishes, vBot pushes the branch, raises the pull request, removes the worktree and moves the task to In Review. **Merge** is on the task; merging moves it to Done.
 
-A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree.
+A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree, moves the task to the Backlog and shows why on the task; a reply in its chat makes the agent try again. A run fails when the agent errors, changes nothing, or ends with a `FAILED:` line.
 
 ## Goal mode and previews
 
 Every run is told to finish the whole task, test it, and fix and retest until it passes; it stops early only to ask a `QUESTION:`. These are instructions to the agent, not something vBot verifies.
 
-When a run started from In progress finishes, the agent is asked how to start the build and ends with a `PREVIEW:` line. The desktop app runs that command (npm, npx, pnpm, yarn or node only) in the task's worktree and posts the localhost address in the chat. **Preview** asks again, also after the merge. One preview runs at a time and closing vBot stops it. Claude Code only, on the PC that ran the task.
+**Preview** in a finished run's chat asks the agent how to start the build; it ends with a `PREVIEW:` line. The desktop app runs that command (npm, npx, pnpm, yarn or node only) in the task's worktree, restored from the pushed branch, and posts the localhost address in the chat. It also works after the merge. One preview runs at a time and closing vBot stops it. Claude Code only, on the PC that ran the task.
 
 ## Concepts
 

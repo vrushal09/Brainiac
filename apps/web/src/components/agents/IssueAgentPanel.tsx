@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Bot, Check, ChevronDown, ChevronRight, Circle, Play, Plus, Square, X } from 'lucide-react';
+import { Bot, Check, ChevronDown, ChevronRight, Circle, MessageSquare, Play, Plus, Square, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AGENT_EFFORTS, AGENT_KINDS, AGENT_LABEL, briefReadiness, deviceEligible, deviceOnline, emptyBrief, isActiveRunStatus,
@@ -27,7 +27,7 @@ const pick = (b: Partial<AgentBriefFields> | null): AgentBriefFields => {
  * The agent brief for an issue — the detailed, agent-ready task spec — plus starting, watching and
  * canceling runs on registered devices (docs/AGENT_RUNS.md).
  */
-export function IssueAgentPanel({ issue, canEdit }: { issue: Issue; canEdit: boolean }) {
+export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canEdit: boolean; onChat: (runId: string) => void }) {
   const ws = useWorkspace();
   const repos = useAgentRepos(ws);
   const devices = useDevices(ws);
@@ -128,12 +128,19 @@ export function IssueAgentPanel({ issue, canEdit }: { issue: Issue; canEdit: boo
         </div>
       </div>
 
+      {runs.data[0]?.status === 'failed' && (
+        <div className="border-t border-border bg-danger/10 px-3 py-2" role="alert">
+          <p className="flex items-center gap-2 text-sm font-medium text-danger"><TriangleAlert size={14} />The agent could not finish</p>
+          {runs.data[0].error && <p className="mt-1 max-h-32 overflow-y-auto text-xs break-words whitespace-pre-wrap text-fg-muted">{runs.data[0].error}</p>}
+        </div>
+      )}
+
       {runs.data[0] && (
-        <p className="border-t border-border px-3 py-1.5 text-sm">
-          <Link to={`/${ws.workspace.id}/automations?run=${runs.data[0].id}`} className="hover:underline">
-            {runs.data[0].waiting ? 'The agent has a question. Answer it' : 'Open the agent chat'} →
-          </Link>
-        </p>
+        <div className="border-t border-border px-3 py-2">
+          <Button size="sm" onClick={() => onChat(runs.data[0]!.id)}>
+            <MessageSquare size={13} />{runs.data[0].waiting ? 'The agent has a question. Answer it' : 'Chat with the agent'}
+          </Button>
+        </div>
       )}
 
       {!active && runs.data[0]?.status === 'review' && <PullRequestPanel key={runs.data[0].id} issue={issue} run={runs.data[0]} />}

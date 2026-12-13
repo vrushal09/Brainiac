@@ -31,7 +31,7 @@ function useRunMessages(runId: string) {
 function replyBlocker(run: AgentRun, mayReply: boolean, owner: string): string | null {
   if (!mayReply) return `Only ${owner} or an admin can reply`;
   if (run.status === 'queued' || run.status === 'starting') return 'Starting…';
-  if (run.status === 'failed' || run.status === 'canceled') return 'This run has ended';
+  if (run.status === 'canceled' || (run.status === 'failed' && !run.chat)) return 'This run has ended';
   if (run.pr && run.pr.state !== 'open') return 'Pull request closed';
   if (!run.chat) return 'No live chat for this agent';
   return null;
@@ -90,7 +90,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
   const mayReply = ws.can('agents.run') && (run.runAsUserId === ws.me.userId || ws.can('members.manage'));
   const blocker = replyBlocker(run, mayReply, owner);
   const last = messages.data.at(-1)?.id;
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [last]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [last, run.status]);
   const previewUrl = messages.data.map((m) => PREVIEW_READY.exec(m.text)?.[1]).filter(Boolean).at(-1);
   // A finished task can be previewed even after its pull request is merged.
   const canPreview = mayReply && !!run.chat && run.status === 'review';
@@ -181,6 +181,12 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
               </div>
             );
           })}
+          {run.status === 'failed' && (
+            <div className="rounded-lg border border-danger/50 px-3 py-2 text-sm" role="alert">
+              <p className="flex items-center gap-2 font-medium text-danger"><TriangleAlert size={14} />The agent could not finish</p>
+              {run.error && <p className="mt-1 max-h-48 overflow-y-auto text-xs break-words whitespace-pre-wrap text-fg-muted">{run.error}</p>}
+            </div>
+          )}
           <div ref={end} />
         </div>
       </div>
@@ -190,7 +196,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
         <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-border bg-elevated p-2 focus-within:border-accent">
           <textarea
             aria-label="Reply to the agent" rows={1} maxLength={8000} value={text} disabled={!!blocker}
-            placeholder={blocker ?? (run.waiting ? 'Answer the agent…' : 'Message the agent…')}
+            placeholder={blocker ?? (run.waiting ? 'Answer the agent…' : run.status === 'failed' ? 'Tell the agent what to try…' : 'Message the agent…')}
             className="min-h-8 flex-1 resize-none self-center bg-transparent px-1 text-sm outline-none [field-sizing:content] placeholder:text-fg-subtle"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}

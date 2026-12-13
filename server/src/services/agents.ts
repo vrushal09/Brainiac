@@ -485,6 +485,19 @@ export function notify(tx: Transaction, ws: string, uids: Iterable<string>, run:
 async function finishRunTx(tx: Transaction, ws: string, ref: DocumentReference, run: AgentRun, patch: Partial<AgentRun> & { status: 'failed' | 'canceled' }, at: number, comment: string | null) {
   const briefRef = briefsCol(ws).doc(run.issueId);
   const brief = await tx.get(briefRef);
+  // A task the agent could not do goes back to the Backlog. One with an open pull request stays in review.
+  const taskRef = issueRef(ws, run.issueId);
+  let task: Issue | undefined;
+  let backlog: string | undefined;
+  if (patch.status === 'failed' && run.pr?.state !== 'open') {
+    task = (await tx.get(taskRef)).data() as Issue | undefined;
+    if (task && (task.statusCategory === 'started' || task.statusCategory === 'unstarted')) {
+      const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', task.teamId).limit(100));
+      backlog = statuses.docs.filter((s) => s.get('category') === 'backlog')
+        .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+    }
+  }
+  if (task && backlog) tx.update(taskRef, { statusId: backlog, ...statusTransitionPatch(task, 'backlog', at), updatedAt: at, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
   tx.update(ref, { ...patch, waiting: false, pendingInput: false, updatedAt: at, finishedAt: at, leaseExpiresAt: null });
   if (brief.get('activeRunId') === run.id) tx.update(briefRef, { activeRunId: null });
   addEvent(tx, ref, { kind: patch.status === 'failed' ? 'error' : 'status', status: patch.status, message: patch.error ?? (patch.status === 'canceled' ? 'Canceled' : 'Failed') }, at);
@@ -710,7 +723,7 @@ async function record(d: DeviceActor, runId: string, raw: unknown): Promise<{ st
       return { status: 'failed' as const };
     }
     const t = now();
-    const patch: Partial<AgentRun> & Record<string, unknown> = { updatedAt: t, status: next, ...(next === 'review' ? { waiting: false } : {}) };
+    const patch: Partial<AgentRun> & Record<string, unknown> = { updatedAt: t, status: next, ...(next === 'review' ? { waiting: false, retry: false } : {}) };
     if (next !== run.status) addEvent(tx, ref, { kind: 'status', status: next, message: next === 'running' ? 'Agent started working' : next === 'review' ? 'Ready for review' : next }, t);
     if (next === 'running' && !run.startedAt) { patch.startedAt = t; patch.leaseExpiresAt = null; }
     if (input.externalId) patch.externalId = input.externalId;
