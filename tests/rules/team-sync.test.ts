@@ -1,0 +1,201 @@
+// Two people's apps against the Firestore emulator with the team rules.
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getDatabase } from '../../packages/localdb/src/admin.js';
+import { Engine } from '../../packages/localdb/src/engine.js';
+import * as exported from '../../server/src/index.js';
+import { idle, startTriggers } from '../../server/src/platform/events.js';
+import { addComment, addRelation, createIssue, updateIssue } from '../../server/src/services/issues.js';
+import { firestoreFiles } from '../../server/src/cloud/firestore-files.js';
+import { bucket, setTeamFiles } from '../../server/src/platform/storage.js';
+import { createAttachmentUpload } from '../../server/src/services/attachments.js';
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { migrate } from '../../server/src/cloud/migrate.js';
+import { teamInvites } from '../../server/src/cloud/team-invites.js';
+import { createInvite } from '../../server/src/services/workspaces.js';
+import { firestoreRest } from '../../server/src/cloud/rest.js';
+import { createTeamSync } from '../../server/src/cloud/team-sync.js';
+import { auth } from '../../server/src/platform/auth.js';
+import { createWorkspace } from '../../server/src/services/workspaces.js';
+
+// Never the real database (see vitest.config.mjs).
+if (process.env.YG_DB_FILE !== ':memory:') throw new Error('Run with: npm run test:rules');
+const PROJECT = 'demo-vbot';
+let env: RulesTestEnvironment;
+
+const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
+/** The emulator accepts unsigned tokens. */
+const token = (uid: string) => async () => `${part({ alg: 'none', typ: 'JWT' })}.${part({
+  sub: uid, user_id: uid, email: `${uid}@example.test`, email_verified: true, aud: PROJECT,
+  iss: `https://securetoken.google.com/${PROJECT}`, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600,
+})}.`;
+const app = (uid: string, engine: Engine) => {
+  const refused: string[] = [];
+  return { engine, refused, sync: createTeamSync(engine, firestoreRest(PROJECT, token(uid)), uid, (m) => refused.push(m)).sync };
+};
+const set = (path: string, data: object, merge = true) => ({ type: 'set' as const, path, data, merge });
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { rules: readFileSync('firestore.team.rules', 'utf8') } });
+  await env.clearFirestore();
+});
+afterAll(() => env.cleanup());
+
+const olivia = { uid: 'olive', email: 'olive@example.test', via: 'web' as const };
+
+describe('two people, each with their own app', () => {
+  it('shares a workspace according to their roles', async () => {
+    const olive = app('olive', getDatabase().engine);
+    await auth.createUser({ uid: 'olive', email: 'olive@example.test', emailVerified: true });
+    const { workspaceId: ws, teamId } = await createWorkspace({ uid: 'olive', email: 'olive@example.test', via: 'web' }, { name: 'Acme', slug: 'acme', kind: 'organization', teamName: 'Core', teamKey: 'CORE' });
+    await olive.sync();
+    // Everything that founds a workspace is accepted (the audit log has no rules yet).
+    expect(olive.refused.filter((m) => !m.includes('auditLogs'))).toEqual([]);
+
+    // Olive adds Mia (invitations by email are a later stage).
+    const person = (uid: string, role: string) => ({ userId: uid, role, customRoleId: null, displayName: uid, email: `${uid}@example.test`, photoURL: null, joinedAt: 1, teamIds: [teamId], deactivated: false, membershipGeneration: 1 });
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await db.doc(`workspaces/${ws}/members/mia`).set(person('mia', 'member'));
+      await db.doc(`users/mia/memberships/${ws}`).set({ workspaceId: ws, role: 'member', name: 'Acme', joinedAt: 1 });
+      // As her own app would when accepting, so Olive's app hears of it.
+      await db.doc(`workspaces/${ws}/changes/joined`).set({ by: 'mia', paths: [`workspaces/${ws}/members/mia`], at: new Date() });
+    });
+    await olive.sync();
+
+    const mia = app('mia', new Engine(':memory:'));
+    await mia.sync();
+    expect(mia.engine.get(`workspaces/${ws}`)?.data.name).toBe('Acme');
+    expect(mia.engine.get(`workspaces/${ws}/teams/${teamId}`)).not.toBeNull();
+
+    // Both take the next issue number while apart; the second is renumbered, nothing is lost.
+    const issue = (engine: Engine, id: string, by: string) => {
+      const team = engine.get(`workspaces/${ws}/teams/${teamId}`)!.data;
+      const number = Number(team.issueCounter) + 1;
+      const now = Date.now();
+      engine.commit([
+        set(`workspaces/${ws}/teams/${teamId}`, { issueCounter: number }),
+        set(`workspaces/${ws}/issues/${id}`, {
+          id, teamId, teamPrivate: false, number, identifier: `CORE-${number}`, title: id, description: '', type: 'task', statusId: 's', statusCategory: 'backlog',
+          priority: 0, assigneeIds: [], labelIds: [], subscriberIds: [], searchTokens: [], startDate: null, dueDate: null, estimate: null, customFields: {},
+          sortOrder: 'a', draft: false, cycleId: null, creatorId: by, lastActorId: by, lastVia: 'web', archivedAt: null, deletedAt: null, schemaVersion: 1, createdAt: now, updatedAt: now,
+        }, false),
+      ]);
+    };
+    issue(olive.engine, 'first', 'olive');
+    issue(mia.engine, 'second', 'mia');
+    await olive.sync();
+    await mia.sync();
+    expect(mia.engine.get(`workspaces/${ws}/issues/second`)?.data.identifier).toBe('CORE-2');
+    expect(mia.engine.get(`workspaces/${ws}/issues/first`)?.data.identifier).toBe('CORE-1');
+    await olive.sync();
+    expect(olive.engine.get(`workspaces/${ws}/issues/second`)?.data.title).toBe('second');
+
+    // The app's own services and triggers, unchanged: history, notifications, counters all get through the rules.
+    const stop = startTriggers(exported, getDatabase());
+    const project = `workspaces/${ws}/projects/p`;
+    olive.engine.commit([set(project, { id: 'p', name: 'Launch', private: false, memberIds: [], leadId: null, issueCount: 0, completedIssueCount: 0, createdAt: 1 }, false)]);
+    const task = await createIssue(olivia, ws, { teamId, title: 'Ship it', projectId: 'p' });
+    const other = await createIssue(olivia, ws, { teamId, title: 'Test it' });
+    await idle();
+    await updateIssue(olivia, ws, task.id, { assigneeIds: ['mia'] });
+    await addComment(olivia, ws, { issueId: task.id, body: 'Please take this one' });
+    await addRelation(olivia, ws, { type: 'blocks', fromIssue: task.id, toIssue: other.id });
+    await idle();
+    stop();
+    const before = olive.refused.length;
+    await olive.sync();
+    expect(olive.refused.slice(before)).toEqual([]);
+
+    await mia.sync();
+    expect(mia.engine.get(`workspaces/${ws}/issues/${task.id}`)?.data.assigneeIds).toEqual(['mia']);
+    expect(mia.engine.under('users/mia/notifications').map((p) => mia.engine.get(p)!.data.kind)).toContain('assigned');
+    expect(mia.engine.under(`workspaces/${ws}/issues/${task.id}`).some((p) => p.includes('/activity/'))).toBe(true);
+    expect(mia.engine.under(`workspaces/${ws}/issues/${task.id}`).some((p) => p.includes('/comments/'))).toBe(true);
+    expect(mia.engine.under(`workspaces/${ws}/relations`)).toHaveLength(1);
+    expect(mia.engine.get(project)?.data.issueCount).toBe(1);
+
+    // A file Olive attaches reaches Mia in pieces, through the same rules.
+    const rest = (uid: string) => firestoreRest(PROJECT, token(uid));
+    setTeamFiles(firestoreFiles(rest('olive'), 'olive'));
+    const restart = startTriggers(exported, getDatabase());
+    const bytes = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(1_600_000, 7)]);
+    const upload = await createAttachmentUpload(olivia, { workspaceId: ws, issueId: task.id, name: 'shot.png', size: bytes.length });
+    await bucket.file(upload.path).save(bytes, { metadata: upload.metadata });
+    await expect.poll(async () => (await getDatabase().doc(`workspaces/${ws}/issues/${task.id}/attachments/${upload.attachment.id}`).get()).get('state'), { timeout: 10_000 }).toBe('ready');
+    await idle();
+    await expect.poll(() => firestoreFiles(rest('mia'), 'mia').get(upload.path).then((b) => b?.length), { timeout: 20_000 }).toBe(bytes.length);
+    restart();
+    await olive.sync();
+    await mia.sync();
+    expect(mia.engine.get(`workspaces/${ws}/issues/${task.id}/attachments/${upload.attachment.id}`)?.data.state).toBe('ready');
+    expect((await firestoreFiles(rest('mia'), 'mia').get(upload.path))!.equals(bytes)).toBe(true);
+    // Someone outside the workspace gets nothing.
+    expect(await firestoreFiles(rest('eve'), 'eve').get(upload.path)).toBeNull();
+    setTeamFiles(null);
+
+    // A change the rules refuse is taken back and kept aside.
+    mia.engine.commit([set(`workspaces/${ws}`, { name: 'Mine now' })]);
+    await mia.sync();
+    expect(mia.engine.get(`workspaces/${ws}`)?.data.name).toBe('Acme');
+    expect(mia.engine.rejectedCommits().length).toBeGreaterThan(0);
+
+    // Removed: the copy on her PC goes.
+    await env.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc(`workspaces/${ws}/members/mia`).update({ deactivated: true });
+    });
+    await mia.sync();
+    expect(mia.engine.get(`workspaces/${ws}`)).toBeNull();
+    expect(mia.engine.get(`workspaces/${ws}/issues/first`)).toBeNull();
+  });
+
+  it('lets an invited person find, accept and see the workspace, or decline', async () => {
+    const olive = app('olive', getDatabase().engine);
+    await olive.sync();
+    const ws = olive.engine.under('users/olive/memberships')[0]!.split('/').at(-1)!;
+    const invite = async (email: string) => (await createInvite(olivia, { workspaceId: ws, email, role: 'member', projectIds: ['p'] })).inviteId;
+    const ids = { workspaceId: ws, inviteId: await invite('noah@example.test') };
+    const no = { workspaceId: ws, inviteId: await invite('zoe@example.test') };
+    await olive.sync();
+
+    const person = (uid: string) => teamInvites(firestoreRest(PROJECT, token(uid)), { uid, email: `${uid}@example.test`, displayName: uid, photoURL: null });
+    expect((await person('noah').list()).map((i) => i.inviteId)).toEqual([ids.inviteId]);
+    expect(await person('eve').accept(ids)).toBeNull();
+    expect(await person('noah').accept(ids)).toEqual({ workspaceId: ws, alreadyMember: false });
+    expect(await person('noah').list()).toEqual([]);
+    await person('zoe').decline(no);
+    expect(await person('zoe').list()).toEqual([]);
+
+    const noah = app('noah', new Engine(':memory:'));
+    await noah.sync();
+    expect(noah.engine.get(`workspaces/${ws}`)?.data.name).toBeTruthy();
+    await olive.sync();
+    expect(olive.engine.get(`workspaces/${ws}/members/noah`)?.data.role).toBe('member');
+    expect(noah.engine.get(`workspaces/${ws}/projects/p`)?.data.memberIds).toContain('noah');
+  });
+
+  it('moves single-owner data to the owner’s account without overwriting', async () => {
+    const owner = { uid: 'owen', email: 'owen@example.test', displayName: 'Owen' };
+    const docs = [
+      { path: 'workspaces/old', data: { id: 'old', name: 'Old work', ownerId: 'local-owner', createdAt: 1 } },
+      { path: 'workspaces/old/members/local-owner', data: { userId: 'local-owner', role: 'owner', teamIds: [], deactivated: false, email: 'owner@localhost' } },
+      { path: 'workspaces/old/issues/i', data: { id: 'i', title: 'About local-owner', creatorId: 'local-owner', assigneeIds: ['local-owner'], teamId: 't', teamPrivate: false, createdAt: 1 } },
+      { path: 'users/local-owner/memberships/old', data: { workspaceId: 'old', role: 'owner', name: 'Old work' } },
+      { path: 'workspaces/old/apiTokens/x', data: { userId: 'local-owner' } },
+    ];
+    const bytes = Buffer.from('hello');
+    const meta = { name: 'workspaces/old/issues/i/attachments/a/a.txt', generation: '1', size: bytes.length };
+    const firestore = getFirestore(initializeApp({ projectId: PROJECT }, 'migrate'));
+    const result = await migrate({ firestore, owner, docs, files: [{ meta, read: async () => bytes }] });
+    expect(result).toMatchObject({ documents: 4, files: 1, skipped: [], failed: [] });
+
+    const owen = app('owen', new Engine(':memory:'));
+    await owen.sync();
+    const issue = owen.engine.get('workspaces/old/issues/i')!.data;
+    expect(issue).toMatchObject({ creatorId: 'owen', assigneeIds: ['owen'], title: 'About local-owner' });
+    expect((await firestoreFiles(firestoreRest(PROJECT, token('owen')), 'owen').get(meta.name))!.equals(bytes)).toBe(true);
+    expect((await migrate({ firestore, owner, docs, files: [] })).skipped).toEqual(['old']);
+  });
+});

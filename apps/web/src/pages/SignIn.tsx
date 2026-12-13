@@ -1,0 +1,29 @@
+import { useState } from 'react';
+import { signInWithGoogle, type LocalUser } from '@/lib/local';
+import { Button } from '@/components/ui/Button';
+import { Spinner } from '@/components/ui/misc';
+
+export function SignInPage({ problem, onSignedIn }: { problem: string | null; onSignedIn: (u: LocalUser) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const signIn = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onSignedIn(await signInWithGoogle(setLink));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Sign-in failed');
+      setBusy(false);
+    }
+  };
+  return (
+    <main className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+      <h1 className="text-2xl font-semibold">vBot</h1>
+      <p className="text-sm text-fg-muted">Your Work. Your Control.</p>
+      <Button variant="primary" disabled={busy} onClick={() => void signIn()}>{busy ? <Spinner /> : null}Continue with Google</Button>
+      {busy && link && <p className="text-sm text-fg-muted">Finish signing in in your browser. <a className="underline" href={link} target="_blank" rel="noopener noreferrer">Open the page again</a></p>}
+      {(error ?? problem) && <p role="alert" className="max-w-sm text-sm text-danger">{error ?? problem}</p>}
+    </main>
+  );
+}

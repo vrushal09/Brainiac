@@ -61,6 +61,7 @@ export const auth = {
     await users().doc(uid).set({ ...(await this.getUser(uid)), ...patch });
     return this.getUser(uid);
   },
+  async revokeToken(token: string) { await tokens().doc(hash(token)).delete(); },
   /** A session token for a stored user. */
   async createToken(uid: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');

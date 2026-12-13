@@ -9,7 +9,7 @@ export const api = {
   createWorkspace: call<Partial<CreateWorkspaceInput>, { workspaceId: string; teamId: string }>('createWorkspace'),
   setWorkspacePaused: call<{ workspaceId: string; paused: boolean }, { ok: true }>('setWorkspacePaused'),
   createTeam: call<{ workspaceId: string; name: string; key: string; private: boolean }, { teamId: string }>('createTeam'),
-  createInvite: call<{ workspaceId: string; email: string; role: Exclude<Role, 'owner'>; teamIds?: string[]; projectAccess?: ProjectAccess; projectIds?: string[] }, { inviteId: string; existing: boolean }>('createInvite'),
+  createInvite: call<{ workspaceId: string; email: string; role: Exclude<Role, 'owner'>; teamIds?: string[]; projectAccess?: ProjectAccess; projectIds?: string[] }, { inviteId: string; existing: boolean; emailed?: boolean }>('createInvite'),
   declineInvite: call<{ workspaceId: string; inviteId: string }, { ok: true }>('declineInvite'),
   setTeamMember: call<{ workspaceId: string; teamId: string; userId: string; member: boolean }, { ok: true }>('setTeamMember'),
   myDashboard: call<void, { workspaces: DashboardWorkspace[] }>('myDashboard'),

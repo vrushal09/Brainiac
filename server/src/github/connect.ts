@@ -1,8 +1,12 @@
 /**
- * GitHub access through the GitHub CLI signed in on this PC (`gh auth login` is GitHub's own OAuth sign-in).
- * vBot stores no token: it asks the CLI for it when needed, for workspaces that chose to connect.
+ * GitHub access, for workspaces that chose to connect. With Firebase on, the token comes from “Sign in with
+ * GitHub” in the page and is kept in the data folder (never copied to the cloud). Otherwise it is the GitHub CLI's
+ * sign-in on this PC, and vBot stores nothing.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dataDir } from '@yg/localdb/admin';
 import { db } from '../core/admin.js';
 import { AppError } from '../core/errors.js';
 import { githubHeaders, githubHttp } from './http.js';
@@ -36,6 +40,12 @@ const ghSignIn: CliSignIn = () => new Promise((resolve, reject) => {
   setTimeout(() => child.kill(), 15 * 60_000).unref();
 });
 
+const tokenFile = () => join(dataDir(), 'github-token');
+const oauthToken = (): string | null => {
+  try { return readFileSync(tokenFile(), 'utf8').trim() || null; } catch { return null; }
+};
+const currentToken = async () => oauthToken() ?? await cliToken();
+
 let cliToken = ghToken;
 let cliSignIn = ghSignIn;
 /** Test hook. */
@@ -56,26 +66,35 @@ async function login(token: string): Promise<string> {
 
 export async function githubStatus(ws: string): Promise<{ login: string | null }> {
   if (!await connected(ws)) return { login: null };
-  const token = await cliToken();
+  const token = await currentToken();
   return { login: token ? await login(token).catch(() => null) : null };
 }
 
 /** Connected at once when the CLI is already signed in; otherwise returns the code of a new sign-in. */
-export async function connectGithub(ws: string): Promise<{ login: string } | { login: null; code: string; url: string }> {
-  const token = await cliToken();
+export async function connectGithub(ws: string, oauth?: string): Promise<{ login: string } | { login: null; code: string; url: string }> {
+  if (oauth) {
+    const name = await login(oauth);
+    mkdirSync(dataDir(), { recursive: true });
+    writeFileSync(tokenFile(), oauth, { mode: 0o600 });
+    await ref(ws).set({ connected: true });
+    return { login: name };
+  }
+  const token = await currentToken();
   const result = token ? { login: await login(token) } : { login: null, ...await cliSignIn() };
   await ref(ws).set({ connected: true });
   return result;
 }
 
-/** vBot stops using the sign-in. The CLI itself stays signed in. */
+/** vBot stops using the sign-in and forgets a token it was given. The CLI itself stays signed in. */
 export async function disconnectGithub(ws: string) {
   await ref(ws).set({ connected: false });
+  const others = await db.collection('_server/github/items').where('connected', '==', true).limit(1).get();
+  if (others.empty) rmSync(tokenFile(), { force: true });
 }
 
 export async function githubToken(ws: string): Promise<string> {
   if (!await connected(ws)) throw new AppError('failed-precondition', 'Connect GitHub first (Settings → Integrations)');
-  const token = await cliToken();
+  const token = await currentToken();
   if (!token) throw new AppError('failed-precondition', SIGN_IN);
   return token;
 }

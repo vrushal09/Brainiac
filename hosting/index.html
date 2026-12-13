@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · vBot</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 24px; box-sizing: border-box; }
+    button { font: inherit; font-weight: 600; padding: 10px 20px; border-radius: 8px; border: 1px solid #8886; cursor: pointer; }
+    #problem { color: #d33; max-width: 32rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>vBot</h1>
+    <p id="intro">Sign in, and you will be taken back to the app.</p>
+    <button id="go" type="button" hidden></button>
+    <p id="problem" role="alert"></p>
+  </main>
+  <script type="module" src="signin.js"></script>
+</body>
+</html>

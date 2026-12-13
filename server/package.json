@@ -14,6 +14,7 @@
     "start": "node lib/main.js",
     "dev": "node build.mjs && node --enable-source-maps lib/main.js --dev",
     "typecheck": "tsc --noEmit",
+    "team:migrate": "node build.mjs && node lib/migrate.js",
     "test": "npm run build -w @yg/mcp && vitest run test/unit",
     "test:integration": "npm run build -w @yg/mcp && vitest run test/integration --testTimeout=60000"
   },
@@ -21,6 +22,7 @@
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.5.0",
     "express": "^5.2.1",
+    "firebase-admin": "^14.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./admin": "./src/admin.ts",
+    "./backup": "./src/backup.ts",
     "./client": "./src/client.ts",
     "./engine": "./src/engine.ts",
     "./values": "./src/values.ts"

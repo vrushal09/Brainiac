@@ -178,7 +178,7 @@ else {
     const webDir = join(repo, 'apps', 'web', 'dist');
     try {
       if (!existsSync(join(webDir, 'index.html'))) throw new Error('Build the web app first: npm run desktop');
-      server = await startServer({ webDir, port: PORT });
+      server = await startServer({ webDir, port: PORT, onSignedIn: () => { if (window) { window.restore(); window.focus(); } } });
     } catch (error) {
       dialog.showErrorBox('vBot could not start', (error as Error).message);
       app.quit();
