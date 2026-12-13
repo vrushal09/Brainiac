@@ -42,3 +42,15 @@ export function hue(id: string): number {
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 270;
   return h < 260 ? h : h + 90;
 }
+
+/** Files on the clipboard (a copied file or a screenshot). Screenshots arrive as a nameless "image.png", so they get a dated name. */
+export function pastedFiles(data: DataTransfer | null): File[] {
+  const files = [...(data?.files ?? [])];
+  return files.map((f) => {
+    if (!/^image\.\w+$/i.test(f.name)) return f;
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, '0');
+    const ext = f.name.slice(f.name.lastIndexOf('.'));
+    return new File([f], `pasted-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${ext}`, { type: f.type });
+  });
+}
