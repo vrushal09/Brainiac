@@ -10,7 +10,7 @@ export function Dialog({ open, onOpenChange, title, description, children, class
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="yg-fade fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]" />
-        <D.Content className={cn('fixed left-1/2 top-[10vh] z-50 flex max-h-[80vh] w-[min(640px,calc(100vw-24px))] -translate-x-1/2 animate-in flex-col overflow-y-auto overscroll-contain rounded-xl bg-elevated shadow-pop focus:outline-none', className)}>
+        <D.Content className={cn('fixed inset-x-3 top-[8dvh] z-50 mx-auto flex max-h-[84dvh] max-w-[640px] animate-in flex-col overflow-y-auto overscroll-contain rounded-xl bg-elevated shadow-pop focus:outline-none', className)}>
           <div className={cn('flex items-center justify-between px-4 pt-3', hideTitle && 'sr-only')}>
             <D.Title className="text-base font-semibold">{title}</D.Title>
             <D.Close className="rounded-md p-1 text-fg-subtle transition-colors hover:bg-hover hover:text-fg" aria-label="Close"><X size={16} /></D.Close>

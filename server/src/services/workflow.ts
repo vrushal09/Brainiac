@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema, MAX_CUSTOM_FIELDS, statusTransitionPatch, type CustomFieldDef, type Issue, type StatusCategory } from '@yg/domain';
+import { blockedStatus, idSchema, MAX_CUSTOM_FIELDS, statusTransitionPatch, type CustomFieldDef, type Issue, type StatusCategory } from '@yg/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { authorize, type Actor } from '../core/authz.js';
@@ -15,6 +15,23 @@ const MAX_BATCHES_PER_CALL = 25; // 10,000 issues per call; the client repeats u
  * started/completed/canceled timestamps like any status change. Bounded per call; returns
  * `done: false` when the caller should call again.
  */
+/**
+ * Gives teams made before Blocked existed that status, once: deleting it later sticks. Nothing else changes.
+ */
+export async function addBlockedStatuses() {
+  for (const ws of (await db.collection('workspaces').limit(100).get()).docs) {
+    for (const team of (await ws.ref.collection('teams').limit(200).get()).docs) {
+      if (team.get('blockedStatusAdded')) continue;
+      const statuses = await ws.ref.collection('statuses').where('teamId', '==', team.id).limit(100).get();
+      if (!statuses.empty && !statuses.docs.some((s) => s.get('category') === 'blocked')) {
+        const status = blockedStatus(`blocked-${team.id}`, team.id);
+        await ws.ref.collection('statuses').doc(status.id).set(status);
+      }
+      await team.ref.update({ blockedStatusAdded: true });
+    }
+  }
+}
+
 /** Active custom field definitions, ordered by position (bounded by MAX_CUSTOM_FIELDS plus archived slack). */
 export async function listFields(actor: Actor, workspaceId: string) {
   await authorize(actor, workspaceId, 'workspace.read');

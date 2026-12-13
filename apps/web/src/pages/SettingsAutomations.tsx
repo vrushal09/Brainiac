@@ -22,7 +22,7 @@ interface Run { id: string; at: number; issueId: string; actions: AutomationActi
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const PRIORITIES: Priority[] = [1, 2, 3, 4, 0];
 const CATEGORY_LABEL: Record<StatusCategory, string> = {
-  triage: 'Triage', backlog: 'Backlog', unstarted: 'Unstarted', started: 'Started', completed: 'Completed', canceled: 'Canceled',
+  triage: 'Triage', backlog: 'Backlog', unstarted: 'Unstarted', started: 'Started', blocked: 'Blocked', completed: 'Completed', canceled: 'Canceled',
 };
 const TRIGGERS: { value: AutomationTrigger['type']; label: string }[] = [
   { value: 'issue.created', label: 'Issue is created' },

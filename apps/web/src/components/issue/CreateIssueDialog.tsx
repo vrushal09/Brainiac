@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Paperclip, Sparkles, TriangleAlert, UserRound, X } from 'lucide-react';
@@ -103,6 +103,16 @@ export function CreateIssueDialog() {
     setFiles((cur) => [...cur, ...ok].slice(0, MAX_ISSUE_ATTACHMENTS));
   };
 
+  /** Pasted images and files become attachments; pasted text goes into the fields as usual. */
+  const paste = (e: ClipboardEvent) => {
+    const pasted = [...e.clipboardData.files];
+    if (!pasted.length) return;
+    e.preventDefault();
+    if (busy) return;
+    // Every screenshot on the clipboard is called "image.png": give each its own name.
+    addFiles(pasted.map((f, i) => (/^image\.\w+$/.test(f.name) ? new File([f], `pasted-${Date.now()}-${i + 1}.${f.name.split('.').pop()}`, { type: f.type }) : f)));
+  };
+
   const submit = async () => {
     if (!title.trim() || !teamId || busy || improving) return;
     setBusy(true);
@@ -145,6 +155,7 @@ export function CreateIssueDialog() {
     <Dialog open={createOpen} onOpenChange={(o) => !o && closeCreate()} title="New issue" hideTitle>
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        onPaste={paste}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); } }}
         className="flex flex-col"
       >
@@ -215,7 +226,7 @@ export function CreateIssueDialog() {
             value={assigneeIds}
             onChange={(v) => setAssignees((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v].slice(0, 10)))}
             options={ws.members.map((m) => ({ value: m.userId, label: m.displayName, keywords: [m.email], icon: <Avatar id={m.userId} name={m.displayName} photoURL={m.photoURL} /> }))}
-            trigger={<button type="button" className={chip}><UserRound size={14} />{assigneeIds.length ? assigneeIds.map((id) => ws.memberById.get(id)?.displayName).join(', ') : 'Assignee'}</button>}
+            trigger={<button type="button" className={chip}><UserRound size={14} className="shrink-0" /><span className="max-w-48 truncate">{assigneeIds.length ? assigneeIds.map((id) => ws.memberById.get(id)?.displayName).join(', ') : 'Assignee'}</span></button>}
           />
           <Picker
             multi
@@ -223,7 +234,7 @@ export function CreateIssueDialog() {
             value={labelIds}
             onChange={(v) => setLabels((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]))}
             options={teamLabels.map((l) => ({ value: l.id, label: l.name, icon: <LabelDot color={l.color} /> }))}
-            trigger={<button type="button" className={chip}>{labelIds.length ? labelIds.map((id) => ws.labelById.get(id)?.name).join(', ') : desktop ? 'Labels (auto)' : 'Labels'}</button>}
+            trigger={<button type="button" className={chip}><span className="max-w-48 truncate">{labelIds.length ? labelIds.map((id) => ws.labelById.get(id)?.name).join(', ') : desktop ? 'Labels (auto)' : 'Labels'}</span></button>}
           />
           <input type="date" value={dueDate ?? ''} onChange={(e) => setDue(e.target.value || null)} aria-label="Due date" className={`${chip} bg-transparent`} />
         </div>

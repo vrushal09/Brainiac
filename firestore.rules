@@ -236,7 +236,7 @@ service cloud.firestore {
       match /statuses/{statusId} {
         function validStatus(d) {
           return isStr(d.name, 1, 60)
-            && d.category in ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled']
+            && d.category in ['triage', 'backlog', 'unstarted', 'started', 'blocked', 'completed', 'canceled']
             && d.color is string && d.color.matches('^#[0-9a-fA-F]{6}$')
             && d.position is number && isStr(d.description, 0, 500);
         }
@@ -367,7 +367,7 @@ service cloud.firestore {
             && d.description is string && d.description.size() <= 100000
             && isStr(d.type, 1, 40)
             && d.statusId is string
-            && d.statusCategory in ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled']
+            && d.statusCategory in ['triage', 'backlog', 'unstarted', 'started', 'blocked', 'completed', 'canceled']
             && d.priority in [0, 1, 2, 3, 4]
             && isIdList(d.assigneeIds, 10)
             && isIdList(d.labelIds, 30)

@@ -17,7 +17,7 @@ import type { DocumentData } from '@yg/localdb/admin';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { FieldValue, type DocumentReference, type Transaction } from '@yg/localdb/admin';
 import {
-  agentActionSchema, agentBranchName, atLeast, agentBriefInputSchema, briefReadiness, canTransitionRun,
+  agentActionSchema, agentBranchName, blockedStatus, atLeast, agentBriefInputSchema, briefReadiness, canTransitionRun,
   DEVICE_TOKEN_PREFIX, isActiveRunStatus, isRole, MAX_AGENT_REPOS, MAX_DEVICES, MAX_RUN_ATTEMPTS, memberCanSeeTeam,
   previewUrlFor, prNumberFromUrl, rankDevices, renderAgentPrompt, RUN_CLAIM_LEASE_MS, runnerHeartbeatSchema,
   runnerReportSchema, statusTransitionPatch, STATUS_CATEGORIES, MAX_USER_PARALLEL, userParallelLimit,
@@ -405,7 +405,7 @@ async function cancelRun(actor: Actor, ws: string, runId: string) {
     const from = run.fromStatusId ? (await tx.get(db.doc(`${wsPath(ws)}/statuses/${run.fromStatusId}`))).data() : undefined;
     const category = STATUS_CATEGORIES.find((c) => c === from?.category);
     await finishRunTx(tx, ws, ref, run, { status: 'canceled', cancelRequestedAt: t }, t, `Agent run canceled.`);
-    if (issue?.statusCategory === 'started' && category && from?.teamId === issue.teamId) {
+    if ((issue?.statusCategory === 'started' || issue?.statusCategory === 'blocked') && category && from?.teamId === issue.teamId) {
       tx.update(taskRef, { statusId: run.fromStatusId!, ...statusTransitionPatch(issue, category, t), updatedAt: t, lastActorId: actor.uid, lastVia: 'web' });
     }
   });
@@ -487,21 +487,32 @@ export async function findBacklogStatus(tx: Transaction, ws: string, teamId: str
     .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
 }
 
+/** The team's Blocked status, added to teams that don't have one yet. Writes then: call after the other reads. */
+export async function findBlockedStatus(tx: Transaction, ws: string, teamId: string) {
+  const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', teamId).limit(100));
+  const found = statuses.docs.filter((s) => s.get('category') === 'blocked')
+    .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+  if (found) return found;
+  const id = `blocked-${teamId}`;
+  tx.set(db.doc(`${wsPath(ws)}/statuses/${id}`), blockedStatus(id, teamId));
+  return id;
+}
+
 /** Ends a run (failed/canceled) and frees the issue for a new one. Reads first: call before other writes. */
 async function finishRunTx(tx: Transaction, ws: string, ref: DocumentReference, run: AgentRun, patch: Partial<AgentRun> & { status: 'failed' | 'canceled' }, at: number, comment: string | null) {
   const briefRef = briefsCol(ws).doc(run.issueId);
   const brief = await tx.get(briefRef);
-  // A task the agent could not do goes back to the Backlog. One with an open pull request stays in review.
+  // A task the agent could not do is Blocked. One with an open pull request stays in review.
   const taskRef = issueRef(ws, run.issueId);
   let task: Issue | undefined;
-  let backlog: string | undefined;
+  let blocked: string | undefined;
   if (patch.status === 'failed' && run.pr?.state !== 'open') {
     task = (await tx.get(taskRef)).data() as Issue | undefined;
-    if (task && (task.statusCategory === 'started' || task.statusCategory === 'unstarted')) {
-      backlog = await findBacklogStatus(tx, ws, task.teamId);
+    if (task && ['backlog', 'unstarted', 'started'].includes(task.statusCategory)) {
+      blocked = await findBlockedStatus(tx, ws, task.teamId);
     }
   }
-  if (task && backlog) tx.update(taskRef, { statusId: backlog, ...statusTransitionPatch(task, 'backlog', at), updatedAt: at, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
+  if (task && blocked) tx.update(taskRef, { statusId: blocked, ...statusTransitionPatch(task, 'blocked', at), updatedAt: at, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
   tx.update(ref, { ...patch, waiting: false, pendingInput: false, updatedAt: at, finishedAt: at, leaseExpiresAt: null });
   if (brief.get('activeRunId') === run.id) tx.update(briefRef, { activeRunId: null });
   addEvent(tx, ref, { kind: patch.status === 'failed' ? 'error' : 'status', status: patch.status, message: patch.error ?? (patch.status === 'canceled' ? 'Canceled' : 'Failed') }, at);
@@ -727,6 +738,13 @@ async function record(d: DeviceActor, runId: string, raw: unknown): Promise<{ st
       return { status: 'failed' as const };
     }
     const t = now();
+    let resumed: string | undefined;
+    if (next === 'running' && run.status === 'starting' && issue?.statusCategory === 'blocked') {
+      const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', issue.teamId).limit(100));
+      resumed = statuses.docs.filter((s) => s.get('category') === 'started')
+        .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+    }
+    if (resumed && issue) tx.update(issueSnap.ref, { statusId: resumed, ...statusTransitionPatch(issue, 'started', t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
     const patch: Partial<AgentRun> & Record<string, unknown> = { updatedAt: t, status: next, ...(next === 'review' ? { waiting: false, retry: false } : {}) };
     if (next !== run.status) addEvent(tx, ref, { kind: 'status', status: next, message: next === 'running' ? 'Agent started working' : next === 'review' ? 'Ready for review' : next }, t);
     if (next === 'running' && !run.startedAt) { patch.startedAt = t; patch.leaseExpiresAt = null; }

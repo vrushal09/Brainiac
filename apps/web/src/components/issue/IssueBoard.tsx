@@ -144,7 +144,7 @@ export function IssueBoard({ groups, onCreate, manualOrder }: { groups: Group[];
       onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}
       onDragCancel={() => { setActive(null); setDrag(null); }}
     >
-      <div className={cn('flex h-full gap-3 overflow-x-auto p-3', active && 'cursor-grabbing select-none')}>
+      <div className={cn('relative flex h-full gap-3 overflow-x-auto overscroll-contain p-3', active && 'cursor-grabbing select-none')}>
         {groups.map((g) => (
           <Column key={g.key} group={g} ids={columns[g.key] ?? []} byId={byId} onCreate={onCreate} highlight={!!active && overKey === g.key} />
         ))}
@@ -175,7 +175,7 @@ function Column({ group, ids, byId, onCreate, highlight }: { group: Group; ids: 
         )}
       </header>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} className="flex min-h-16 flex-1 flex-col gap-1.5 overflow-y-auto px-2 pb-2">
+        <div ref={setNodeRef} className="relative flex min-h-16 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-contain px-2 pb-2">
           {issues.map((i) => <SortableCard key={i.id} issue={i} />)}
           {issues.length === 0 && (
             <div className={cn('flex h-16 items-center justify-center rounded-md border border-dashed border-border text-xs text-fg-subtle transition-colors', highlight && 'border-accent/50 text-accent-text')}>

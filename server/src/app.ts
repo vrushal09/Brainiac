@@ -14,6 +14,7 @@ import { allowedOrigins } from './api/auth.js';
 import { cloudConfig } from './cloud/config.js';
 import { browserSignIn } from './cloud/browser-signin.js';
 import { teamMode } from './cloud/team.js';
+import { addBlockedStatuses } from './services/workflow.js';
 import * as exported from './index.js';
 import { auth, owner, ownerToken } from './platform/auth.js';
 import { startSchedules, startTriggers, sweepExpired } from './platform/events.js';
@@ -53,6 +54,8 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
   // Scheduled jobs would run once on every member's PC, so team mode leaves them off.
   const stopSchedules = team ? () => {} : startSchedules(exported, db);
   sweepExpired(db);
+  // Team members can't edit workflows through sync, so there it is added when a task is first blocked.
+  if (!team) await addBlockedStatuses();
   const sweep = setInterval(() => sweepExpired(db), 3_600_000);
   sweep.unref();
   void syncFiles().catch((e: unknown) => console.error('ImageKit copy failed; it will be retried at the next start', e));

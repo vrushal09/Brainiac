@@ -18,7 +18,7 @@ import { LabelDot, StatusIcon } from '@/components/ui/icons';
 
 export const COLORS = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#2D72BD', '#38BDF8', '#EC4899', '#64748B'];
 const CATEGORY_LABEL: Record<StatusCategory, string> = {
-  triage: 'Triage', backlog: 'Backlog', unstarted: 'Unstarted', started: 'Started', completed: 'Completed', canceled: 'Canceled',
+  triage: 'Triage', backlog: 'Backlog', unstarted: 'Unstarted', started: 'Started', blocked: 'Blocked', completed: 'Completed', canceled: 'Canceled',
 };
 const TYPE_LABEL: Record<CustomFieldType, string> = { text: 'Text', number: 'Number', select: 'Select', date: 'Date', checkbox: 'Checkbox', url: 'Link' };
 

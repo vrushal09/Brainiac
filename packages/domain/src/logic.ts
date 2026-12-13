@@ -111,9 +111,15 @@ export const DEFAULT_STATUSES: Omit<WorkflowStatus, 'id' | 'teamId'>[] = [
   { name: 'Todo', category: 'unstarted', color: '#64748B', position: 2, description: '' },
   { name: 'In Progress', category: 'started', color: '#EAB308', position: 3, description: '' },
   { name: 'In Review', category: 'started', color: '#22C55E', position: 4, description: '' },
-  { name: 'Done', category: 'completed', color: '#2D72BD', position: 5, description: '' },
-  { name: 'Canceled', category: 'canceled', color: '#6B7280', position: 6, description: '' },
+  { name: 'Blocked', category: 'blocked', color: '#EF4444', position: 5, description: 'The agent could not do the task, or needs an answer' },
+  { name: 'Done', category: 'completed', color: '#2D72BD', position: 6, description: '' },
+  { name: 'Canceled', category: 'canceled', color: '#6B7280', position: 7, description: '' },
 ];
+
+/** The Blocked status for a team made before it existed: it sits between the in-progress and done states. */
+export const blockedStatus = (id: string, teamId: string): WorkflowStatus => ({
+  ...DEFAULT_STATUSES.find((s) => s.category === 'blocked')!, id, teamId, position: 4.5,
+});
 
 export const DEFAULT_LABELS = [
   { name: 'Bug', color: '#EF4444' },
@@ -127,8 +133,9 @@ export const CATEGORY_ORDER: Record<StatusCategory, number> = {
   backlog: 1,
   unstarted: 2,
   started: 3,
-  completed: 4,
-  canceled: 5,
+  blocked: 4,
+  completed: 5,
+  canceled: 6,
 };
 
 /** Timestamp side-effects of moving to a status category. */

@@ -10,7 +10,7 @@ import {
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, type Actor } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';
-import { addEvent, briefsCol, notify, runsCol, type DeviceActor } from './agents.js';
+import { AGENT_ACTOR_ID, addEvent, briefsCol, findBlockedStatus, notify, runsCol, type DeviceActor } from './agents.js';
 
 const messagesCol = (ws: string, runId: string) => runsCol(ws).doc(runId).collection('messages');
 
@@ -41,17 +41,14 @@ export async function sendMessage(actor: Actor, ws: string, runId: string, text:
       if (other && isActiveRunStatus(other.status)) throw new AppError('already-exists', 'Another agent run is working on this issue');
     }
     const t = now();
-    // Retrying takes the task out of the Backlog again.
+    // A reply takes a Blocked task back into progress (retrying also takes it out of the Backlog).
     const taskRef = db.doc(`workspaces/${ws}/issues/${run.issueId}`);
-    let task: Issue | undefined;
+    const task = (await tx.get(taskRef)).data() as Issue | undefined;
     let started: string | undefined;
-    if (retry) {
-      task = (await tx.get(taskRef)).data() as Issue | undefined;
-      if (task?.statusCategory === 'backlog') {
-        const statuses = await tx.get(db.collection(`workspaces/${ws}/statuses`).where('teamId', '==', task.teamId).limit(100));
-        started = statuses.docs.filter((s) => s.get('category') === 'started')
-          .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
-      }
+    if (task && (task.statusCategory === 'blocked' || (retry && task.statusCategory === 'backlog'))) {
+      const statuses = await tx.get(db.collection(`workspaces/${ws}/statuses`).where('teamId', '==', task.teamId).limit(100));
+      started = statuses.docs.filter((s) => s.get('category') === 'started')
+        .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
     }
     const message = messagesCol(ws, runId).doc();
     tx.create(message, { id: message.id, at: t, role: 'user', text, authorId: actor.uid, pending: true } satisfies RunMessage);
@@ -62,8 +59,8 @@ export async function sendMessage(actor: Actor, ws: string, runId: string, text:
     if (retry) {
       tx.set(briefsCol(ws).doc(run.issueId), { activeRunId: runId }, { merge: true });
       addEvent(tx, ref, { kind: 'status', status: 'running', message: 'Trying again after a reply' }, t);
-      if (task && started) tx.update(taskRef, { statusId: started, ...statusTransitionPatch(task, 'started', t), updatedAt: t, lastActorId: actor.uid, lastVia: 'web' });
     }
+    if (task && started) tx.update(taskRef, { statusId: started, ...statusTransitionPatch(task, 'started', t), updatedAt: t, lastActorId: actor.uid, lastVia: 'web' });
   });
   return { ok: true as const };
 }
@@ -83,12 +80,17 @@ export async function addMessages(device: DeviceActor, runId: string, raw: unkno
     const t = now();
     const count = run.messageCount ?? 0;
     const room = input.messages.slice(0, Math.max(0, MAX_RUN_MESSAGES - count));
+    const asked = input.waiting === true && !run.waiting && !run.pendingInput;
+    // An agent that cannot go on without an answer leaves its task Blocked until someone replies.
+    const taskRef = db.doc(`workspaces/${ws}/issues/${run.issueId}`);
+    const task = asked && run.pr?.state !== 'open' ? (await tx.get(taskRef)).data() as Issue | undefined : undefined;
+    const blocked = task && ['backlog', 'unstarted', 'started'].includes(task.statusCategory) ? await findBlockedStatus(tx, ws, task.teamId) : undefined;
+    if (task && blocked) tx.update(taskRef, { statusId: blocked, ...statusTransitionPatch(task, 'blocked', t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
     room.forEach((m, i) => {
       const ref = messagesCol(ws, runId).doc();
       // Milliseconds apart, so they read in the order the agent produced them.
       tx.create(ref, { id: ref.id, at: t + i, ...m } satisfies RunMessage);
     });
-    const asked = input.waiting === true && !run.waiting && !run.pendingInput;
     tx.update(runsCol(ws).doc(runId), {
       messageCount: count + room.length, updatedAt: t,
       ...(input.chat !== undefined ? { chat: input.chat } : {}),

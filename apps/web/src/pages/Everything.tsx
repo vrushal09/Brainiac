@@ -15,13 +15,14 @@ import { PriorityIcon, StatusIcon } from '@/components/ui/icons';
 /** Every workflow, whatever its custom state names, maps onto these shared columns. */
 const GROUPS: { category: StatusCategory; label: string }[] = [
   { category: 'started', label: 'In progress' },
+  { category: 'blocked', label: 'Blocked' },
   { category: 'unstarted', label: 'Todo' },
   { category: 'backlog', label: 'Backlog' },
   { category: 'completed', label: 'Done' },
   { category: 'canceled', label: 'Canceled' },
 ];
 const CATEGORY_COLOR: Record<StatusCategory, string> = {
-  triage: '#F97316', backlog: '#8B8D98', unstarted: '#8B8D98', started: '#EAB308', completed: '#2567B0', canceled: '#8B8D98',
+  triage: '#F97316', backlog: '#8B8D98', unstarted: '#8B8D98', started: '#EAB308', blocked: '#EF4444', completed: '#2567B0', canceled: '#8B8D98',
 };
 type Row = DashboardIssue & { ws: DashboardWorkspace };
 type Layout = 'list' | 'board';
