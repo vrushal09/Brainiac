@@ -279,7 +279,7 @@ describe('a task moved to In progress', () => {
   it('goes to the agent with its files, raises the pull request into the chosen branch and ends in Done once merged', async () => {
     const s = await setup([]);
     await connectGithub(s.ws, 'gho_test');
-    await act(member, { action: 'setProjectCode', workspaceId: s.ws, teamId: s.teamId, repoUrl: 'https://github.com/acme/web', defaultBranch: 'main' });
+    await act(member, { action: 'setProjectCode', workspaceId: s.ws, teamId: s.teamId, repoUrl: 'https://github.com/acme/web', defaultBranch: 'release' });
     expect(await act(member, { action: 'repoBranches', workspaceId: s.ws, repoUrl: 'https://github.com/acme/web' })).toMatchObject({ branches: ['main', 'release'] });
 
     // A short title and no description: moving it is enough, there is no checklist to fill in first.
@@ -287,7 +287,7 @@ describe('a task moved to In progress', () => {
     await bucket.file(`workspaces/${s.ws}/issues/${issue.id}/attachments/a1/shot.png`).save(Buffer.from('png'));
     await s.root.collection('issues').doc(issue.id).collection('attachments').doc('a1').set({ state: 'ready', fileName: 'shot.png' });
 
-    await act(member, { action: 'startTask', workspaceId: s.ws, issueId: issue.id, baseBranch: 'release', agent: 'claude' });
+    await act(member, { action: 'startTask', workspaceId: s.ws, issueId: issue.id });
     await beat(s.token);
     const claim = await runner<ClaimedRun>(s.token, 'claim');
     expect(claim.run).toMatchObject({ baseBranch: 'release', autoPr: true });
@@ -309,5 +309,18 @@ describe('a task moved to In progress', () => {
     const comments = (await s.root.collection('issues').doc(issue.id).collection('comments').get()).docs.map((d) => d.get('body') as string).join('\n');
     expect(comments).toContain('**Ready for review**');
     expect(comments).toMatch(/\*\*Done\*\*[\s\S]*Fixed the redirect\./);
+  });
+
+  it('goes back to where it was when the run is canceled', async () => {
+    const s = await setup();
+    const statuses = (await s.root.collection('statuses').get()).docs;
+    const named = (name: string) => statuses.find((d) => d.get('name') === name)!.id;
+    const issue = await createIssue(member, s.ws, { teamId: s.teamId, title: 'Stop this one', assigneeIds: [member.uid] });
+    const task = s.root.collection('issues').doc(issue.id);
+    const before = (await task.get()).get('statusId') as string;
+    await task.update({ statusId: named('In Progress'), statusCategory: 'started' });
+    const run = await act<AgentRun>(member, { action: 'startTask', workspaceId: s.ws, issueId: issue.id, fromStatusId: before });
+    await act(member, { action: 'cancelRun', workspaceId: s.ws, runId: run.id });
+    expect((await task.get()).get('statusId')).toBe(before);
   });
 });

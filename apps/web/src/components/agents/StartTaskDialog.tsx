@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { AGENT_KINDS, AGENT_LABEL, projectRepo, type AgentKind, type Device, type Issue } from '@yg/domain';
+import { AGENT_LABEL, projectRepo, type Device, type Issue } from '@yg/domain';
 import { collection, doc, getDocs, limit, query } from '@yg/localdb/client';
 import { agentCall, useAgentRepos } from '@/data/agents';
+import { updateIssue } from '@/data/issues';
 import { useLiveDoc } from '@/hooks/useLive';
 import { useWorkspace } from '@/data/workspace';
 import { errorMessage } from '@/lib/api';
@@ -11,8 +13,7 @@ import { db } from '@/lib/local';
 import { useStartTask } from '@/stores/start-task';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Field, inputCls, Spinner } from '@/components/ui/misc';
-import { CodeSource } from './CodeSource';
+import { Spinner } from '@/components/ui/misc';
 
 /** Makes this PC able to take tasks: nothing to do when it already does. */
 async function connectThisPc(workspaceId: string, uid: string) {
@@ -27,39 +28,37 @@ async function connectThisPc(workspaceId: string, uid: string) {
 }
 
 export function StartTaskDialog() {
-  const issueId = useStartTask((s) => s.issueId);
-  return issueId ? <Start key={issueId} issueId={issueId} /> : null;
+  const task = useStartTask((s) => s.task);
+  return task ? <Start key={task.issueId} {...task} /> : null;
 }
 
-function Start({ issueId }: { issueId: string }) {
+/** One question: start or not. What the agent uses is set once, in the project's settings. */
+function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: string }) {
   const ws = useWorkspace();
+  const navigate = useNavigate();
   const close = useStartTask((s) => s.close);
   const issue = useLiveDoc<Issue>(doc(db, `workspaces/${ws.workspace.id}/issues/${issueId}`), (id, d) => ({ ...(d as unknown as Issue), id }), [ws.workspace.id, issueId]);
   const repos = useAgentRepos(ws);
-  const repo = issue.data ? projectRepo(repos.data, issue.data.teamId) : null;
-  const [branches, setBranches] = useState<string[] | null>(null);
-  const [base, setBase] = useState('');
-  const [agent, setAgent] = useState<AgentKind>('claude');
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const workspaceId = ws.workspace.id;
+  const repo = issue.data ? projectRepo(repos.data, issue.data.teamId) : null;
+  const loading = !issue.data || repos.loading;
 
-  useEffect(() => {
-    setBranches(null);
-    setProblem(null);
-    if (!repo) return;
-    let live = true;
-    agentCall<{ branches: string[]; default: string }>({ action: 'repoBranches', workspaceId, repoUrl: repo.repoUrl })
-      .then((r) => { if (live) { setBranches(r.branches); setBase(r.branches.includes(repo.defaultBranch) ? repo.defaultBranch : r.default); } })
-      .catch((e: unknown) => { if (live) setProblem(errorMessage(e)); });
-    return () => { live = false; };
-  }, [repo?.repoUrl, repo?.defaultBranch, workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  /** Saying no puts the task back where it was. */
+  const cancel = () => {
+    close();
+    if (issue.data) void updateIssue(ws, issue.data, { statusId: fromStatusId }).catch((e: unknown) => toast.error(errorMessage(e)));
+  };
+  const setUp = () => {
+    const teamId = issue.data!.teamId;
+    cancel();
+    void navigate(`/${workspaceId}/team/${teamId}/settings`);
+  };
   const start = async () => {
     setBusy(true);
     try {
       await connectThisPc(workspaceId, ws.me.userId);
-      await agentCall({ action: 'startTask', workspaceId, issueId, baseBranch: base, agent });
+      await agentCall({ action: 'startTask', workspaceId, issueId, fromStatusId });
       toast.success('The agent is on it');
       close();
     } catch (e) {
@@ -69,30 +68,21 @@ function Start({ issueId }: { issueId: string }) {
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && close()} title="Start the agent on this task?">
+    <Dialog open onOpenChange={(o) => !o && !busy && cancel()} title="Start agent?" className="w-[min(420px,calc(100vw-24px))]">
       <div className="space-y-4 p-4">
-        {!issue.data || repos.loading ? <Spinner /> : (
+        {loading ? <Spinner /> : (
           <>
-            <p className="text-sm font-medium">{issue.data.identifier} · {issue.data.title}</p>
-            <CodeSource teamId={issue.data.teamId} />
-            {problem && <p role="alert" className="text-sm text-danger">{problem}</p>}
-            {repo && !problem && (branches === null ? <Spinner /> : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Merge into" hint="The agent starts from this branch, and the pull request goes back into it.">
-                  <select className={inputCls} value={base} onChange={(e) => setBase(e.target.value)}>
-                    {branches.map((b) => <option key={b} value={b}>{b}</option>)}
-                  </select>
-                </Field>
-                <Field label="Agent">
-                  <select className={inputCls} value={agent} onChange={(e) => setAgent(e.target.value as AgentKind)}>
-                    {AGENT_KINDS.map((k) => <option key={k} value={k}>{AGENT_LABEL[k]}</option>)}
-                  </select>
-                </Field>
-              </div>
-            ))}
+            <div className="space-y-1">
+              <p className="line-clamp-2 text-sm">{issue.data!.title}</p>
+              <p className="text-xs text-fg-subtle">
+                {repo ? `${repo.repoUrl.replace('https://github.com/', '')} → ${repo.defaultBranch} · ${AGENT_LABEL[repo.agent ?? 'claude']}` : 'Set up the agent for this project first.'}
+              </p>
+            </div>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={close}>Not now</Button>
-              <Button variant="primary" disabled={!base || !branches || busy} onClick={() => void start()}>{busy ? 'Starting…' : 'Start agent'}</Button>
+              <Button variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
+              {repo
+                ? <Button variant="primary" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : 'Start'}</Button>
+                : <Button variant="primary" onClick={setUp}>Set up</Button>}
             </div>
           </>
         )}

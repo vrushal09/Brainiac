@@ -1,67 +1,97 @@
 import { useEffect, useState } from 'react';
+import { FolderOpen, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { projectRepo, type AgentRepo } from '@yg/domain';
+import { AGENT_KINDS, AGENT_LABEL, projectRepo, type AgentKind, type AgentRepo } from '@yg/domain';
 import { agentCall, useAgentRepos } from '@/data/agents';
 import { useWorkspace } from '@/data/workspace';
 import { api, errorMessage } from '@/lib/api';
 import { desktop } from '@/lib/desktop';
 import { Button } from '@/components/ui/Button';
-import { inputCls } from '@/components/ui/misc';
+import { Field, inputCls } from '@/components/ui/misc';
 
 interface GithubRepo { url: string; fullName: string; defaultBranch: string }
+interface Code { repoUrl: string; defaultBranch: string; agent: AgentKind }
+const short = (url: string) => url.replace('https://github.com/', '');
 
-/** Where a project's code is: a GitHub repository, and optionally the folder holding its checkout on this PC. */
+/** A project's agent settings: its repository, folder on this PC, branch to merge into and agent. Saved on change. */
 export function CodeSource({ teamId }: { teamId: string }) {
   const ws = useWorkspace();
   const repos = useAgentRepos(ws);
   const current: AgentRepo | null = projectRepo(repos.data, teamId);
   const [folder, setFolder] = useState<string | null>(null);
-  const [github, setGithub] = useState<GithubRepo[] | null>(null);
+  const [github, setGithub] = useState<GithubRepo[]>([]);
+  const [branches, setBranches] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const admin = ws.can('agents.manage');
+  const workspaceId = ws.workspace.id;
+  const repoUrl = current?.repoUrl;
 
   useEffect(() => {
     setFolder(null);
-    if (desktop && current) void desktop.codeFolder(current.repoUrl).then(setFolder);
-  }, [current?.repoUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+    setBranches([]);
+    if (!repoUrl) return;
+    let live = true;
+    void desktop?.codeFolder(repoUrl).then((f) => { if (live) setFolder(f); });
+    agentCall<{ branches: string[] }>({ action: 'repoBranches', workspaceId, repoUrl })
+      .then((r) => { if (live) setBranches(r.branches); })
+      .catch((e: unknown) => toast.error(errorMessage(e)));
+    return () => { live = false; };
+  }, [repoUrl, workspaceId]);
 
+  const admin = ws.can('agents.manage');
   useEffect(() => {
     if (!admin) return;
-    api.github({ action: 'repos', workspaceId: ws.workspace.id }).then((r) => setGithub(r as GithubRepo[])).catch(() => setGithub([]));
-  }, [admin, ws.workspace.id]);
+    api.github({ action: 'repos', workspaceId }).then((r) => setGithub(r as GithubRepo[])).catch(() => setGithub([]));
+  }, [admin, workspaceId]);
 
-  const choose = async (repoUrl: string, defaultBranch: string) => {
-    await agentCall({ action: 'setProjectCode', workspaceId: ws.workspace.id, teamId, repoUrl, defaultBranch });
-  };
-  const act = async (work: () => Promise<void>) => {
+  const save = (code: Code) => agentCall({ action: 'setProjectCode', workspaceId, teamId, ...code });
+  const change = (next: Partial<Code>) => current && act(() => save({ repoUrl: current.repoUrl, defaultBranch: current.defaultBranch, agent: current.agent ?? 'claude', ...next }));
+  const act = async (work: () => Promise<unknown>) => {
     setBusy(true);
     try { await work(); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
   const pickFolder = () => act(async () => {
     const picked = await desktop!.pickCodeFolder();
     if (!picked) return;
-    const branches = await agentCall<{ default: string }>({ action: 'repoBranches', workspaceId: ws.workspace.id, repoUrl: picked.repoUrl });
-    await choose(picked.repoUrl, branches.default);
+    const found = await agentCall<{ default: string }>({ action: 'repoBranches', workspaceId, repoUrl: picked.repoUrl });
+    const same = current?.repoUrl.toLowerCase() === picked.repoUrl.toLowerCase();
+    await save({ repoUrl: picked.repoUrl, defaultBranch: same ? current.defaultBranch : found.default, agent: current?.agent ?? 'claude' });
     setFolder(picked.folder);
   });
 
   return (
-    <div className="space-y-2 text-sm">
-      <p className="text-fg-muted">
-        {current ? <>Code: <span className="font-medium text-fg">{current.repoUrl.replace('https://github.com/', '')}</span></> : 'No code chosen yet.'}
-        {current && <span className="block text-xs">{folder ? `Folder on this PC: ${folder}` : 'The agent keeps its own clone on this PC.'}</span>}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {admin && !!github?.length && (
-          <select aria-label="GitHub repository" className={`${inputCls} w-64`} value="" disabled={busy}
-            onChange={(e) => { const r = github.find((x) => x.url === e.target.value); if (r) void act(() => choose(r.url, r.defaultBranch)); }}>
-            <option value="">{current ? 'Change repository…' : 'Choose a GitHub repository…'}</option>
-            {github.map((r) => <option key={r.url} value={r.url}>{r.fullName}</option>)}
-          </select>
-        )}
-        {desktop && <Button size="sm" type="button" disabled={busy} onClick={() => void pickFolder()}>Choose folder on this PC…</Button>}
-        {folder && current && <Button size="sm" type="button" variant="ghost" disabled={busy} onClick={() => void act(async () => { await desktop!.forgetCodeFolder(current.repoUrl); setFolder(null); })}>Stop using folder</Button>}
-      </div>
+    <div className="space-y-3">
+      <Field label="Repository">
+        <select className={inputCls} value={repoUrl ?? ''} disabled={busy || !admin}
+          onChange={(e) => { const r = github.find((x) => x.url === e.target.value); if (r) void act(() => save({ repoUrl: r.url, defaultBranch: r.defaultBranch, agent: current?.agent ?? 'claude' })); }}>
+          {!repoUrl && <option value="">Choose…</option>}
+          {repoUrl && !github.some((r) => r.url === repoUrl) && <option value={repoUrl}>{short(repoUrl)}</option>}
+          {github.map((r) => <option key={r.url} value={r.url}>{r.fullName}</option>)}
+        </select>
+      </Field>
+      {desktop && (
+        <div className="flex items-center gap-2">
+          <Button size="sm" type="button" disabled={busy} onClick={() => void pickFolder()}><FolderOpen size={14} />{folder ?? 'Use a local folder'}</Button>
+          {folder && repoUrl && (
+            <Button size="icon" type="button" variant="ghost" disabled={busy} aria-label="Stop using this folder" title="Stop using this folder"
+              onClick={() => void act(async () => { await desktop!.forgetCodeFolder(repoUrl); setFolder(null); })}><X size={14} /></Button>
+          )}
+        </div>
+      )}
+      {current && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Merge into">
+            <select className={inputCls} value={current.defaultBranch} disabled={busy} onChange={(e) => void change({ defaultBranch: e.target.value })}>
+              {!branches.includes(current.defaultBranch) && <option value={current.defaultBranch}>{current.defaultBranch}</option>}
+              {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+          </Field>
+          <Field label="Agent">
+            <select className={inputCls} value={current.agent ?? 'claude'} disabled={busy} onChange={(e) => void change({ agent: e.target.value as AgentKind })}>
+              {AGENT_KINDS.map((k) => <option key={k} value={k}>{AGENT_LABEL[k]}</option>)}
+            </select>
+          </Field>
+        </div>
+      )}
     </div>
   );
 }

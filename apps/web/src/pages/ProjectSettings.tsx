@@ -51,9 +51,8 @@ function Settings({ project }: { project: Team }) {
             {manage && <div className="flex justify-end"><Button type="submit" variant="primary" disabled={!name.trim() || unchanged}>Save</Button></div>}
           </form>
           {ws.can('agents.run') && (
-            <section className="space-y-2">
-              <h2 className="font-semibold">Code</h2>
-              <p className="text-sm text-fg-muted">Where the agent works when a task of this project moves to In progress.</p>
+            <section className="space-y-3">
+              <h2 className="font-semibold">Agent</h2>
               <CodeSource teamId={project.id} />
             </section>
           )}

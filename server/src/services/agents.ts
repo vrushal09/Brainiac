@@ -286,6 +286,7 @@ export interface DispatchOptions {
   followUp?: { kind: FollowUpKind; previous: AgentRun; baseBranch: string };
   /** vBot raises the pull request itself when the agent finishes. */
   autoPr?: boolean;
+  fromStatusId?: string | null;
   /** A brief being written in this same transaction. A task someone moved to In progress needs no checklist. */
   brief?: DocumentData;
 }
@@ -360,6 +361,7 @@ export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, is
     branch, baseBranch, status: 'queued', attempt: 1, prUrl: previous?.prUrl ?? null, previewUrl: null, summary: null, error: null,
     externalId: null, externalUrl: null, via: opts.via, createdAt: t, updatedAt: t, claimedAt: null, startedAt: null,
     finishedAt: null, leaseExpiresAt: null, cancelRequestedAt: null, autoPr: opts.autoPr ?? previous?.autoPr ?? false,
+    fromStatusId: opts.fromStatusId ?? null,
   };
   const target = pinned ? candidates[0]!.name : candidates.length === 1 ? candidates[0]!.name : `the first free of ${candidates.length} devices`;
   return {
@@ -397,7 +399,15 @@ async function cancelRun(actor: Actor, ws: string, runId: string) {
     assertCanSeeTeam(ctx, run.teamId, run.teamPrivate);
     if (run.status === 'canceled' || run.status === 'failed') return;
     const t = now();
+    // The task goes back to where it was, unless someone has moved it on since.
+    const taskRef = issueRef(ws, run.issueId);
+    const issue = (await tx.get(taskRef)).data() as Issue | undefined;
+    const from = run.fromStatusId ? (await tx.get(db.doc(`${wsPath(ws)}/statuses/${run.fromStatusId}`))).data() : undefined;
+    const category = STATUS_CATEGORIES.find((c) => c === from?.category);
     await finishRunTx(tx, ws, ref, run, { status: 'canceled', cancelRequestedAt: t }, t, `Agent run canceled.`);
+    if (issue?.statusCategory === 'started' && category && from?.teamId === issue.teamId) {
+      tx.update(taskRef, { statusId: run.fromStatusId!, ...statusTransitionPatch(issue, category, t), updatedAt: t, lastActorId: actor.uid, lastVia: 'web' });
+    }
   });
   await audit(ws, actor, 'agent_run.canceled', 'agentRun', runId);
   return { ok: true as const };

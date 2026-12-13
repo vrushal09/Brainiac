@@ -20,7 +20,7 @@ function slugOf(repoUrl: string) {
 }
 
 /** The repository a project's tasks are worked on in. */
-export async function setProjectCode(actor: Actor, ws: string, input: { teamId: string; repoUrl: string; defaultBranch: string }) {
+export async function setProjectCode(actor: Actor, ws: string, input: { teamId: string; repoUrl: string; defaultBranch: string; agent: AgentKind }) {
   const ctx = await authorize(actor, ws, 'agents.run');
   const team = await db.doc(`workspaces/${ws}/teams/${input.teamId}`).get();
   if (!team.exists) throw new AppError('not-found', 'Project not found');
@@ -34,9 +34,9 @@ export async function setProjectCode(actor: Actor, ws: string, input: { teamId: 
   // A repository for every project stays that way unless this project has to move off another one.
   const teamIds = found && !found.teamIds.length && !others.length ? [] : [...new Set([...(found?.teamIds ?? []), input.teamId])];
   const ref = found ? reposCol(ws).doc(found.id) : reposCol(ws).doc();
-  if (found) batch.update(ref, { teamIds, defaultBranch: input.defaultBranch, updatedAt: t });
+  if (found) batch.update(ref, { teamIds, defaultBranch: input.defaultBranch, agent: input.agent, updatedAt: t });
   else {
-    const fields = agentRepoInputSchema.parse({ name: slug.split('/')[1]!, repoUrl: `https://github.com/${slug}`, defaultBranch: input.defaultBranch, teamIds });
+    const fields = agentRepoInputSchema.parse({ name: slug.split('/')[1]!, repoUrl: `https://github.com/${slug}`, defaultBranch: input.defaultBranch, agent: input.agent, teamIds });
     batch.create(ref, { id: ref.id, ...fields, createdBy: actor.uid, createdAt: t, updatedAt: t });
   }
   await batch.commit();
@@ -54,8 +54,8 @@ export async function listRepoBranches(actor: Actor, ws: string, repoUrl: string
   return { branches, default: repo.data?.default_branch ?? branches[0] ?? 'main' };
 }
 
-/** Starts the agent on the caller's PC. When it finishes, vBot raises the pull request into `baseBranch`. */
-export async function startTask(actor: Actor, ws: string, input: { issueId: string; baseBranch: string; agent: AgentKind }) {
+/** Starts the project's agent on the caller's PC. When it finishes, vBot raises the pull request. */
+export async function startTask(actor: Actor, ws: string, input: { issueId: string; fromStatusId?: string | null }) {
   const ctx = await authorize(actor, ws, 'agents.run');
   const mine = (await devicesCol(ws).where('createdBy', '==', actor.uid).limit(10).get()).docs.find((d) => d.get('adapter') === 'command');
   if (!mine) throw new AppError('failed-precondition', 'Connect this PC first: open the task in the vBot desktop app');
@@ -75,10 +75,10 @@ export async function startTask(actor: Actor, ws: string, input: { issueId: stri
       issueId: issue.id, teamId: issue.teamId, teamPrivate: issue.teamPrivate !== false,
       goal: (old.goal as string | undefined)?.trim() || draft.goal || issue.title,
       acceptanceCriteria: (old.acceptanceCriteria as string[] | undefined)?.length ? (old.acceptanceCriteria as string[]) : draft.acceptanceCriteria,
-      repoId: repo.id, repoQuestion: null, agent: input.agent, baseBranch: input.baseBranch, runAsUserId: actor.uid,
+      repoId: repo.id, repoQuestion: null, agent: repo.agent ?? 'claude', baseBranch: repo.defaultBranch, runAsUserId: actor.uid,
       updatedAt: now(), updatedBy: actor.uid,
     };
-    const plan = await prepareDispatch(tx, ctx, issue, { via: 'web', requestedBy: actor.uid, deviceId: mine.id, autoPr: true, brief: { ...old, ...brief } });
+    const plan = await prepareDispatch(tx, ctx, issue, { via: 'web', requestedBy: actor.uid, deviceId: mine.id, autoPr: true, fromStatusId: input.fromStatusId ?? null, brief: { ...old, ...brief } });
     tx.set(briefRef, brief, { merge: true });
     plan.write();
     return plan.run;

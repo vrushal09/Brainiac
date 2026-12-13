@@ -173,6 +173,8 @@ export const agentRepoInputSchema = z.strictObject({
   previewUrlTemplate: previewTemplate.default(''),
   /** Move the issue to this status (by name, in the issue's team) when the PR is ready. Empty = don't move. */
   reviewStatusName: z.string().trim().max(40).default('In Review'),
+  /** Which agent takes a task moved to In progress. */
+  agent: z.enum(AGENT_KINDS).default('claude'),
 });
 export const agentRepoUpdateSchema = agentRepoInputSchema.partial()
   .refine((input) => Object.keys(input).length > 0, 'Supply at least one field to update');
@@ -408,6 +410,8 @@ export interface AgentRun {
   status: AgentRunStatus;
   /** Raise the pull request by itself when the agent finishes. */
   autoPr?: boolean;
+  /** The status the task had before it was started: cancelling puts it back. */
+  fromStatusId?: string | null;
   attempt: number;
   prUrl: string | null;
   /** The pull request vBot raised or is following. */
@@ -557,9 +561,9 @@ export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('followUpRun'), workspaceId: idSchema, runId: idSchema, kind: z.enum(FOLLOW_UP_KINDS), base: branchName.optional() }),
   z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX) }),
   z.strictObject({ action: z.literal('setAutoStart'), workspaceId: idSchema, mode: z.enum(AUTO_START_MODES), agent: z.enum(AGENT_KINDS) }),
-  z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName }),
+  z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName, agent: z.enum(AGENT_KINDS).default('claude') }),
   z.strictObject({ action: z.literal('repoBranches'), workspaceId: idSchema, repoUrl: httpsUrl }),
-  z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, baseBranch: branchName, agent: z.enum(AGENT_KINDS) }),
+  z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, fromStatusId: idSchema.nullable().optional() }),
 ]);
 
 /** The repository a project's tasks use: the one chosen for it last, else one that is for every project. */
