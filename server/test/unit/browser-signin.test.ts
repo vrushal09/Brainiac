@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { browserSignIn, SignInError } from '../../src/cloud/browser-signin.js';
 import type { Team } from '../../src/cloud/team.js';
 
-const config = { web: { apiKey: 'k', authDomain: 'd', projectId: 'demo-x', appId: 'a' }, serviceAccount: null };
+const config = { web: { apiKey: 'k', authDomain: 'd', projectId: 'demo-x', appId: 'a' } };
 const team = {
   signIn: async (idToken: string) => {
     if (idToken !== 'good') throw new SignInError('Sign in with a verified Google account.');

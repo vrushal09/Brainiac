@@ -10,8 +10,6 @@ import { addComment, addRelation, createIssue, updateIssue } from '../../server/
 import { firestoreFiles } from '../../server/src/cloud/firestore-files.js';
 import { bucket, setTeamFiles } from '../../server/src/platform/storage.js';
 import { createAttachmentUpload } from '../../server/src/services/attachments.js';
-import { initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
 import { migrate } from '../../server/src/cloud/migrate.js';
 import { teamInvites } from '../../server/src/cloud/team-invites.js';
 import { createInvite } from '../../server/src/services/workspaces.js';
@@ -176,26 +174,33 @@ describe('two people, each with their own app', () => {
     expect(noah.engine.get(`workspaces/${ws}/projects/p`)?.data.memberIds).toContain('noah');
   });
 
-  it('moves single-owner data to the owner’s account without overwriting', async () => {
+  it('moves a PC’s data to its owner’s account with their own sign-in, without overwriting', async () => {
     const owner = { uid: 'owen', email: 'owen@example.test', displayName: 'Owen' };
+    const issue = (n: number) => ({ path: `workspaces/old/issues/i${n}`, data: { id: `i${n}`, title: 'About local-owner', creatorId: 'local-owner', assigneeIds: ['local-owner'], teamId: 't', teamPrivate: false, createdAt: 1 } });
     const docs = [
       { path: 'workspaces/old', data: { id: 'old', name: 'Old work', ownerId: 'local-owner', createdAt: 1 } },
-      { path: 'workspaces/old/members/local-owner', data: { userId: 'local-owner', role: 'owner', teamIds: [], deactivated: false, email: 'owner@localhost' } },
-      { path: 'workspaces/old/issues/i', data: { id: 'i', title: 'About local-owner', creatorId: 'local-owner', assigneeIds: ['local-owner'], teamId: 't', teamPrivate: false, createdAt: 1 } },
+      { path: 'workspaces/old/members/local-owner', data: { userId: 'local-owner', role: 'owner', teamIds: [], deactivated: false, email: 'owner@localhost', extra: true } },
+      { path: 'workspaces/old/teams/t', data: { id: 't', name: 'T', key: 'T', private: false, issueCounter: 25 } },
+      ...Array.from({ length: 25 }, (_, n) => issue(n)),
+      { path: 'workspaces/old/issues/i0/comments/c', data: { id: 'c', issueId: 'i0', authorId: 'yg-agent', body: 'done', createdAt: 1 } },
       { path: 'users/local-owner/memberships/old', data: { workspaceId: 'old', role: 'owner', name: 'Old work' } },
+      { path: 'users/local-owner/notifications/n', data: { workspaceId: 'old', title: 'Old news', actorId: 'yg-agent', createdAt: 1, readAt: 5, archivedAt: null } },
       { path: 'workspaces/old/apiTokens/x', data: { userId: 'local-owner' } },
     ];
     const bytes = Buffer.from('hello');
-    const meta = { name: 'workspaces/old/issues/i/attachments/a/a.txt', generation: '1', size: bytes.length };
-    const firestore = getFirestore(initializeApp({ projectId: PROJECT }, 'migrate'));
-    const result = await migrate({ firestore, owner, docs, files: [{ meta, read: async () => bytes }] });
-    expect(result).toMatchObject({ documents: 4, files: 1, skipped: [], failed: [] });
+    const meta = { name: 'workspaces/old/issues/i0/attachments/a/a.txt', generation: '1', size: bytes.length };
+    const rest = firestoreRest(PROJECT, token('owen'));
+    const input = { rest, owner, docs, files: [{ meta, read: async () => bytes }] };
+    expect(await migrate(input)).toEqual({ documents: 31, files: 1, skipped: [] });
 
     const owen = app('owen', new Engine(':memory:'));
     await owen.sync();
-    const issue = owen.engine.get('workspaces/old/issues/i')!.data;
-    expect(issue).toMatchObject({ creatorId: 'owen', assigneeIds: ['owen'], title: 'About local-owner' });
-    expect((await firestoreFiles(firestoreRest(PROJECT, token('owen')), 'owen').get(meta.name))!.equals(bytes)).toBe(true);
-    expect((await migrate({ firestore, owner, docs, files: [] })).skipped).toEqual(['old']);
+    expect(owen.engine.get('workspaces/old/issues/i24')!.data).toMatchObject({ creatorId: 'owen', assigneeIds: ['owen'], title: 'About local-owner' });
+    expect(owen.engine.get('workspaces/old')!.data.importing).toBeUndefined();
+    expect((await firestoreFiles(rest, 'owen').get(meta.name))!.equals(bytes)).toBe(true);
+    // Run again, or by someone else: nothing is written, and the free writing is over.
+    expect((await migrate(input)).skipped).toEqual(['old']);
+    expect((await migrate({ ...input, rest: firestoreRest(PROJECT, token('eve')), owner: { ...owner, uid: 'eve' } })).skipped).toEqual(['old']);
+    await expect(rest.put('workspaces/old/issues/i1/comments/forged', { authorId: 'someone' })).rejects.toThrow(/403/);
   });
 });

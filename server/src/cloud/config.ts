@@ -1,36 +1,35 @@
 /**
- * The optional cloud services, read from env files: `.demo.env` or `.env` in the checkout, or `.env` in the data
- * folder (the installed app). Without them vBot keeps everything on this PC. Placeholders count as not set.
+ * The cloud services. The Firebase web settings are built in; `.demo.env` or `.env` in the checkout, or `.env` in the
+ * data folder, can name another project or add ImageKit. Placeholders count as not set.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { dataDir } from '@yg/localdb/admin';
 
 export interface CloudConfig {
   firebase: {
     web: { apiKey: string; authDomain: string; projectId: string; appId: string };
-    /** Only on the owner's PC: used once, to move the data already there to their account. */
-    serviceAccount: { project_id: string; client_email: string; private_key: string } | null;
   } | null;
   imagekit: { publicKey: string; privateKey: string; urlEndpoint: string } | null;
 }
 
+/** vBot's own Firebase project. These identify it to Google; they are not secrets (the rules are what protect data). */
+const BUILT_IN = {
+  web: {
+    apiKey: 'AIzaSyBEGXZTmhZBr-Y4KH05MkkY2KGCZWvPZqQ',
+    authDomain: 'datacomb-test-01.firebaseapp.com',
+    projectId: 'datacomb-test-01',
+    appId: '1:72480026728:web:5fba0c85b58722134a0bdd',
+  },
+};
+
 const set = (v: string | undefined) => (v && !/replace[_-]?me|your[_-]/i.test(v) ? v.trim() : undefined);
 
-export function parseCloudConfig(env: Record<string, string | undefined>, baseDir: string, warn: (m: string) => void = console.warn): CloudConfig {
+export function parseCloudConfig(env: Record<string, string | undefined>): CloudConfig {
   let firebase: CloudConfig['firebase'] = null;
-  const [apiKey, authDomain, projectId, appId, account] = ['FIREBASE_API_KEY', 'FIREBASE_AUTH_DOMAIN', 'FIREBASE_PROJECT_ID', 'FIREBASE_APP_ID', 'FIREBASE_SERVICE_ACCOUNT'].map((k) => set(env[k]));
-  if (apiKey && authDomain && projectId && appId) {
-    firebase = { web: { apiKey, authDomain, projectId, appId }, serviceAccount: null };
-    const file = account && (isAbsolute(account) ? account : resolve(baseDir, account));
-    if (file && !existsSync(file)) warn('FIREBASE_SERVICE_ACCOUNT does not point to a file, so data already on this PC is not moved.');
-    else if (file) {
-      const serviceAccount = JSON.parse(readFileSync(file, 'utf8')) as NonNullable<NonNullable<CloudConfig['firebase']>['serviceAccount']>;
-      if (serviceAccount.project_id !== projectId) throw new Error(`The service account key is for “${serviceAccount.project_id}”, not FIREBASE_PROJECT_ID “${projectId}”`);
-      firebase.serviceAccount = serviceAccount;
-    }
-  }
+  const [apiKey, authDomain, projectId, appId] = ['FIREBASE_API_KEY', 'FIREBASE_AUTH_DOMAIN', 'FIREBASE_PROJECT_ID', 'FIREBASE_APP_ID'].map((k) => set(env[k]));
+  if (apiKey && authDomain && projectId && appId) firebase = { web: { apiKey, authDomain, projectId, appId } };
   const [publicKey, privateKey, urlEndpoint] = ['IMAGEKIT_PUBLIC_KEY', 'IMAGEKIT_PRIVATE_KEY', 'IMAGEKIT_URL_ENDPOINT'].map((k) => set(env[k]));
   const imagekit = publicKey && privateKey && urlEndpoint ? { publicKey, privateKey, urlEndpoint: urlEndpoint.replace(/\/*$/, '/') } : null;
   return { firebase, imagekit };
@@ -48,12 +47,15 @@ export function cloudConfig(): CloudConfig {
     roots.push(dir);
     if (dirname(dir) === dir) break;
   }
+  let env: Record<string, string | undefined> = process.env;
   for (const root of roots) {
     const file = ['.env', '.demo.env'].map((n) => join(root, n)).find((f) => existsSync(f));
     if (!file) continue;
-    const env = parseEnv(readFileSync(file, 'utf8')) as Record<string, string>;
-    if (!Object.keys(env).some((k) => /^(FIREBASE|IMAGEKIT)_/.test(k))) continue;
-    return (loaded = parseCloudConfig({ ...env, ...process.env }, root));
+    const found = parseEnv(readFileSync(file, 'utf8')) as Record<string, string>;
+    if (!Object.keys(found).some((k) => /^(FIREBASE|IMAGEKIT)_/.test(k))) continue;
+    env = { ...found, ...process.env };
+    break;
   }
-  return (loaded = parseCloudConfig(process.env, process.cwd()));
+  const config = parseCloudConfig(env);
+  return (loaded = { ...config, firebase: config.firebase ?? BUILT_IN });
 }

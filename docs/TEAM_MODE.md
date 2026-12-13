@@ -2,7 +2,7 @@
 
 Chosen 2026-12-13: invited people use their own desktop app, which talks to Firestore **directly** as the signed-in
 person. No hosted server and no Blaze plan. No service account key is shared, so `firestore.rules` is what
-enforces roles. It is on whenever the Firebase web settings are present; there is no other cloud mode.
+enforces roles. The Firebase settings are built in, so it is always on.
 
 | Stage | What | State |
 |---|---|---|
@@ -11,15 +11,13 @@ enforces roles. It is on whenever the Firebase web settings are present; there i
 | 3 | Rules and sync for records the server code writes: notifications, activity, audit log, relations, comment subscriptions, project counts | Done; tested with two users in the emulator |
 | 4 | Invitations (with a Firebase email), invitation list, sign-in for anyone invited, moving existing data to the owner's account | Done; tested in the emulator. Email delivery and the screens are not tried yet |
 
-## Turning it on
+## Using it
 
-Set up Firebase as in `docs/FIREBASE.md`, sign in, and invite people from Settings → Members. They install vBot with
-the same web settings, sign in with the invited Google address and accept. The free plan sends very few invitation
-emails a day; an invitation works even when its email does not arrive.
+Sign in, then invite people from Settings → Members. They install vBot, sign in with the invited Google address and
+accept. The free plan sends very few invitation emails a day; an invitation works even when its email does not arrive.
 
-At the first sign-in on a PC that has the service account key, the data already there is moved to that account: it is
-backed up first, the local database is only read, and a workspace someone else already has in Firestore is left alone.
-Without the key the old data stays in `yg.db` and is not shown.
+At a PC's first sign-in the data already on it is moved to that account: it is backed up first, the local database is
+only read, and a workspace already in Firestore is left alone. The project's owner can see what is stored there.
 
 **Stays on each person's PC** (not shared with the team): API tokens, webhooks, devices and agent runs, and
 automations. Their secrets or devices exist only there.

@@ -83,7 +83,7 @@ export function teamMode(config: Firebase, db: LocalDatabase) {
 
   /** Brings the data already on this PC along. A failure does not stop the sign-in. */
   async function move(owner: { uid: string; email?: string; displayName?: string }) {
-    await moveLocalData(config, { uid: owner.uid, email: owner.email!, displayName: owner.displayName ?? owner.email! })
+    await moveLocalData(firestoreRest(config.web.projectId, idToken), { uid: owner.uid, email: owner.email!, displayName: owner.displayName ?? owner.email! })
       .catch((e: unknown) => console.error('The data on this PC was not moved yet', e));
   }
 
