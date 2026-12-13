@@ -15,7 +15,7 @@ export interface ChatIssueUpdate {
 export interface ChatCommands {
   /** Every issue named in the message, each with the changes it asks for (possibly none). */
   updates: ChatIssueUpdate[];
-  /** "task: <title> @person" creates a new issue. */
+  /** "task: <title> @person", or a plain request to mentioned people ("@Priya fix the login page"), creates a new issue. */
   task: { title: string; assigneeIds: string[] } | null;
 }
 
@@ -56,6 +56,31 @@ function changes(segment: string, authorId: string): Omit<ChatIssueUpdate, 'iden
   return out;
 }
 
+const VERBS = 'fix|implement|build|create|update|add|write|prepare|review|check|test|design|make|send|deploy|investigate|finish|complete|do|handle|take|look|work|set|setup|remove|delete|refactor|research|draft|schedule|follow|migrate|upgrade|debug|improve|clean|document|plan|ship|publish|run|move|change|connect|configure|submit|call|email|share|record|arrange|organi[sz]e|collect|gather|verify|finali[sz]e';
+const PEOPLE = String.raw`((?:@\{[A-Za-z0-9_-]+\}[\s,&]*(?:and\s+)?)+)`;
+const POLITE = String.raw`(?:(?:please|pls|plz|kindly)\s+)?`;
+const REQUEST = new RegExp(
+  String.raw`^\s*${PEOPLE}${POLITE}((?:(?:can|could|would|will)\s+you\s+|you\s+(?:need|have|should|must|ought)\s+to\s+|to\s+)?)${POLITE}((?:${VERBS})\b[^\n]*)`, 'i',
+);
+const ASK = new RegExp(String.raw`\b(?:ask|tell)\s+${PEOPLE}to\s+((?:${VERBS})\b[^\n]*)`, 'i');
+
+/** "@Divyam fix the login page", "@A @B please update the docs", "ask @A to ...": a request to the mentioned people. */
+function requestedTask(text: string): { title: string; assigneeIds: string[] } | null {
+  const first = REQUEST.exec(text);
+  const ask = first ? null : ASK.exec(text);
+  const people = first?.[1] ?? ask?.[1];
+  const rest = first?.[3] ?? ask?.[2];
+  if (!people || !rest) return null;
+  const lower = rest.toLowerCase().replace(/’/g, "'");
+  if (/\b(don'?t|do not|not|never|isn'?t|wasn'?t)\b/.test(lower)) return null;
+  // A question only counts as a request when it asks "can you ...".
+  if (text.includes('?') && !(first?.[2] && /(can|could|would|will)\s+you/i.test(first[2]))) return null;
+  const assigneeIds = [...new Set([...people.matchAll(/@\{([A-Za-z0-9_-]+)\}/g)].map((m) => m[1]!))].slice(0, 10);
+  const title = rest.replace(/@\{[A-Za-z0-9_-]+\}/g, '').replace(/[?!.\s]+$/, '').replace(/\s+/g, ' ').trim().slice(0, 255);
+  if (!assigneeIds.length || title.split(' ').length < 2) return null;
+  return { title: title[0]!.toUpperCase() + title.slice(1), assigneeIds };
+}
+
 export function parseChatCommands(body: string, mentions: { id: string; name: string }[], authorId: string): ChatCommands {
   // Links read as their label, and names become opaque tokens so a name can't look like a verb.
   let text = body.replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1');
@@ -69,6 +94,7 @@ export function parseChatCommands(body: string, mentions: { id: string; name: st
   }
 
   const identifiers = [...new Set(text.match(IDENTIFIER) ?? [])].slice(0, MAX_CHAT_ISSUES);
+  if (!identifiers.length) return { updates: [], task: requestedTask(text) };
   // One issue: the whole message is about it. Several: each one gets only its own sentence or clause.
   const segments = identifiers.length > 1 ? text.split(/\n|(?<=[.!?;])\s+|,\s+|\s+(?:and|but)\s+/) : [text];
   const updates = identifiers.map((identifier) => {

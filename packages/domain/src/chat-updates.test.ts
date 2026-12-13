@@ -34,6 +34,16 @@ describe('chat updates', () => {
   });
   it('creates a task only when asked to', () => {
     expect(read('task: Fix the login page @Priya Shah').task).toEqual({ title: 'Fix the login page', assigneeIds: ['p'] });
-    expect(read('@Priya Shah please fix the login page').task).toBeNull();
+  });
+  it('turns a plain request to mentioned people into a task for all of them', () => {
+    expect(read('@Priya Shah fix the login page').task).toEqual({ title: 'Fix the login page', assigneeIds: ['p'] });
+    expect(read('@Priya Shah @Done Raj please update the docs.').task).toEqual({ title: 'Update the docs', assigneeIds: ['p', 'r'] });
+    expect(read('@Priya Shah and @Done Raj can you review the PR?').task?.assigneeIds).toEqual(['p', 'r']);
+    expect(read('ask @Priya Shah to prepare the release notes').task?.title).toBe('Prepare the release notes');
+  });
+  it('does not create tasks from chatter', () => {
+    for (const body of ['@Priya Shah did you fix the login page?', '@Priya Shah thanks for the review', "@Priya Shah don't fix the login page", '@Priya Shah fix', 'fix the login page', '@Priya Shah please take ENG-1']) {
+      expect(read(body).task).toBeNull();
+    }
   });
 });

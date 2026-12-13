@@ -66,7 +66,7 @@ export async function applyChatCommands(ws: string, chatId: string, message: { a
       try {
         const issue = await createIssue(actor, ws, {
           teamId, title: commands.task.title, assigneeIds: commands.task.assigneeIds,
-          description: `Created from the ${where}.`, ...(chat.kind === 'project' ? { projectId: chat.projectId } : {}),
+          description: `Created from the ${where}:\n\n> ${message.body.replace(/\n/g, '\n> ')}`, ...(chat.kind === 'project' ? { projectId: chat.projectId } : {}),
         });
         applied.push(`Created ${issue.identifier}`);
       } catch (error) {
