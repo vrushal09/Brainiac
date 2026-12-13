@@ -9,6 +9,7 @@ import { useShortcut } from '@/hooks/useShortcuts';
 import { useUi } from '@/stores/ui';
 import { LabelDot, PriorityIcon, StatusIcon } from '../ui/icons';
 import { Avatar } from '../ui/Avatar';
+import { ProjectIcon } from '../ui/ProjectIcon';
 import { AssigneePicker, DueDatePicker, LabelPicker, PRIORITY_ORDER, PriorityPicker, StatusPicker } from './properties';
 import { BulkBar } from './BulkBar';
 
@@ -198,6 +199,7 @@ const IssueRow = memo(function IssueRow({ issue, focused, selected, onFocus, onT
 }) {
   const ws = useWorkspace();
   const status = ws.statusById.get(issue.statusId);
+  const team = ws.teamById.get(issue.teamId);
   const ctl = (k: 'status' | 'priority' | 'assignee' | 'label' | 'project') => ({
     open: openPicker === k ? true : undefined,
     onOpenChange: (o: boolean) => setOpenPicker(o ? k : null),
@@ -231,6 +233,12 @@ const IssueRow = memo(function IssueRow({ issue, focused, selected, onFocus, onT
       <div role="gridcell" onClick={(e) => e.stopPropagation()} className="flex items-center">
         <PriorityPicker issue={issue} {...ctl('priority')} />
       </div>
+      {team && !ws.singleTeam && (
+        <span role="gridcell" className="flex shrink-0" title={team.name}>
+          <ProjectIcon project={team} size={16} />
+          <span className="sr-only">{team.name}</span>
+        </span>
+      )}
       <span role="gridcell" className="w-16 shrink-0 truncate font-mono text-sm text-fg-subtle">{issue.identifier}</span>
       <div role="gridcell" onClick={(e) => e.stopPropagation()} className="flex items-center">
         <StatusPicker issue={issue} {...ctl('status')} />
