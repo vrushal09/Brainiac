@@ -132,7 +132,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     expect(comments.docs[0]!.get('body')).toMatch(/Agent run queued for \*\*Mac mini\*\*/);
   });
 
-  it('runs end to end: claim, start, PR, preview, review moves the issue to In Review', async () => {
+  it('runs end to end: claim, start, PR, preview, review leaves the issue for the PR checks', async () => {
     const { ws, repoId, issue, token, root, status } = await setup({ previewUrlTemplate: 'https://web--pr{pr}.web.app' });
     await heartbeat(token);
     await act(member, { action: 'saveBrief', workspaceId: ws, issueId: issue.id, brief: readyBrief(repoId) });
@@ -155,7 +155,8 @@ describe('agent runs', { timeout: 30_000 }, () => {
     doc = (await runsCol(ws).doc(run.id).get()).data()!;
     expect(doc).toMatchObject({ status: 'review', summary: 'Added ?next handling with an allow list', finishedAt: expect.any(Number) });
     const updated = (await root.collection('issues').doc(issue.id).get()).data()!;
-    expect(updated).toMatchObject({ statusId: status('In Review'), lastActorId: 'yg-agent', lastVia: 'agent' });
+    // A PR is on the way: the task moves to In Review only once its checks pass.
+    expect(updated.statusId).not.toBe(status('In Review'));
     expect((await root.collection('agentBriefs').doc(issue.id).get()).get('activeRunId')).toBeNull();
     const notes = await db.collection(`users/${member.uid}/notifications`).where('kind', '==', 'agent_run').limit(5).get();
     expect(notes.docs.map((n) => n.get('title'))).toContain(`PR ready for review on ${issue.identifier}`);

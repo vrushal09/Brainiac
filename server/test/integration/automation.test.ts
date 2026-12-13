@@ -34,7 +34,7 @@ setGithubHttpForTests(async (req: HttpRequest) => {
     return json(201, pr());
   }
   if (path === '/repos/acme/web/pulls/5') return json(200, pr());
-  if (path.endsWith('/check-runs?per_page=100')) return json(200, { check_runs: [{ status: 'completed', conclusion: gh.check }] });
+  if (path.endsWith('/check-runs?per_page=100')) return json(200, { check_runs: [gh.check === 'pending' ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: gh.check }] });
   if (path.endsWith('/status')) return json(200, { state: 'pending', total_count: 0 });
   if (path === '/repos/acme/web/pulls/5/merge') { gh.pr!.merged = true; return json(200, { merged: true }); }
   return json(404, { message: 'Not Found' });
@@ -309,6 +309,28 @@ describe('a task moved to In progress', () => {
     const comments = (await s.root.collection('issues').doc(issue.id).collection('comments').get()).docs.map((d) => d.get('body') as string).join('\n');
     expect(comments).toContain('**Ready for review**');
     expect(comments).toMatch(/\*\*Done\*\*[\s\S]*Fixed the redirect\./);
+  });
+
+  it('keeps the task out of In Review while the PR checks run, and moves it once they pass', async () => {
+    const s = await setup([]);
+    await connectGithub(s.ws, 'gho_test');
+    await act(member, { action: 'setProjectCode', workspaceId: s.ws, teamId: s.teamId, repoUrl: 'https://github.com/acme/web', defaultBranch: 'release' });
+    gh.check = 'pending';
+    const issue = await createIssue(member, s.ws, { teamId: s.teamId, title: 'Fix it', assigneeIds: [member.uid] });
+    await act(member, { action: 'startTask', workspaceId: s.ws, issueId: issue.id });
+    await beat(s.token);
+    const claim = await runner<ClaimedRun>(s.token, 'claim');
+    await runner(s.token, `runs/${claim.run.id}/report`, { status: 'running', message: 'go' });
+    await runner(s.token, `runs/${claim.run.id}/report`, { status: 'review', summary: 'Done.' });
+    const statusName = async () => {
+      const id = (await s.root.collection('issues').doc(issue.id).get()).get('statusId') as string;
+      return (await s.root.collection('statuses').doc(id).get()).get('name') as string;
+    };
+    expect(((await s.runs())[0] as AgentRun).pr).toMatchObject({ state: 'open', checks: 'pending' });
+    expect(await statusName()).not.toBe('In Review');
+    gh.check = 'success';
+    await act(member, { action: 'refreshPr', workspaceId: s.ws, runId: claim.run.id });
+    expect(await statusName()).toBe('In Review');
   });
 
   it('goes back to where it was when the run is canceled', async () => {

@@ -11,7 +11,7 @@ import { assertCanSeeTeam, authorize, type Actor, type WorkspaceContext } from '
 import { AppError } from '../core/errors.js';
 import { githubError, pullState, repositoryApi, type GithubApi, type PullState } from '../github/repos.js';
 import {
-  AGENT_ACTOR_ID, addEvent, agentComment, notify, prepareDispatch, reposCol, runsCol, publicRun,
+  AGENT_ACTOR_ID, addEvent, agentComment, findReviewStatus, notify, prepareDispatch, reposCol, runsCol, publicRun,
 } from './agents.js';
 
 interface Loaded { ctx: WorkspaceContext; run: AgentRun; api: GithubApi; slug: string }
@@ -137,8 +137,18 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
           .filter((s) => s.category === 'completed').sort((a, b) => a.position - b.position)[0];
       }
     }
+    // The task goes to the review status only once the open PR's checks have passed (or it has none), not while they run.
+    let review: Awaited<ReturnType<typeof findReviewStatus>> = null;
+    if (state.state === 'open' && (state.checks === 'passing' || state.checks === 'none') && run.status === 'review') {
+      issue ??= (await tx.get(issueRef)).data() as Issue | undefined;
+      const repo = (await tx.get(reposCol(ws).doc(run.repoId))).data() as AgentRepo | undefined;
+      if (issue && issue.statusCategory !== 'completed' && issue.statusCategory !== 'canceled') review = await findReviewStatus(tx, ws, issue, repo?.reviewStatusName);
+    }
     const pr: RunPullRequest = { ...fields, updatedAt: t };
     tx.update(ref, { pr, prUrl: state.url, updatedAt: t });
+    if (review && issue) {
+      tx.update(issueRef, { statusId: review.id, ...statusTransitionPatch(issue, review.category, t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
+    }
     if (!changed) return;
     const word = state.state === 'open' ? `opened into \`${state.base}\`` : state.state === 'merged' ? `merged into \`${state.base}\`` : 'closed without merging';
     addEvent(tx, ref, { kind: 'pr', message: `Pull request #${state.number} ${word}` }, t);
