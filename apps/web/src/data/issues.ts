@@ -206,8 +206,13 @@ export async function updateIssue(ws: WorkspaceData, issue: Issue, patch: IssueP
   if (patch.title !== undefined) data.searchTokens = buildSearchTokens(patch.title, issue.identifier);
   if (patch.assigneeIds) data.subscriberIds = [...new Set([...issue.subscriberIds, ...patch.assigneeIds])].slice(0, 100);
   await updateDoc(doc(db, `workspaces/${ws.workspace.id}/issues/${issue.id}`), data);
+  // Nobody on it: ask who should work on it (a person or their agent). Saying no puts the task back.
+  if (started && !issue.assigneeIds.length && !patch.assigneeIds?.length) {
+    useStartTask.getState().offerAssign(issue.id, issue.statusId);
+    return;
+  }
   // Only the desktop app can run an agent, and only for the person's own (or nobody's) task.
-  if (started && desktop && ws.can('agents.run') && (!issue.assigneeIds.length || issue.assigneeIds.includes(uid))) useStartTask.getState().offer(issue.id, issue.statusId);
+  if (started && desktop &&ws.can('agents.run') && (!issue.assigneeIds.length || issue.assigneeIds.includes(uid))) useStartTask.getState().offer(issue.id, issue.statusId);
 }
 
 export async function addComment(ws: WorkspaceData, issue: Issue, body: string): Promise<void> {
