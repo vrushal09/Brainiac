@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Bookmark, ChevronDown, ChevronRight, CircleDot, FileText, Hexagon, Inbox, Link2, Monitor, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, SquarePen, Star, Sun, WifiOff, Workflow, X } from 'lucide-react';
 import { type Team, type Notification } from '@yg/domain';
 import { WorkCount } from '@/components/agents/WorkCount';
+import { UsageRings } from '@/components/agents/UsageRings';
 import { useWorkspace } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { reorderFavorites, toggleFavorite, useFavorites, type Favorite } from '@/data/recents';
@@ -71,6 +72,7 @@ export function Sidebar() {
         <ProjectsAccordion base={base} side={side} isFav={isFav} />
       </div>
       <ConnectionStatus />
+      <UsageRings />
       <div className="flex items-center gap-1 border-t border-border pt-1.5">
         <NavItem to={`${base}/settings`} className="min-w-0 flex-1" icon={<Settings size={15} />} label="Settings" />
         <ThemeSwitch />

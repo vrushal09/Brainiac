@@ -43,6 +43,19 @@ export type DesktopEvent =
 export interface DesktopProvider { agent: AgentKind; installed: boolean; connected: boolean; account: string | null }
 export interface DesktopProviders { selected: AgentKind | null; list: DesktopProvider[] }
 
+/** Tokens spent in a time window. `percent`/`resetsAt` come from the provider's own quota, when it reports one. */
+export interface DesktopUsageWindow { tokens: number; vbotTokens: number; percent: number | null; resetsAt: number | null }
+export interface DesktopAgentUsage {
+  agent: AgentKind;
+  /** The last 5 hours and the last 7 days. `vbotTokens` is the part spent by tasks vBot started. */
+  fiveHour: DesktopUsageWindow;
+  week: DesktopUsageWindow;
+  sessions: number;
+  vbotSessions: number;
+  topModels: { model: string; tokens: number }[];
+}
+export interface DesktopUsage { at: number; list: DesktopAgentUsage[] }
+
 
 /** A newer release of the desktop app. `ready`: downloaded, installs on restart; otherwise it has to be downloaded. */
 export interface DesktopUpdate { version: string; ready: boolean }
@@ -58,6 +71,8 @@ export interface DesktopBridge {
   installUpdate(): Promise<void>;
   onUpdate(listener: (update: DesktopUpdate) => void): () => void;
   providers(): Promise<DesktopProviders>;
+  /** Token usage of the agent CLIs on this PC, from their local logs. */
+  usage(): Promise<DesktopUsage>;
   /** Signs in on this PC if needed, then makes it the chosen provider. */
   useProvider(agent: AgentKind): Promise<DesktopProviders>;
   /** Stops using the chosen provider. The CLI stays signed in. */
