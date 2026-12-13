@@ -199,6 +199,11 @@ export async function updateIssue(ws: WorkspaceData, issue: Issue, patch: IssueP
   let started = false;
   if (patch.statusId && patch.statusId !== issue.statusId) {
     const s = ws.statusById.get(patch.statusId);
+    // Assigned to someone else only: it isn't this person's to start. Nothing changes; ask them or take it over.
+    if (s?.category === 'started' && issue.statusCategory !== 'started' && issue.assigneeIds.length && !issue.assigneeIds.includes(uid) && !patch.assigneeIds) {
+      useStartTask.getState().offerBlocked(issue.id, patch.statusId);
+      return;
+    }
     if (s) Object.assign(data, statusTransitionPatch(issue, s.category, t));
     // Into In progress from not started yet (In review is "started" too, so moving back from it doesn't count).
     started = s?.category === 'started' && issue.statusCategory !== 'started';
