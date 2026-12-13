@@ -57,6 +57,10 @@ Each person chooses under **Settings → Linked accounts → AI agent**: *Off* (
 - Repository: the only candidate, else a repository URL, `owner/name` or `repo:name` label in the task, else its name and keywords. Still unclear: the person's own online PC is asked (no tools allowed); unsure, or no PC online, the issue shows "Which repository is this about?".
 - Unassigning cancels a queued run. Imports, account linking and restores start nothing. At most 5 automatic runs wait in a person's queue, and one automatic attempt is made per task.
 
+## Workers (tasks worked on at once)
+
+Each person sets how many of their own tasks work at the same time (Settings → Integrations → AI agent → "Tasks worked on at once", 1–8, default 2). The limit is per person, across all projects and all of their devices; the other tasks stay queued and start as running ones finish. A run waiting for an answer doesn't count. The device's own "max concurrent" still applies on top. Stored as `maxParallel` in `agentPrefs/{uid}`, enforced in `claim` (`server/src/services/agents.ts`).
+
 ## Raise PR and Merge
 
 When a run is in review the branch is pushed and the issue shows **Raise PR**: choose the branch to merge into, edit title and description. If that branch is not the one the agent started from, YG lists the extra commits that would come along and offers **Redo on this branch** (the agent rebases). **Merge** (squash, merge or rebase) is disabled with a reason while checks fail or run, on conflicts or when GitHub blocks it; **Fix with agent** sends the branch back.

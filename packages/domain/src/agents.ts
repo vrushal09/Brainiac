@@ -11,7 +11,7 @@
  * Everything here is pure (no Firebase) and unit-tested.
  */
 import { z } from 'zod';
-import { AUTO_START_MODES } from './automation-modes.js';
+import { AUTO_START_MODES, MAX_USER_PARALLEL } from './automation-modes.js';
 import { idSchema, type Issue } from './model.js';
 
 export const AGENT_KINDS = ['claude', 'codex'] as const;
@@ -596,6 +596,7 @@ export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('followUpRun'), workspaceId: idSchema, runId: idSchema, kind: z.enum(FOLLOW_UP_KINDS), base: branchName.optional() }),
   z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX) }),
   z.strictObject({ action: z.literal('setAutoStart'), workspaceId: idSchema, mode: z.enum(AUTO_START_MODES), agent: z.enum(AGENT_KINDS) }),
+  z.strictObject({ action: z.literal('setWorkers'), workspaceId: idSchema, maxParallel: z.number().int().min(1).max(MAX_USER_PARALLEL) }),
   z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName, agent: z.enum(AGENT_KINDS).default('claude') }),
   z.strictObject({ action: z.literal('repoBranches'), workspaceId: idSchema, repoUrl: httpsUrl }),
   z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, fromStatusId: idSchema.nullable().optional() }),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeBlocker } from './agents.js';
-import { briefFromIssue, parseRepositoryPick, pickRepository, repositoryPickPrompt, repoSlug } from './automation.js';
+import { briefFromIssue, parseRepositoryPick, pickRepository, repositoryPickPrompt, repoSlug, userParallelLimit } from './automation.js';
+import { DEFAULT_USER_PARALLEL, MAX_USER_PARALLEL } from './automation-modes.js';
 
 const repo = (id: string, name: string, over: { teamIds?: string[]; keywords?: string[] } = {}) =>
   ({ id, name, repoUrl: `https://github.com/acme/${name}`, teamIds: [], keywords: [], description: '', ...over });
@@ -52,5 +53,17 @@ describe('merging', () => {
     expect(mergeBlocker({ state: 'open', checks: 'none', mergeableState: 'dirty' })).toMatch(/conflicts/);
     expect(mergeBlocker({ state: 'merged', checks: 'none', mergeableState: 'unknown' })).toBe('Already merged');
     expect(repoSlug('https://github.com/Acme/Web.git')).toBe('acme/web');
+  });
+});
+
+describe('userParallelLimit', () => {
+  it('uses the chosen number, within the allowed range', () => {
+    expect(userParallelLimit({ maxParallel: 4 })).toBe(4);
+    expect(userParallelLimit({ maxParallel: 99 })).toBe(MAX_USER_PARALLEL);
+  });
+  it('falls back to the default', () => {
+    expect(userParallelLimit(undefined)).toBe(DEFAULT_USER_PARALLEL);
+    expect(userParallelLimit({})).toBe(DEFAULT_USER_PARALLEL);
+    expect(userParallelLimit({ maxParallel: 0 })).toBe(DEFAULT_USER_PARALLEL);
   });
 });
