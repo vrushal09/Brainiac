@@ -146,7 +146,7 @@ export function CreateIssueDialog() {
   const chip = 'inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg';
   const team = ws.teamById.get(teamId);
   return (
-    <Dialog open={createOpen} onOpenChange={(o) => !o && closeCreate()} title="New issue" hideTitle className="top-1/2 max-h-[90vh] w-[min(860px,calc(100vw-24px))] -translate-y-1/2">
+    <Dialog open={createOpen} onOpenChange={(o) => !o && closeCreate()} title="New issue" hideTitle className="inset-y-0! my-auto h-fit max-h-[90dvh]! max-w-[860px]!">
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); } }}
