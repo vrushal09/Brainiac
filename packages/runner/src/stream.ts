@@ -25,6 +25,29 @@ function activity(block: Block, root: string) {
   return clip(`${block.name ?? 'Tool'} ${target.replace(/\s+/g, ' ')}`.trim(), 300);
 }
 
+/**
+ * Recognizes the agent stopping on a usage/rate limit ("Claude AI usage limit reached|1760000000",
+ * "5-hour limit reached ∙ resets 3pm"). `resetAt` (epoch ms) is set when the message says when it resets.
+ */
+export function detectLimit(text: string, now: number): { resetAt?: number } | null {
+  if (!/(usage|rate|session|weekly|5-hour|\d+-hour)?\s*limit (reached|hit)|hit your (usage )?limit|out of (usage|credits)|rate_limit|quota exceeded|too many requests/i.test(text)) return null;
+  const epoch = /limit reached\s*\|\s*(\d{10,13})/i.exec(text)?.[1];
+  if (epoch) {
+    const n = Number(epoch);
+    return { resetAt: epoch.length === 10 ? n * 1000 : n };
+  }
+  const at = /resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(text);
+  if (at) {
+    let hour = Number(at[1]) % 12;
+    if (at[3]!.toLowerCase() === 'pm') hour += 12;
+    const when = new Date(now);
+    when.setHours(hour, Number(at[2] ?? 0), 0, 0);
+    if (when.getTime() <= now) when.setDate(when.getDate() + 1);
+    return { resetAt: when.getTime() };
+  }
+  return {};
+}
+
 export function parseStream(text: string, root = ''): StreamResult {
   const out: StreamResult = { messages: [], other: [] };
   for (const line of text.split('\n')) {

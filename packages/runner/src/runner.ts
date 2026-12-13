@@ -11,13 +11,15 @@ import type { Adapter, TrackedRun } from './adapters/types.js';
 import { STATE_FILE, writePrivateJson, type RunnerConfig } from './config.js';
 import { startPreview, type Preview } from './preview.js';
 import { which, type Exec, type SpawnDetached } from './exec.js';
-import { parseStream } from './stream.js';
+import { detectLimit, parseStream } from './stream.js';
 
 export const RUNNER_VERSION = '0.1.0';
 /** Finished runs whose agent session can still take replies. */
 const KEPT_SESSIONS = 50;
 /** Tries to continue a stopped agent (or retry a push) before the run is reported as failed. */
 const MAX_RESUMES = 6;
+/** While the agent is at its usage limit, look again at least this often (the person may have changed account or provider). */
+const LIMIT_RECHECK = 10 * 60_000;
 const RESUME_REQUEST = 'You were interrupted (the app restarted or the connection was lost). Check the state of the work in this folder and continue the task from where you stopped. Do not start over.';
 
 export interface RunnerDeps {
@@ -371,10 +373,30 @@ export class Runner {
   private async tryResume(run: TrackedRun): Promise<boolean> {
     if (!run.chat || !run.sessionId || !run.worktree || (!run.repoDir && !existsSync(run.worktree))) return false;
     if (run.retryAt !== undefined && this.now() < run.retryAt) return true;
+    const limit = detectLimit(run.result?.text ?? '', this.now());
+    if (limit) {
+      // A usage limit is not a failure: wait for the reset (checking again at least every 10 minutes, since the
+      // person may have signed in with another account or provider) and continue the same session.
+      if (!run.limited) {
+        run.limited = true;
+        run.retryAt = Math.max(this.now() + 60_000, Math.min(limit.resetAt ?? Infinity, this.now() + LIMIT_RECHECK));
+        this.log(`${run.identifier}: agent limit reached, waiting`);
+        await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: `The agent hit its usage limit${limit.resetAt ? ` (resets ${new Date(limit.resetAt).toLocaleString()})` : ''}. vBot will continue this work automatically once it resets or you sign in with another account.` }] }).catch(() => undefined);
+        return true;
+      }
+      // Time to look again. If the limit is still on, the continued session stops at once and waits again.
+      run.retryAt = this.now() + LIMIT_RECHECK;
+      return this.restartAgent(run, 'The agent limit may be lifted. Continuing where it left off.', true);
+    }
+    run.limited = false;
     const tries = run.resumes ?? 0;
     if (tries >= MAX_RESUMES) return false;
     run.resumes = tries + 1;
     run.retryAt = this.now() + Math.min(30_000 * 2 ** tries, 300_000);
+    return this.restartAgent(run, 'The agent had stopped (restart or lost connection). Continuing where it left off.', false);
+  }
+
+  private async restartAgent(run: TrackedRun, note: string, limited: boolean): Promise<boolean> {
     try {
       await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
       const child = await resumeAgent(run, RESUME_REQUEST, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
@@ -382,12 +404,12 @@ export class Runner {
       delete run.exitCode;
       delete run.result;
       void child.exited.then((code) => { run.exitCode = code; });
-      this.log(`${run.identifier}: the agent had stopped, continuing its session (try ${run.resumes})`);
-      await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: 'The agent had stopped (restart or lost connection). Continuing where it left off.' }] }).catch(() => undefined);
+      this.log(`${run.identifier}: the agent had stopped, continuing its session${limited ? '' : ` (try ${run.resumes})`}`);
+      await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: note }] }).catch(() => undefined);
       return true;
     } catch (e) {
       this.log(`${run.identifier}: could not continue the agent (${errorText(e)}), will try again`);
-      return run.resumes < MAX_RESUMES;
+      return limited || (run.resumes ?? 0) < MAX_RESUMES;
     }
   }
 
