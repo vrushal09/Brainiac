@@ -14,7 +14,7 @@ import { CommandPalette } from './CommandPalette';
 import { Sidebar } from './Sidebar';
 import { CreateIssueDialog } from '@/components/issue/CreateIssueDialog';
 import { StartTaskDialog } from '@/components/agents/StartTaskDialog';
-import { AssignTaskDialog } from '@/components/agents/AssignTaskDialog';
+import { AssignTaskDialog, TaskAssignedElsewhereDialog } from '@/components/agents/AssignTaskDialog';
 import { IssuePanel } from '@/pages/IssuePage';
 import { IssuePanelContext } from '@/lib/issue-panel';
 
@@ -74,6 +74,7 @@ export function AppShell() {
         <CreateIssueDialog />
         <StartTaskDialog />
         <AssignTaskDialog />
+        <TaskAssignedElsewhereDialog />
         <Dialog open={shortcutsOpen} onOpenChange={setShortcuts} title="Keyboard shortcuts">
           <div className="grid max-h-[60vh] grid-cols-1 gap-6 overflow-y-auto p-4 sm:grid-cols-2">
             {SHORTCUTS.map((g) => (

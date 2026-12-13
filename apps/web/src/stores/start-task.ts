@@ -6,7 +6,12 @@ export const useStartTask = create<{
   task: Pending | null; offer(issueId: string, fromStatusId: string): void; close(): void;
   /** A task moved to In progress with nobody on it: asks who should work on it. */
   assign: Pending | null; offerAssign(issueId: string, fromStatusId: string): void; closeAssign(): void;
+  /** A task someone else is assigned to can't be started by this person: ask them, or take it over. */
+  blocked: { issueId: string; toStatusId: string } | null; offerBlocked(issueId: string, toStatusId: string): void; closeBlocked(): void;
 }>((set) => ({
+  blocked: null,
+  offerBlocked: (issueId, toStatusId) => set({ blocked: { issueId, toStatusId } }),
+  closeBlocked: () => set({ blocked: null }),
   task: null,
   offer: (issueId, fromStatusId) => set({ task: { issueId, fromStatusId } }),
   close: () => set({ task: null }),
