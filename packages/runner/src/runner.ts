@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +16,9 @@ import { parseStream } from './stream.js';
 export const RUNNER_VERSION = '0.1.0';
 /** Finished runs whose agent session can still take replies. */
 const KEPT_SESSIONS = 50;
+/** Tries to continue a stopped agent (or retry a push) before the run is reported as failed. */
+const MAX_RESUMES = 6;
+const RESUME_REQUEST = 'You were interrupted (the app restarted or the connection was lost). Check the state of the work in this folder and continue the task from where you stopped. Do not start over.';
 
 export interface RunnerDeps {
   api: RunnerApi;
@@ -317,8 +321,10 @@ export class Runner {
       if (run.exitCode === 0 && run.result && !run.result.ok) run.exitCode = 1;
       if (run.exitCode === 0 && run.result?.text.split('\n').some((l) => l.replace(/^[\s*_#>]+/, '').startsWith(QUESTION_PREFIX))) return this.wait(run);
     }
+    // The agent stopped (app restarted, no internet, a crash): carry on in the same session instead of giving up.
+    if (run.exitCode !== undefined && run.exitCode !== 0 && await this.tryResume(run)) return;
     if (run.exitCode !== undefined) {
-      const log = run.chat ? run.result?.text.trim() ?? '' : run.logFile ? (await readFile(run.logFile, 'utf8').catch(() => '')).trim() : '';
+      const log =run.chat ? run.result?.text.trim() ?? '' : run.logFile ? (await readFile(run.logFile, 'utf8').catch(() => '')).trim() : '';
       let why = run.exitCode === -1 ? 'The agent process stopped while the runner was not watching' : run.exitCode === 0 ? '' : `The agent exited with code ${run.exitCode}`;
       if (!why) {
         try {
@@ -326,13 +332,19 @@ export class Runner {
         } catch (e) {
           // Nothing to push yet, but the agent can be answered.
           if (run.chat && e instanceof NoChange) return this.wait(run);
+          // Most likely no internet: the work is safe in the worktree, so try the push again later.
+          if (!(e instanceof NoChange) && this.scheduleRetry(run)) {
+            this.log(`${run.identifier}: could not push (${errorText(e)}), trying again later`);
+            return;
+          }
           why = errorText(e);
         }
       }
-      this.tracked.delete(run.runId);
-      if (run.chat && !why) this.keepSession(run);
+      // Report first: if vBot can't be reached the run stays tracked and is reported on the next check-in.
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
       else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
+      this.tracked.delete(run.runId);
+      if (run.chat && !why) this.keepSession(run);
       // A task started from In progress is previewed as soon as it is done. A failed run keeps its worktree,
       // so the work in it can be looked at.
       if (!why && run.removeWorktree && run.chat && run.sessionId && !run.previewed) {
@@ -342,6 +354,40 @@ export class Runner {
         await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
       }
       this.log(`${run.identifier}: agent process ended (${run.exitCode})`);
+    }
+  }
+
+  /** Counts a retry and sets when the next one may happen (30 s, doubling to 5 min). False once the tries are used up. */
+  private scheduleRetry(run: TrackedRun) {
+    const tries = run.resumes ?? 0;
+    if (tries >= MAX_RESUMES) return false;
+    if (run.retryAt !== undefined && this.now() < run.retryAt) return true;
+    run.resumes = tries + 1;
+    run.retryAt = this.now() + Math.min(30_000 * 2 ** tries, 300_000);
+    return true;
+  }
+
+  /** Starts a stopped agent's session again. True when the run is handled (resumed, or waiting for the next try). */
+  private async tryResume(run: TrackedRun): Promise<boolean> {
+    if (!run.chat || !run.sessionId || !run.worktree || (!run.repoDir && !existsSync(run.worktree))) return false;
+    if (run.retryAt !== undefined && this.now() < run.retryAt) return true;
+    const tries = run.resumes ?? 0;
+    if (tries >= MAX_RESUMES) return false;
+    run.resumes = tries + 1;
+    run.retryAt = this.now() + Math.min(30_000 * 2 ** tries, 300_000);
+    try {
+      await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
+      const child = await resumeAgent(run, RESUME_REQUEST, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+      run.pid = child.pid;
+      delete run.exitCode;
+      delete run.result;
+      void child.exited.then((code) => { run.exitCode = code; });
+      this.log(`${run.identifier}: the agent had stopped, continuing its session (try ${run.resumes})`);
+      await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: 'The agent had stopped (restart or lost connection). Continuing where it left off.' }] }).catch(() => undefined);
+      return true;
+    } catch (e) {
+      this.log(`${run.identifier}: could not continue the agent (${errorText(e)}), will try again`);
+      return run.resumes < MAX_RESUMES;
     }
   }
 

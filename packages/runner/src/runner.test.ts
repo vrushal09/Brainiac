@@ -164,6 +164,53 @@ describe('runner cycle', () => {
     expect(runner.tracked.size).toBe(0);
   });
 
+  it('continues the agent session after a restart instead of failing the run, and gives up after the tries', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yg-resume-'));
+    try {
+      const api = fakeApi([]);
+      let now = 0;
+      const spawn = vi.fn(async () => ({ pid: 4242, exited: new Promise<number>(() => undefined) }));
+      const runner = new Runner({
+        api, exec: fakeExec(() => ({ code: 0 })), spawn: spawn as never, config: config(), homeDir: dir, env: {}, log: () => undefined, statePath: null, now: () => now,
+      });
+      runner.tracked.set('a', {
+        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
+        worktree: dir, logFile: join(dir, 'agent.log'), sessionId: 's1', exitCode: -1,
+      });
+      await runner.tick();
+      expect(spawn).toHaveBeenCalledTimes(1);
+      expect(api.report).not.toHaveBeenCalledWith('a', expect.objectContaining({ status: 'failed' }));
+      expect(runner.tracked.get('a')).toMatchObject({ pid: 4242, resumes: 1 });
+      expect(runner.tracked.get('a')?.exitCode).toBeUndefined();
+      // Keeps stopping (e.g. no internet): waits between tries, then reports failure.
+      for (let i = 0; i < 10; i++) {
+        const tracked = runner.tracked.get('a');
+        if (!tracked) break;
+        tracked.exitCode = 1;
+        now += 600_000;
+        await runner.tick();
+      }
+      expect(spawn).toHaveBeenCalledTimes(6);
+      expect(api.report).toHaveBeenCalledWith('a', expect.objectContaining({ status: 'failed' }));
+      expect(runner.tracked.has('a')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps a finished run tracked when vBot cannot be reached, and reports it on the next check-in', async () => {
+    const api = fakeApi([]);
+    api.report.mockRejectedValueOnce(new Error('offline'));
+    const exec = fakeExec((file, args) => (file === 'gh' ? { code: 0, stdout: '[]' } : { code: 0, stdout: args.includes('rev-list') ? '1\n' : '' }));
+    const runner = makeRunner(api, exec);
+    runner.tracked.set('a', { runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, exitCode: 0, worktree: '/changed' });
+    await runner.tick();
+    expect(runner.tracked.has('a')).toBe(true);
+    await runner.tick();
+    expect(api.report).toHaveBeenLastCalledWith('a', expect.objectContaining({ status: 'review' }));
+    expect(runner.tracked.has('a')).toBe(false);
+  });
+
   it('runs the person’s own tasks without a configured identity', async () => {
     const api = fakeApi([claim({ runAsEmail: 'me@example.com', own: true })]);
     await makeRunner(api, fakeExec(() => ({ code: 0, stdout: '{"id":"w"}' }))).tick();

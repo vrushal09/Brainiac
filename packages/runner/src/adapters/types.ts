@@ -33,6 +33,9 @@ export interface TrackedRun {
   model?: string | null;
   effort?: string | null;
   sessionId?: string;
+  /** How many times the stopped agent (or a failed push) was tried again, and when the next try may be. */
+  resumes?: number;
+  retryAt?: number;
   /** Bytes of the log already sent to the chat. */
   logOffset?: number;
   /** How the current turn ended, once its result event was read. */
