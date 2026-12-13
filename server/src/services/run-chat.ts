@@ -16,7 +16,7 @@ const messagesCol = (ws: string, runId: string) => runsCol(ws).doc(runId).collec
 
 /** Only the developer the run works for, or an admin: a reply steers an agent on someone's PC. */
 export async function sendMessage(actor: Actor, ws: string, runId: string, text: string) {
-  if (actor.token) throw new AppError('permission-denied', 'This needs a signed-in vBot session');
+  if (actor.token) throw new AppError('permission-denied', 'This needs a signed-in Brainiac session');
   const ctx = await authorize(actor, ws, 'agents.run');
   const ref = runsCol(ws).doc(runId);
   await db.runTransaction(async (tx) => {

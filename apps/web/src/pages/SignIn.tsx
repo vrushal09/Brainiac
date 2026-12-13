@@ -19,11 +19,11 @@ export function SignInPage({ problem, onSignedIn }: { problem: string | null; on
   };
   return (
     <main className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="text-2xl font-semibold">vBot</h1>
+      <h1 className="text-2xl font-semibold">Brainiac</h1>
       <p className="text-sm text-fg-muted">Your Work. Your Control.</p>
       <Button variant="primary" disabled={busy} onClick={() => void signIn()}>{busy ? <Spinner /> : null}Continue with Google</Button>
       {busy && link && <p className="text-sm text-fg-muted">Finish signing in in your browser. <a className="underline" href={link} target="_blank" rel="noopener noreferrer">Open the page again</a></p>}
-      <p className="max-w-sm text-xs text-fg-subtle">Signing in keeps your projects in vBot’s cloud, including those already on this PC, so you can share them.</p>
+      <p className="max-w-sm text-xs text-fg-subtle">Signing in keeps your projects in Brainiac’s cloud, including those already on this PC, so you can share them.</p>
       {(error ?? problem) && <p role="alert" className="max-w-sm text-sm text-danger">{error ?? problem}</p>}
     </main>
   );

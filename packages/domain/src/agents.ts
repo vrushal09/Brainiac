@@ -1,8 +1,8 @@
 /**
- * Agent runs: vBot as the control plane for coding agents on registered devices (docs/AGENT_RUNS.md).
+ * Agent runs: Brainiac as the control plane for coding agents on registered devices (docs/AGENT_RUNS.md).
  *
  *  - A **device** is a machine running `yg-runner`. It authenticates with its own device token, polls
- *    vBot (outbound only) and starts work through an adapter (`paradev` or a configured `command`).
+ *    Brainiac (outbound only) and starts work through an adapter (`paradev` or a configured `command`).
  *  - A **repository** describes a codebase agents work on: URL, branches, conventions, test command,
  *    preview URL pattern. Each device maps the repositories it has checked out (device-specific config).
  *  - An **agent brief** is the structured, agent-ready task spec stored next to an issue.
@@ -218,7 +218,7 @@ export const AI_ACCOUNT_METHODS = ['subscription', 'api_key', 'other'] as const;
 export const MAX_DEVICE_ACCOUNTS = 10;
 
 /**
- * An agent CLI sign-in found on a device. The credentials never leave that machine; vBot only learns whose
+ * An agent CLI sign-in found on a device. The credentials never leave that machine; Brainiac only learns whose
  * sign-in it is. `id` changes when someone else signs in, so a selection never moves to another account.
  */
 export const deviceAccountSchema = z.strictObject({
@@ -359,7 +359,7 @@ export const FAILED_PREFIX = 'FAILED:';
 /** What the Preview button says to the agent. */
 export const PREVIEW_REQUEST = [
   'Start a preview of this build.',
-  'Install dependencies if they are missing (keep lock files unchanged) and check that it builds. Do not start the server yourself and do not change any files: vBot starts it.',
+  'Install dependencies if they are missing (keep lock files unchanged) and check that it builds. Do not start the server yourself and do not change any files: Brainiac starts it.',
   'End your reply with one line in exactly this form:',
   'PREVIEW: http://localhost:<port> | <folder inside the repository, or .> | <command, such as npm run dev>',
 ].join('\n');
@@ -367,7 +367,7 @@ export const PREVIEW_REQUEST = [
 export interface PreviewSpec { url: string; folder: string; command: string[] }
 
 /**
- * The agent's `PREVIEW:` line. vBot runs the command itself, so only a package manager or node, with plain
+ * The agent's `PREVIEW:` line. Brainiac runs the command itself, so only a package manager or node, with plain
  * arguments, a folder inside the checkout and an address on this PC are accepted.
  */
 export function parsePreview(text: string): PreviewSpec | null {
@@ -454,7 +454,7 @@ export interface AgentRun {
   fromStatusId?: string | null;
   attempt: number;
   prUrl: string | null;
-  /** The pull request vBot raised or is following. */
+  /** The pull request Brainiac raised or is following. */
   pr?: RunPullRequest | null;
   /** A second pass over a branch that already has work on it. */
   followUp?: FollowUpKind | null;
@@ -539,7 +539,7 @@ export function renderAgentPrompt(input: {
   const { issue, brief, repo, run } = input;
   const refs = brief.references.map((r) => `- [${r.label.replace(/[[\]]/g, '')}](${r.url})`).join('\n');
   const report = [
-    `If the \`yg-runner\` command is available on this machine, report news to vBot with it:`,
+    `If the \`yg-runner\` command is available on this machine, report news to Brainiac with it:`,
     '',
     '```sh',
     `yg-runner report --run ${run.id} --message "what changed"         # progress note`,
@@ -551,8 +551,8 @@ export function renderAgentPrompt(input: {
   return [
     `# ${issue.identifier}: ${issue.title}`,
     '',
-    `You are working on **${repo.name}** (${repo.repoUrl}) for a task from vBot${input.issueUrl ? ` (${input.issueUrl})` : ''}, requested by ${input.requestedBy}.`,
-    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: vBot handles the pull request.`,
+    `You are working on **${repo.name}** (${repo.repoUrl}) for a task from Brainiac${input.issueUrl ? ` (${input.issueUrl})` : ''}, requested by ${input.requestedBy}.`,
+    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: Brainiac handles the pull request.`,
     run.followUp === 'rebase' ? `This branch already has the work. Rebase it onto \`origin/${run.baseBranch}\`, resolve any conflicts and make sure it still works. Do not add other changes.` : '',
     run.followUp === 'fix' ? `This branch already has the work, but its pull request has failing checks or conflicts with \`${run.baseBranch}\`. Find out why and fix it.` : '',
     '',

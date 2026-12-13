@@ -1,7 +1,7 @@
 /**
  * Usage of the agent CLIs on this PC, read from their own local logs (read only, nothing is sent anywhere):
  * Claude Code's session files under <config dir>/projects and Codex's rollout files under <codex home>/sessions.
- * "By vBot" is every session that ran inside a yg-runner worktree or run folder.
+ * "By Brainiac" is every session that ran inside a yg-runner worktree or run folder.
  */
 import { createReadStream } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';

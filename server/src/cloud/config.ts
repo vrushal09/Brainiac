@@ -14,7 +14,7 @@ export interface CloudConfig {
   imagekit: { publicKey: string; privateKey: string; urlEndpoint: string } | null;
 }
 
-/** vBot's own Firebase project. These identify it to Google; they are not secrets (the rules are what protect data). */
+/** Brainiac's own Firebase project. These identify it to Google; they are not secrets (the rules are what protect data). */
 const BUILT_IN = {
   web: {
     apiKey: 'AIzaSyBEGXZTmhZBr-Y4KH05MkkY2KGCZWvPZqQ',

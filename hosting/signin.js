@@ -1,4 +1,4 @@
-// The vBot app opens this page in the browser. After Google (or GitHub) approves, the result is posted back to the
+// The Brainiac app opens this page in the browser. After Google (or GitHub) approves, the result is posted back to the
 // app's server on this same computer. The address is always localhost: only the port comes from the link.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
 import {
@@ -42,11 +42,11 @@ async function githubToken(user) {
 async function start() {
   // The link in an invitation email: there is nothing to do here but say where to go.
   if (query.get('invited')) {
-    document.getElementById('intro').textContent = 'You have been invited. Open the vBot app and sign in with Google using the address this email came to.';
+    document.getElementById('intro').textContent = 'You have been invited. Open the Brainiac app and sign in with Google using the address this email came to.';
     return;
   }
   if (!state || !Number.isInteger(port) || port < 1 || port > 65535) {
-    problem.textContent = 'Open this page from the vBot app.';
+    problem.textContent = 'Open this page from the Brainiac app.';
     return;
   }
   // Firebase Hosting serves the project's own settings here.

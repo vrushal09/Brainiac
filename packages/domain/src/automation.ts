@@ -24,7 +24,7 @@ export function userParallelLimit(pref: Pick<AgentPref, 'maxParallel'> | null | 
   return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_USER_PARALLEL) : DEFAULT_USER_PARALLEL;
 }
 
-/** Automatically started runs that may be waiting per person; beyond it vBot asks instead. */
+/** Automatically started runs that may be waiting per person; beyond it Brainiac asks instead. */
 export const MAX_AUTO_QUEUED = 5;
 /** A task with less description than this gives an agent nothing to work from. */
 export const MIN_AUTO_DESCRIPTION = 20;

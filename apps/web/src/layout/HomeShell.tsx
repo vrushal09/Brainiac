@@ -25,7 +25,7 @@ export function HomeShell() {
     <nav aria-label="Main" className="flex h-full w-60 flex-col bg-panel px-2 py-2 text-base">
       <div className="mb-3 flex h-8 items-center gap-2 px-2">
         <img src="/favicon.svg" alt="" className="h-5 w-5" />
-        <span className="font-semibold">vBot</span>
+        <span className="font-semibold">Brainiac</span>
       </div>
       <div className="space-y-px">
         <NavItem to="/" end icon={<LayoutGrid size={15} />} label="Workspaces" />

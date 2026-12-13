@@ -42,7 +42,7 @@ const tail = (text: string, max = 1500) => (text.length > max ? `…${text.slice
 export class Runner {
   readonly tracked = new Map<string, TrackedRun>();
   readonly sessions = new Map<string, TrackedRun>();
-  /** Turns that only prepare a preview: the run itself stays as it is in vBot. */
+  /** Turns that only prepare a preview: the run itself stays as it is in Brainiac. */
   readonly previewing = new Map<string, TrackedRun>();
   private preview: Preview | null = null;
   private agents: AgentKind[] | null = null;
@@ -67,7 +67,7 @@ export class Runner {
       const saved = JSON.parse(await readFile(this.deps.statePath, 'utf8')) as { runs?: TrackedRun[]; sessions?: TrackedRun[] };
       for (const run of saved.sessions ?? []) this.sessions.set(run.runId, run);
       for (const run of saved.runs ?? []) this.tracked.set(run.runId, run);
-      // Worktrees left over from before (a preview open when vBot closed): that work is pushed.
+      // Worktrees left over from before (a preview open when Brainiac closed): that work is pushed.
       for (const run of this.sessions.values()) if (run.removeWorktree && !run.failed) await this.cleanUp(run);
       if (this.tracked.size) this.log(`Resumed tracking ${this.tracked.size} run(s)`);
     } catch { /* first start */ }
@@ -100,7 +100,7 @@ export class Runner {
     return this.agents;
   }
 
-  /** Paradev projects on this machine, so admins can map repositories in vBot (refreshed every 5 minutes). */
+  /** Paradev projects on this machine, so admins can map repositories in Brainiac (refreshed every 5 minutes). */
   private async localProjects(): Promise<LocalProject[]> {
     if (this.projects && this.now() - this.projects.at < 300_000) return this.projects.list;
     let list: LocalProject[] = [];
@@ -138,7 +138,7 @@ export class Runner {
     };
   }
 
-  /** One cycle: check in, stop what vBot ended, watch running work, then claim new work while there is capacity. */
+  /** One cycle: check in, stop what Brainiac ended, watch running work, then claim new work while there is capacity. */
   async tick() {
     const hb = await this.deps.api.heartbeat(await this.describe());
     this.lastHeartbeat = hb;
@@ -147,8 +147,8 @@ export class Runner {
       if (!run) continue;
       this.tracked.delete(stop.runId);
       this.log(stop.cancel
-        ? `${run.identifier}: canceled in vBot. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
-        : `${run.identifier}: ${stop.status} in vBot, no longer tracking`);
+        ? `${run.identifier}: canceled in Brainiac. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
+        : `${run.identifier}: ${stop.status} in Brainiac, no longer tracking`);
     }
     for (const run of [...this.tracked.values()]) await this.watch(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const run of [...this.previewing.values()]) await this.watchPreview(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
@@ -177,7 +177,7 @@ export class Runner {
     return this.previewing.size > 0 || [...this.tracked.values()].some((r) => r.chat);
   }
 
-  /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in vBot. */
+  /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in Brainiac. */
   private async reply(runId: string) {
     const current = this.tracked.get(runId);
     if (this.previewing.has(runId) || (current && !current.waiting)) return;
@@ -354,7 +354,7 @@ export class Runner {
           why = errorText(e);
         }
       }
-      // Report first: if vBot can't be reached the run stays tracked and is reported on the next check-in.
+      // Report first: if Brainiac can't be reached the run stays tracked and is reported on the next check-in.
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
       else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
       this.tracked.delete(run.runId);
@@ -389,7 +389,7 @@ export class Runner {
         run.limited = true;
         run.retryAt = Math.max(this.now() + 60_000, Math.min(limit.resetAt ?? Infinity, this.now() + LIMIT_RECHECK));
         this.log(`${run.identifier}: agent limit reached, waiting`);
-        await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: `The agent hit its usage limit${limit.resetAt ? ` (resets ${new Date(limit.resetAt).toLocaleString()})` : ''}. vBot will continue this work automatically once it resets or you sign in with another account.` }] }).catch(() => undefined);
+        await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: `The agent hit its usage limit${limit.resetAt ? ` (resets ${new Date(limit.resetAt).toLocaleString()})` : ''}. Brainiac will continue this work automatically once it resets or you sign in with another account.` }] }).catch(() => undefined);
         return true;
       }
       // Time to look again. If the limit is still on, the continued session stops at once and waits again.

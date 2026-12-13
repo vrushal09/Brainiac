@@ -1,4 +1,4 @@
-/** The connection to the vBot server on this PC: who you are, the database and file uploads. */
+/** The connection to the Brainiac server on this PC: who you are, the database and file uploads. */
 import type { Database } from '@yg/localdb/client';
 
 export interface LocalUser {
@@ -14,7 +14,7 @@ export const auth: { currentUser: (LocalUser & { getIdToken(): Promise<string> }
 
 type Session = { uid: string; email?: string; displayName?: string; photoURL?: string | null; token: string };
 
-/** Whether Google sign-in (Firebase) is on for this vBot; with it, others can be invited. */
+/** Whether Google sign-in (Firebase) is on for this Brainiac; with it, others can be invited. */
 export let googleSignIn = false;
 
 function adopt(session: Session): LocalUser {
@@ -29,7 +29,7 @@ const KEPT = 'yg.session';
 /** The session the server gives to its own page, or null when the person still has to sign in. */
 export async function loadSession(): Promise<LocalUser | null> {
   const config = await fetch('/local/config');
-  if (!config.ok) throw new Error(`The vBot server answered ${config.status}`);
+  if (!config.ok) throw new Error(`The Brainiac server answered ${config.status}`);
   googleSignIn = ((await config.json()) as { signIn: boolean }).signIn;
   if (googleSignIn) {
     const kept = localStorage.getItem(KEPT);
@@ -38,7 +38,7 @@ export async function loadSession(): Promise<LocalUser | null> {
     return me.ok ? adopt({ ...((await me.json()) as Omit<Session, 'token'>), token: kept }) : null;
   }
   const res = await fetch('/local/session');
-  if (!res.ok) throw new Error(`The vBot server answered ${res.status}`);
+  if (!res.ok) throw new Error(`The Brainiac server answered ${res.status}`);
   return adopt((await res.json()) as Session);
 }
 

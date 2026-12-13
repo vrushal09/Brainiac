@@ -1,5 +1,5 @@
 /**
- * Browser access to the local database through the vBot server: reads and writes over HTTP, live queries
+ * Browser access to the local database through the Brainiac server: reads and writes over HTTP, live queries
  * refreshed by the server's change stream.
  */
 import {

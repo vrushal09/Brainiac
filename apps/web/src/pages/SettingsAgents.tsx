@@ -40,7 +40,7 @@ export function AgentSettings() {
           <Button variant="primary" className="ml-auto" onClick={() => setRegistering(true)}><Plus size={14} />Register device</Button>
         </div>
         {devices.loading ? null : devices.data.length === 0 ? (
-          <EmptyState icon={<MonitorSmartphone size={24} />} title="No devices yet" body="Register the machine that should run agents (for example your Mac mini running Paradev), then start the vBot runner on it." />
+          <EmptyState icon={<MonitorSmartphone size={24} />} title="No devices yet" body="Register the machine that should run agents (for example your Mac mini running Paradev), then start the Brainiac runner on it." />
         ) : (
           <ul className="space-y-3">{devices.data.map((d) => <DeviceCard key={d.id} ws={ws} device={d} repos={repos.data} onToken={(t) => setToken({ name: d.name, token: t })} />)}</ul>
         )}
@@ -206,7 +206,7 @@ function RegisterDialog({ open, onClose, onCreated }: { open: boolean; onClose: 
 function TokenDialog({ value, onClose }: { value: { name: string; token: string } | null; onClose: () => void }) {
   if (!value) return null;
   const steps = [
-    '# In a checkout of the vBot repository on the device:',
+    '# In a checkout of the Brainiac repository on the device:',
     'npm install && npm run build -w packages/domain -w packages/runner',
     `node packages/runner/bin/yg-runner.js login --url ${webOrigin()} --token ${value.token}`,
     'node packages/runner/bin/yg-runner.js install-service   # keeps it running in the background',

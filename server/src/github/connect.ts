@@ -1,7 +1,7 @@
 /**
  * GitHub access, for workspaces that chose to connect. With Firebase on, the token comes from “Sign in with
  * GitHub” in the page and is kept in the data folder (never copied to the cloud). Otherwise it is the GitHub CLI's
- * sign-in on this PC, and vBot stores nothing.
+ * sign-in on this PC, and Brainiac stores nothing.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -88,7 +88,7 @@ export async function connectGithub(ws: string, oauth?: string): Promise<{ login
   return result;
 }
 
-/** vBot stops using the sign-in and forgets a token it was given. The CLI itself stays signed in. */
+/** Brainiac stops using the sign-in and forgets a token it was given. The CLI itself stays signed in. */
 export async function disconnectGithub(ws: string) {
   await ref(ws).set({ connected: false });
   const others = await db.collection('_server/github/items').where('connected', '==', true).limit(1).get();

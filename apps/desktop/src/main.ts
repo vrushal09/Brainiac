@@ -1,5 +1,5 @@
 /**
- * vBot desktop: a window on the vBot web app plus the Claude Code on this PC. The page never passes programs or
+ * Brainiac desktop: a window on the Brainiac web app plus the Claude Code on this PC. The page never passes programs or
  * arbitrary paths; it names an account, a session, or a folder the user picked here.
  */
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
@@ -97,7 +97,7 @@ async function send(input: DesktopSend): Promise<{ runId: string }> {
     const { response } = await dialog.showMessageBox(window!, {
       type: 'warning', buttons: ['Cancel', 'Allow commands'], defaultId: 0, cancelId: 0,
       message: 'Let Claude run commands on this PC?',
-      detail: `It can run any command, starting in ${cwd}, without asking again until you close vBot.`,
+      detail: `It can run any command, starting in ${cwd}, without asking again until you close Brainiac.`,
     });
     if (response !== 1) throw new Error('Commands were not allowed');
     commandsAllowed = true;
@@ -192,7 +192,7 @@ function openOutside(url: string) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 1280, height: 840, minWidth: 800, minHeight: 600, title: 'vBot', autoHideMenuBar: true,
+    width: 1280, height: 840, minWidth: 800, minHeight: 600, title: 'Brainiac', autoHideMenuBar: true,
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   window.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -216,7 +216,7 @@ else {
       if (!existsSync(join(webDir, 'index.html'))) throw new Error('Build the web app first: npm run desktop');
       server = await startServer({ webDir, port: PORT, onSignedIn: () => { if (window) { window.restore(); window.focus(); } } });
     } catch (error) {
-      dialog.showErrorBox('vBot could not start', (error as Error).message);
+      dialog.showErrorBox('Brainiac could not start', (error as Error).message);
       app.quit();
       return;
     }

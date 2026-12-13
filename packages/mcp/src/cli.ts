@@ -12,7 +12,7 @@ if (!apiUrl || !token) {
     const client = createHttpClient(apiUrl, token);
     serveStdio(() => createYgServer(client));
   } catch (error) {
-    console.error(error instanceof Error ? error.message : 'Could not start vBot MCP');
+    console.error(error instanceof Error ? error.message : 'Could not start Brainiac MCP');
     process.exitCode = 1;
   }
 }

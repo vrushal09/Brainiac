@@ -81,7 +81,7 @@ export function AutomationsPage() {
   // What stops an agent from starting, said before someone finds out the hard way.
   const unset = (project ? [project] : ws.teams).filter((t) => !t.archivedAt && !projectRepo(repos.data, t.id));
   const warnings = [
-    !desktop && { icon: MonitorSmartphone, text: 'Agents start from the vBot desktop app.', to: null },
+    !desktop && { icon: MonitorSmartphone, text: 'Agents start from the Brainiac desktop app.', to: null },
     !repos.loading && unset.length > 0 && ws.can('agents.run') && { icon: TriangleAlert, text: unset.length === 1 ? `${unset[0]!.name} has no code set up` : `${unset.length} projects have no code set up`, to: `/${ws.workspace.id}/team/${unset[0]!.id}/settings` },
   ].filter((w) => !!w);
 

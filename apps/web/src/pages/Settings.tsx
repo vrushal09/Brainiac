@@ -257,7 +257,7 @@ function Invites() {
     try {
       const r = await api.createInvite({ workspaceId: ws.workspace.id, email: email.trim().toLowerCase(), role });
       if (r.emailed) toast.success('Invitation emailed');
-      else toast.warning('Invitation saved, but the email was not sent. Ask them to sign in to vBot with that address.');
+      else toast.warning('Invitation saved, but the email was not sent. Ask them to sign in to Brainiac with that address.');
       setEmail('');
     } catch (e) {
       toast.error(errorMessage(e));
@@ -446,7 +446,7 @@ function Tokens() {
   const active = data.filter((t) => !t.revokedAt).sort((a, b) => b.createdAt - a.createdAt);
   return (
     <>
-      <H sub="Personal tokens for the vBot REST API and MCP server. Tokens act as you, limited to this workspace and the chosen scopes.">API tokens</H>
+      <H sub="Personal tokens for the Brainiac REST API and MCP server. Tokens act as you, limited to this workspace and the chosen scopes.">API tokens</H>
       {ws.can('tokens.create') && <Button variant="primary" className="mb-4" onClick={() => { setSecret(null); setOpen(true); }}><KeyRound size={14} />New token</Button>}
       <Card className="divide-y divide-border">
         {active.length === 0 && <p className="p-4 text-sm text-fg-subtle">No active tokens.</p>}
@@ -506,7 +506,7 @@ function ConnectedApps() {
   return (
     <section className="mt-8" aria-labelledby="connected-apps">
       <h2 id="connected-apps" className="mb-1 font-medium">Connected apps</h2>
-      <p className="mb-3 text-sm text-fg-muted">MCP clients you allowed with “Connect to vBot”. They act as you in this workspace with the listed scopes.</p>
+      <p className="mb-3 text-sm text-fg-muted">MCP clients you allowed with “Connect to Brainiac”. They act as you in this workspace with the listed scopes.</p>
       {grants === null ? <p className="text-sm text-fg-muted">Loading…</p> : grants.length === 0 ? <p className="text-sm text-fg-muted">No connected apps.</p> : (
         <Card className="divide-y divide-border">
           {grants.map((g) => (

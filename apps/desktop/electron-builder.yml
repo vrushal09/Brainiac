@@ -1,6 +1,6 @@
 # Installers for the release workflow (.github/workflows/release.yml), which adds the version and release repository.
 appId: app.web.yg-project-management
-productName: vBot
+productName: Brainiac
 directories:
   output: release
 # main.js is bundled, so there are no node_modules to ship.
@@ -17,7 +17,7 @@ win:
   # the file name stays, so taskbar pins of the installed app keep working
   executableName: YG
   target: nsis
-  artifactName: vBot-${version}-win.${ext}
+  artifactName: Brainiac-${version}-win.${ext}
 nsis:
   oneClick: true
   perMachine: false

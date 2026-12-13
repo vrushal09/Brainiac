@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
-/* ===== vBot design system =====
- * Original palette: graphite neutrals + "vBot ocean" accent. Compact by default.
+/* ===== Brainiac design system =====
+ * Original palette: graphite neutrals + "Brainiac ocean" accent. Compact by default.
  * Semantic tokens only — components never use raw palette values.
  */
 @custom-variant dark (&:where(.dark, .dark *));

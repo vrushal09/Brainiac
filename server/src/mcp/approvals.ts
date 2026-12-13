@@ -10,7 +10,7 @@ import { rateIdentity } from '../api/auth.js';
 /**
  * Human approval for sensitive agent actions over MCP (YG-14). The first call records a pending
  * approval bound to the token, operation, resource and the exact change, notifies the token's user,
- * and fails with `failed-precondition`. The user approves or declines from a signed-in vBot session
+ * and fails with `failed-precondition`. The user approves or declines from a signed-in Brainiac session
  * (the app session, never an API token). Retrying the identical call within 10 minutes consumes
  * the approval exactly once.
  */
@@ -56,7 +56,7 @@ export async function requireApproval(actor: Actor, operation: string, input: Re
   }
   if (outcome === 'denied') throw new AppError('permission-denied', 'The user declined this action. Do not retry it.');
   throw new AppError('failed-precondition',
-    `Approval required: "${request.summary}". The user must approve it under Agent runs in vBot; then retry this exact call within 10 minutes. Do not ask the user to paste anything.`);
+    `Approval required: "${request.summary}". The user must approve it under Agent runs in Brainiac; then retry this exact call within 10 minutes. Do not ask the user to paste anything.`);
 }
 
 const resolveInput = z.strictObject({ approvalId: z.string().regex(/^[A-Za-z0-9_-]{40}$/), approve: z.boolean() });

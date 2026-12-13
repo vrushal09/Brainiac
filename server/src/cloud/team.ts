@@ -113,7 +113,7 @@ export function teamMode(config: Firebase, db: LocalDatabase) {
 
     /** Throws unless the token is the signed-in person's own. */
     async confirm(value: string) {
-      if ((await who(value)).uid !== kept()?.uid) throw new SignInError('That is a different account from the one signed in to vBot.');
+      if ((await who(value)).uid !== kept()?.uid) throw new SignInError('That is a different account from the one signed in to Brainiac.');
     },
 
     /** The invitee's own actions, answered from Firestore; null when this PC should handle the action itself. */

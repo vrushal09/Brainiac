@@ -131,7 +131,7 @@ describe('runner cycle', () => {
     expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'failed', error: expect.stringContaining('project not found') }));
   });
 
-  it('finds the pull request in the workspace and stops tracking runs vBot ended', async () => {
+  it('finds the pull request in the workspace and stops tracking runs Brainiac ended', async () => {
     const api = fakeApi([claim()]);
     const exec = fakeExec((file, args) => {
       if (file === 'paradev' && args[1] === 'create') return { code: 0, stdout: '{"id":"w1"}' };
@@ -240,7 +240,7 @@ describe('runner cycle', () => {
     }
   });
 
-  it('keeps a finished run tracked when vBot cannot be reached, and reports it on the next check-in', async () => {
+  it('keeps a finished run tracked when Brainiac cannot be reached, and reports it on the next check-in', async () => {
     const api = fakeApi([]);
     api.report.mockRejectedValueOnce(new Error('offline'));
     const exec = fakeExec((file, args) => (file === 'gh' ? { code: 0, stdout: '[]' } : { code: 0, stdout: args.includes('rev-list') ? '1\n' : '' }));

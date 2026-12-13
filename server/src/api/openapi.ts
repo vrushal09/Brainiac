@@ -7,7 +7,7 @@ import { webhookRoutes } from './webhooks.js';
 
 const versions = { GET: '200', POST: '201', PATCH: '200', DELETE: '200' } as const;
 const errorResponse = {
-  description: 'vBot error',
+  description: 'Brainiac error',
   content: { 'application/json': { schema: {
     type: 'object', required: ['error'], properties: { error: {
       type: 'object', required: ['code', 'message', 'details'],
@@ -16,7 +16,7 @@ const errorResponse = {
   } } },
 };
 const successResponse = {
-  description: 'vBot response. Paginated operations may include a nextCursor.',
+  description: 'Brainiac response. Paginated operations may include a nextCursor.',
   content: { 'application/json': { schema: {
     type: 'object', required: ['data'], properties: { data: {}, nextCursor: { type: 'string' } },
   } } },
@@ -62,7 +62,7 @@ export function buildOpenApi() {
           headers: { 'X-YG-Next-Cursor': { schema: { type: 'string' } } },
           content: { 'text/csv': { schema: { type: 'string' } } },
         } : 'response' in route && route.response ? {
-          description: 'vBot response',
+          description: 'Brainiac response',
           content: { 'application/json': { schema: wireSchema(z.strictObject({ data: route.response })) } },
         } : successResponse, '400': errorResponse, '401': errorResponse,
         '403': errorResponse, '404': errorResponse, '409': errorResponse, '412': errorResponse,
@@ -76,10 +76,10 @@ export function buildOpenApi() {
     } },
   };
   return {
-    openapi: '3.1.0', info: { title: 'vBot REST API', version: '1.0.0' }, servers: [{ url: '/api/v1' }],
+    openapi: '3.1.0', info: { title: 'Brainiac REST API', version: '1.0.0' }, servers: [{ url: '/api/v1' }],
     security: [{ bearerAuth: [] }],
     components: { securitySchemes: {
-      bearerAuth: { type: 'http', scheme: 'bearer', description: 'Scoped vBot personal access token or the app session token' },
+      bearerAuth: { type: 'http', scheme: 'bearer', description: 'Scoped Brainiac personal access token or the app session token' },
     } },
     paths,
   };

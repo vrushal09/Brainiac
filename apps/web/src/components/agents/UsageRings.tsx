@@ -34,7 +34,7 @@ function resetText(at: number | null, now: number): string | null {
 
 /**
  * The arc length of a ring: the provider's own percentage when it reports one, otherwise a full ring.
- * `vbot` is the part of it spent by vBot's tasks.
+ * `vbot` is the part of it spent by Brainiac's tasks.
  */
 export function ringShares(window: DesktopUsageWindow): { used: number; vbot: number } {
   const used = window.percent === null ? (window.tokens > 0 ? 100 : 0) : window.percent;
@@ -104,7 +104,7 @@ function WindowBlock({ title, window, now }: { title: string; window: DesktopUsa
           <span className="text-xs text-fg-subtle">no limit reported</span>
         )}
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-border" role="img" aria-label={`${title}: ${tokenText(window.tokens)} tokens, ${tokenText(window.vbotTokens)} by vBot`}>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-border" role="img" aria-label={`${title}: ${tokenText(window.tokens)} tokens, ${tokenText(window.vbotTokens)} by Brainiac`}>
         <div className={cn('relative h-full rounded-full transition-all', FILL[level])} style={{ width: `${used}%` }}>
           <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: used ? `${(vbot / used) * 100}%` : 0 }} />
         </div>
@@ -112,7 +112,7 @@ function WindowBlock({ title, window, now }: { title: string; window: DesktopUsa
       {reset && <p className="mt-1 text-[11px] text-fg-subtle">{reset}</p>}
       <div className="mt-1.5">
         <Row icon={<Hash size={13} />} label="Overall">{tokenText(window.tokens)}</Row>
-        <Row icon={<Sparkles size={13} />} label="By vBot" accent>{tokenText(window.vbotTokens)}</Row>
+        <Row icon={<Sparkles size={13} />} label="By Brainiac" accent>{tokenText(window.vbotTokens)}</Row>
       </div>
     </section>
   );
@@ -126,7 +126,7 @@ function Details({ usage, now }: { usage: DesktopAgentUsage; now: number }) {
       <WindowBlock title="Last 5 hours" window={usage.fiveHour} now={now} />
       <WindowBlock title="Last 7 days" window={usage.week} now={now} />
       <div className="px-1">
-        <Row icon={<Clock size={13} />} label="Sessions this week">{usage.sessions} <span className="text-accent">({usage.vbotSessions} vBot)</span></Row>
+        <Row icon={<Clock size={13} />} label="Sessions this week">{usage.sessions} <span className="text-accent">({usage.vbotSessions} Brainiac)</span></Row>
         {usage.topModels.map((m) => <Row key={m.model} icon={<Gauge size={13} />} label={m.model}>{tokenText(m.tokens)}</Row>)}
       </div>
       <p className="px-1 text-[11px] leading-snug text-fg-subtle">
@@ -150,7 +150,7 @@ export function UsageRings() {
   return (
     <div className="mb-1 flex items-center justify-center gap-2 px-1 py-1" role="group" aria-label="AI usage">
       {list.map((usage) => {
-        const label = `${AGENT_LABEL[usage.agent]} usage: ${tokenText(usage.fiveHour.tokens)} tokens in 5 hours, ${tokenText(usage.fiveHour.vbotTokens)} by vBot`;
+        const label = `${AGENT_LABEL[usage.agent]} usage: ${tokenText(usage.fiveHour.tokens)} tokens in 5 hours, ${tokenText(usage.fiveHour.vbotTokens)} by Brainiac`;
         return (
           <Popover.Root key={usage.agent} onOpenChange={(open) => open && void load()}>
             <Popover.Trigger aria-label={label} title={label} className="rounded-lg p-0.5 transition-colors hover:bg-hover data-[state=open]:bg-hover">

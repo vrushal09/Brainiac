@@ -13,7 +13,7 @@ enforces roles. The Firebase settings are built in, so it is always on.
 
 ## Using it
 
-Sign in, then invite people from Settings → Members. They install vBot, sign in with the invited Google address and
+Sign in, then invite people from Settings → Members. They install Brainiac, sign in with the invited Google address and
 accept. The free plan sends very few invitation emails a day; an invitation works even when its email does not arrive.
 
 At a PC's first sign-in the data already on it is moved to that account: it is backed up first, the local database is

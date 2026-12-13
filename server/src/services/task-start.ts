@@ -54,11 +54,11 @@ export async function listRepoBranches(actor: Actor, ws: string, repoUrl: string
   return { branches, default: repo.data?.default_branch ?? branches[0] ?? 'main' };
 }
 
-/** Starts the project's agent on the caller's PC. When it finishes, vBot raises the pull request. */
+/** Starts the project's agent on the caller's PC. When it finishes, Brainiac raises the pull request. */
 export async function startTask(actor: Actor, ws: string, input: { issueId: string; fromStatusId?: string | null }) {
   const ctx = await authorize(actor, ws, 'agents.run');
   const mine = (await devicesCol(ws).where('createdBy', '==', actor.uid).limit(10).get()).docs.find((d) => d.get('adapter') === 'command');
-  if (!mine) throw new AppError('failed-precondition', 'Connect this PC first: open the task in the vBot desktop app');
+  if (!mine) throw new AppError('failed-precondition', 'Connect this PC first: open the task in the Brainiac desktop app');
   const list = await repos(ws);
   const run = await db.runTransaction(async (tx) => {
     const issueRef = db.doc(`workspaces/${ws}/issues/${input.issueId}`);

@@ -36,7 +36,7 @@ import { sendMessage } from './run-chat.js';
 import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
 
 export const AGENT_ACTOR_ID = 'yg-agent';
-export const AGENT_ACTOR_NAME = 'vBot Agent';
+export const AGENT_ACTOR_NAME = 'Brainiac Agent';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const wsPath = (ws: string) => `workspaces/${ws}`;
@@ -64,7 +64,7 @@ function deviceFrom(id: string, d: DocumentData | undefined): Device | null {
 }
 
 function requireWeb(actor: Actor, what: string) {
-  if (actor.token) throw new AppError('permission-denied', `${what} needs a signed-in vBot session`);
+  if (actor.token) throw new AppError('permission-denied', `${what} needs a signed-in Brainiac session`);
 }
 
 // ---------------------------------------------------------------- devices
@@ -284,7 +284,7 @@ export interface DispatchOptions {
   skipWithoutBrief?: boolean;
   /** A second pass over an earlier run's branch: same repository, developer and pull request. */
   followUp?: { kind: FollowUpKind; previous: AgentRun; baseBranch: string };
-  /** vBot raises the pull request itself when the agent finishes. On unless set to false; Raise PR stays as the retry. */
+  /** Brainiac raises the pull request itself when the agent finishes. On unless set to false; Raise PR stays as the retry. */
   autoPr?: boolean;
   fromStatusId?: string | null;
   /** A brief being written in this same transaction. A task someone moved to In progress needs no checklist. */
@@ -598,7 +598,7 @@ export async function heartbeat(d: DeviceActor, raw: unknown) {
     activeRunIds: [...active],
   });
   await batch.commit();
-  // Runs that ended on the server side (canceled in vBot, or failed by the sweeper) — the runner stops them.
+  // Runs that ended on the server side (canceled in Brainiac, or failed by the sweeper) — the runner stops them.
   const ended = stop.length ? await db.getAll(...stop.map((id) => runsCol(d.workspaceId).doc(id))) : [];
   const replies = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('pendingInput', '==', true).limit(5).get();
   return {

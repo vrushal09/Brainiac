@@ -50,7 +50,7 @@ async function rawRequest(req: HttpRequest, maxBytes: number): Promise<RawRespon
     const r = httpsRequest(url, {
       method: req.method, agent: false, family: pinned.family, signal,
       lookup: (_h, _o, callback) => callback(null, pinned.address, pinned.family),
-      headers: { 'User-Agent': 'vBot', Accept: 'application/json', ...req.headers, ...(body ? { 'Content-Length': String(body.length) } : {}) },
+      headers: { 'User-Agent': 'Brainiac', Accept: 'application/json', ...req.headers, ...(body ? { 'Content-Length': String(body.length) } : {}) },
     }, (res) => {
       let size = 0;
       const chunks: Buffer[] = [];
@@ -83,5 +83,5 @@ export const githubHttp: Http = (req) => impl(req);
 export function setGithubHttpForTests(h: Http) { impl = h; }
 
 export const githubHeaders = (token: string): Record<string, string> => ({
-  Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vBot', 'Content-Type': 'application/json',
+  Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Brainiac', 'Content-Type': 'application/json',
 });

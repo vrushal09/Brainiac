@@ -19,15 +19,15 @@ YG is where the team writes a task, and where that task is sent to a coding agen
 2. The project's code is set once in its Settings: a GitHub repository, or a folder on this PC that is a checkout of one.
 3. The branch to merge into and the agent are also set in the project's Settings. The dialog only asks **Start** or **Cancel**; Cancel, and cancelling a run, put the task back where it was.
 4. The desktop app runs the runner itself (no terminal). The agent gets the task and its files, and works in a new worktree from the branch on GitHub; uncommitted edits in your folder are not touched or included.
-5. When it finishes, vBot pushes the branch, raises the pull request, removes the worktree and moves the task to In Review. **Merge** is on the task; merging moves it to Done.
+5. When it finishes, Brainiac pushes the branch, raises the pull request, removes the worktree and moves the task to In Review. **Merge** is on the task; merging moves it to Done.
 
-A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree, moves the task to the Backlog and shows why on the task; a reply in its chat makes the agent try again. A run fails when the agent errors, changes nothing, or ends with a `FAILED:` line. A pull request whose checks fail also moves the task to the Backlog; vBot looks every 5 minutes, and passing checks move it back to review. After a merge it also watches the build of the merge commit: if that fails, the task goes to the Backlog, unless the branch was already failing before the merge.
+A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree, moves the task to the Backlog and shows why on the task; a reply in its chat makes the agent try again. A run fails when the agent errors, changes nothing, or ends with a `FAILED:` line. A pull request whose checks fail also moves the task to the Backlog; Brainiac looks every 5 minutes, and passing checks move it back to review. After a merge it also watches the build of the merge commit: if that fails, the task goes to the Backlog, unless the branch was already failing before the merge.
 
 ## Goal mode and previews
 
-Every run is told to finish the whole task, test it, and fix and retest until it passes; it stops early only to ask a `QUESTION:`. These are instructions to the agent, not something vBot verifies.
+Every run is told to finish the whole task, test it, and fix and retest until it passes; it stops early only to ask a `QUESTION:`. These are instructions to the agent, not something Brainiac verifies.
 
-**Preview** in a finished run's chat asks the agent how to start the build; it ends with a `PREVIEW:` line. The desktop app runs that command (npm, npx, pnpm, yarn or node only) in the task's worktree, restored from the pushed branch, and posts the localhost address in the chat. It also works after the merge. One preview runs at a time and closing vBot stops it. Claude Code only, on the PC that ran the task.
+**Preview** in a finished run's chat asks the agent how to start the build; it ends with a `PREVIEW:` line. The desktop app runs that command (npm, npx, pnpm, yarn or node only) in the task's worktree, restored from the pushed branch, and posts the localhost address in the chat. It also works after the merge. One preview runs at a time and closing Brainiac stops it. Claude Code only, on the PC that ran the task.
 
 ## Concepts
 
@@ -73,7 +73,7 @@ Permission `agents.merge`: the developer the run worked for, or an admin. YG mer
 
 Each agent run has a chat: what the agent says, the files and commands it used (never tool output), and your replies. When it needs an answer it ends its turn with `QUESTION:` (or finishes without changes); the run waits, you are notified, and your reply resumes the same session on that PC. After review you can keep talking and it pushes more commits. Only the developer the run works for, or an admin, can reply. Waiting runs don't count against the PC's run limit.
 
-If the agent stops on its own (the app or runner restarted, the connection dropped, a crash), the runner continues the same session ("continue where you stopped") instead of failing the run: up to 6 tries, 30 s apart doubling to 5 min. A failed push is retried the same way, and a finished run stays tracked until vBot has been told. Only after the tries are used up is the run reported failed. This needs the chat (built-in Claude Code) command, which keeps a session to continue.
+If the agent stops on its own (the app or runner restarted, the connection dropped, a crash), the runner continues the same session ("continue where you stopped") instead of failing the run: up to 6 tries, 30 s apart doubling to 5 min. A failed push is retried the same way, and a finished run stays tracked until Brainiac has been told. Only after the tries are used up is the run reported failed. This needs the chat (built-in Claude Code) command, which keeps a session to continue.
 
 Chat needs the runner's built-in Claude Code command. Codex, Paradev and custom `command` runs have no live chat.
 

@@ -1,5 +1,5 @@
 /**
- * The vBot server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
+ * The Brainiac server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
  * It listens on the loopback address only and refuses requests from other web pages.
  */
 // First: it chooses the database file, before any other import opens one.
@@ -112,7 +112,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
     const problem = await flow.finish((req.body ?? {}) as Record<string, unknown>);
     if (!problem) options.onSignedIn?.();
     res.status(problem ? 403 : 200).type('text/plain; charset=utf-8').set('Cache-Control', 'no-store')
-      .send(problem ?? 'Done. You can close this tab and return to vBot.');
+      .send(problem ?? 'Done. You can close this tab and return to Brainiac.');
   });
 
   app.get('/local/signin/result', (req, res) => {

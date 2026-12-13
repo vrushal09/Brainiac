@@ -91,6 +91,6 @@ Not done:
 
 ## PRJ-1: AI usage in the sidebar (2026-12-13)
 
-- Done (desktop app only): a ring around each provider's logo at the bottom of the sidebar; click opens a popover with overall vs. by-vBot tokens for the last 5 hours and 7 days, sessions and top models. Read from the CLIs' own local logs (`apps/desktop/src/usage.ts`); "by vBot" = sessions that ran in a `.yg-runner` folder.
+- Done (desktop app only): a ring around each provider's logo at the bottom of the sidebar; click opens a popover with overall vs. by-Brainiac tokens for the last 5 hours and 7 days, sessions and top models. Read from the CLIs' own local logs (`apps/desktop/src/usage.ts`); "by Brainiac" = sessions that ran in a `.yg-runner` folder.
 - Codex shows its real quota percentage and reset time (from its logs). Claude Code keeps no quota locally, so Claude shows token counts only, with a full ring.
 - Open: not checked in the running Electron app; the browser version has no access to local logs, so it shows nothing.

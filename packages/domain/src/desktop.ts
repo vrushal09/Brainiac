@@ -47,7 +47,7 @@ export interface DesktopProviders { selected: AgentKind | null; list: DesktopPro
 export interface DesktopUsageWindow { tokens: number; vbotTokens: number; percent: number | null; resetsAt: number | null }
 export interface DesktopAgentUsage {
   agent: AgentKind;
-  /** The last 5 hours and the last 7 days. `vbotTokens` is the part spent by tasks vBot started. */
+  /** The last 5 hours and the last 7 days. `vbotTokens` is the part spent by tasks Brainiac started. */
   fiveHour: DesktopUsageWindow;
   week: DesktopUsageWindow;
   sessions: number;

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Official vBot MCP server (stdio). Talks to the vBot REST API with a scoped token.",
+  "description": "Official Brainiac MCP server (stdio). Talks to the Brainiac REST API with a scoped token.",
   "bin": {
     "yg-mcp": "bin/yg-mcp.js"
   },
