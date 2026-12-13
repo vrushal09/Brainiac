@@ -10,7 +10,7 @@ import { useLiveQuery } from '@/hooks/useLive';
 import { errorMessage } from '@/lib/api';
 import { auth, db, uploadFile } from '@/lib/local';
 import { download, rest } from '@/lib/rest';
-import { cn, timeAgo } from '@/lib/utils';
+import { cn, pastedFiles, timeAgo } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { ListSkeleton } from '@/components/ui/misc';
@@ -196,6 +196,12 @@ export function ChatThread({ chatId, title, subtitle, people, onBack }: {
             ref={input} rows={2} value={text} maxLength={MAX_CHAT_BODY} aria-label="Message" placeholder="Write a message…"
             onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
             onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+            onPaste={(e) => {
+              const pasted = pastedFiles(e.clipboardData);
+              if (!pasted.length) return;
+              e.preventDefault();
+              void choose(pasted[0]);
+            }}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
               e.preventDefault();

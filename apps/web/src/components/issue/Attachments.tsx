@@ -8,7 +8,7 @@ import { useLiveQuery } from '@/hooks/useLive';
 import { api, errorMessage } from '@/lib/api';
 import { auth, db, uploadFile } from '@/lib/local';
 import { download, rest } from '@/lib/rest';
-import { cn, timeAgo } from '@/lib/utils';
+import { cn, pastedFiles, timeAgo } from '@/lib/utils';
 import { Button } from '../ui/Button';
 
 /** Issue attachments (docs/ATTACHMENTS.md): reserve via callable, upload to Storage, server verifies, download via REST. */
@@ -57,6 +57,20 @@ export function Attachments({ issue, canEdit }: { issue: Issue; canEdit: boolean
   const uid = auth.currentUser?.uid;
   const canUpload = canEdit && items.length < MAX_ISSUE_ATTACHMENTS;
 
+  // Ctrl+V anywhere on the issue attaches copied files and screenshots (text pastes are left alone).
+  useEffect(() => {
+    if (!canUpload) return;
+    const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented) return;
+      const files = pastedFiles(e.clipboardData);
+      if (!files.length) return;
+      e.preventDefault();
+      void upload(files);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  });
+
   return (
     <section
       aria-label="Attachments"
@@ -77,7 +91,7 @@ export function Attachments({ issue, canEdit }: { issue: Issue; canEdit: boolean
         )}
       </div>
       {items.length === 0 ? (
-        canUpload && <p className="text-xs text-fg-subtle">Drop files here or use Attach files. Images, PDFs, Office documents, text, CSV and JSON up to 25 MB.</p>
+        canUpload && <p className="text-xs text-fg-subtle">Drop or paste files here, or use Attach files. Images, PDFs, Office documents, text, CSV and JSON up to 25 MB.</p>
       ) : (
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {items.map((a) => (
