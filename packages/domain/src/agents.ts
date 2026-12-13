@@ -407,6 +407,10 @@ export interface RunPullRequest {
   /** GitHub's verdict: `clean` is ready, `dirty` has conflicts, `blocked` waits for branch protection. */
   mergeableState: string;
   updatedAt: number;
+  /** Once merged: the commit it made on the base branch, when, and how the build of that commit went. */
+  mergeSha?: string;
+  mergedAt?: number;
+  build?: 'pending' | 'passing' | 'failing' | 'none';
 }
 
 /** Why the Merge button is off, or null when GitHub will accept a merge. */

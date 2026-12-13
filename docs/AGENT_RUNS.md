@@ -21,7 +21,7 @@ YG is where the team writes a task, and where that task is sent to a coding agen
 4. The desktop app runs the runner itself (no terminal). The agent gets the task and its files, and works in a new worktree from the branch on GitHub; uncommitted edits in your folder are not touched or included.
 5. When it finishes, vBot pushes the branch, raises the pull request, removes the worktree and moves the task to In Review. **Merge** is on the task; merging moves it to Done.
 
-A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree, moves the task to the Backlog and shows why on the task; a reply in its chat makes the agent try again. A run fails when the agent errors, changes nothing, or ends with a `FAILED:` line. A pull request whose checks fail also moves the task to the Backlog; vBot looks every 5 minutes, and passing checks move it back to review.
+A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree, moves the task to the Backlog and shows why on the task; a reply in its chat makes the agent try again. A run fails when the agent errors, changes nothing, or ends with a `FAILED:` line. A pull request whose checks fail also moves the task to the Backlog; vBot looks every 5 minutes, and passing checks move it back to review. After a merge it also watches the build of the merge commit: if that fails, the task goes to the Backlog, unless the branch was already failing before the merge.
 
 ## Goal mode and previews
 

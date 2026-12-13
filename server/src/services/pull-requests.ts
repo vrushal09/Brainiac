@@ -9,9 +9,9 @@ import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { assertCanSeeTeam, authorize, isWorkspacePaused, type Actor, type WorkspaceContext } from '../core/authz.js';
 import { AppError } from '../core/errors.js';
-import { githubError, pullState, repositoryApi, type GithubApi, type PullState } from '../github/repos.js';
+import { commitBuild, githubError, pullState, repositoryApi, type GithubApi, type PullState } from '../github/repos.js';
 import {
-  AGENT_ACTOR_ID, addEvent, agentComment, findBacklogStatus, findReviewStatus, notify, prepareDispatch, reposCol, runsCol, publicRun,
+  AGENT_ACTOR_ID, addEvent, agentComment, briefsCol, findBacklogStatus, findReviewStatus, notify, prepareDispatch, reposCol, runsCol, publicRun,
 } from './agents.js';
 
 interface Loaded { ctx: WorkspaceContext; run: AgentRun; api: GithubApi; slug: string }
@@ -109,10 +109,10 @@ export async function mergePr(actor: Actor, ws: string, input: { runId: string; 
     await apply(ws, run.id, slug, state, null);
     throw new AppError('failed-precondition', blocker);
   }
-  const res = await api.call(`/pulls/${state.number}/merge`, 'PUT', { merge_method: input.method, sha: input.headSha });
+  const res = await api.call<{ sha?: string }>(`/pulls/${state.number}/merge`, 'PUT', { merge_method: input.method, sha: input.headSha });
   if (res.status !== 200) throw githubError('GitHub didn’t merge it', res);
   await audit(ws, actor, 'agent_run.pr_merged', 'agentRun', run.id, { number: state.number, base: state.base, method: input.method });
-  await apply(ws, run.id, slug, { ...state, state: 'merged' }, actor.uid);
+  await apply(ws, run.id, slug, { ...state, state: 'merged', ...(res.data?.sha ? { mergeSha: res.data.sha } : {}) }, actor.uid);
   return { ok: true as const };
 }
 
@@ -132,6 +132,62 @@ export async function sweepOpenPrs(limit = 50) {
       console.warn(`${run.identifier}: the pull request could not be checked`, e instanceof Error ? e.message : e);
     }
   }
+}
+
+/** A build that passes this soon may still have a queued job to come. */
+const BUILD_SETTLE = 30 * 60_000;
+const BUILD_GIVE_UP = 24 * 60 * 60_000;
+
+/** Watches the build of merged commits; a failing one sends its task back to the Backlog. */
+export async function sweepMergedBuilds(limit = 50) {
+  const merged = await db.collectionGroup('agentRuns').where('pr.build', '==', 'pending').limit(limit).get();
+  for (const doc of merged.docs) {
+    const ws = doc.ref.parent.parent!.id;
+    const run = doc.data() as AgentRun;
+    try {
+      if (await isWorkspacePaused(ws)) continue;
+      const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
+      const slug = repo ? repoSlug(repo.repoUrl) : null;
+      if (!slug || !run.pr?.mergeSha) continue;
+      const api = await repositoryApi(ws, slug);
+      let build = await commitBuild(api, run.pr.mergeSha);
+      const age = now() - (run.pr.mergedAt ?? 0);
+      if (build !== 'failing') {
+        if (age > BUILD_GIVE_UP) build = build === 'passing' ? 'passing' : 'none';
+        else if (age < BUILD_SETTLE || build !== 'passing') continue;
+        await doc.ref.update({ 'pr.build': build });
+        continue;
+      }
+      // A base branch that was already broken is not this task's doing.
+      const commit = await api.call<{ parents?: { sha: string }[] }>(`/commits/${run.pr.mergeSha}`);
+      const parent = commit.data?.parents?.[0]?.sha;
+      await buildFailed(ws, run.id, !!parent && await commitBuild(api, parent) === 'failing');
+    } catch (e) {
+      console.warn(`${run.identifier}: the build could not be checked`, e instanceof Error ? e.message : e);
+    }
+  }
+}
+
+async function buildFailed(ws: string, runId: string, brokenBefore: boolean) {
+  const ref = runsCol(ws).doc(runId);
+  await db.runTransaction(async (tx) => {
+    const run = (await tx.get(ref)).data() as AgentRun | undefined;
+    if (!run?.pr || run.pr.build !== 'pending') return;
+    const t = now();
+    const issueRef = db.doc(`workspaces/${ws}/issues/${run.issueId}`);
+    const issue = (await tx.get(issueRef)).data() as Issue | undefined;
+    const brief = await tx.get(briefsCol(ws).doc(run.issueId));
+    // A newer run on the task has it now.
+    const mine = brief.get('lastRunId') === run.id && !brokenBefore && !!issue && (issue.statusCategory === 'completed' || issue.statusCategory === 'started');
+    const backlog = mine ? await findBacklogStatus(tx, ws, issue.teamId) : undefined;
+    tx.update(ref, { 'pr.build': 'failing', updatedAt: t });
+    const where = `\`${run.pr.base}\` after merging pull request #${run.pr.number}`;
+    const message = brokenBefore ? `The build on ${where} is failing, as it already was before this merge` : `The build failed on ${where}`;
+    addEvent(tx, ref, { kind: 'error', message }, t);
+    agentComment(tx, ws, run.issueId, `**${message}.**\n${run.pr.url}`, t);
+    notify(tx, ws, [run.requestedBy, run.runAsUserId], run, `Build failed after merging ${run.identifier}`, t);
+    if (issue && backlog) tx.update(issueRef, { statusId: backlog, ...statusTransitionPatch(issue, 'backlog', t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
+  });
 }
 
 /** Records the pull request on the run; merging closes the task. */
@@ -169,7 +225,12 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
       issue ??= (await tx.get(issueRef)).data() as Issue | undefined;
       if (issue && (issue.statusCategory === 'started' || issue.statusCategory === 'unstarted')) backlog = await findBacklogStatus(tx, ws, issue.teamId);
     }
-    const pr: RunPullRequest = { ...fields, updatedAt: t };
+    // A merge starts watching the build of the commit it made; later reads keep what was found.
+    const sha = before?.mergeSha ?? fields.mergeSha;
+    const pr: RunPullRequest = {
+      ...fields, updatedAt: t,
+      ...(state.state === 'merged' && sha ? { mergeSha: sha, mergedAt: before?.mergedAt ?? t, build: before?.build ?? 'pending' } : {}),
+    };
     tx.update(ref, { pr, prUrl: state.url, updatedAt: t });
     if (review && issue) {
       tx.update(issueRef, { statusId: review.id, ...statusTransitionPatch(issue, review.category, t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });

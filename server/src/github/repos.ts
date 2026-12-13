@@ -47,7 +47,7 @@ export function githubError(what: string, res: { status: number; data: unknown }
 }
 
 interface GithubPull {
-  number: number; html_url: string; state: string; merged?: boolean; draft?: boolean; mergeable_state?: string;
+  number: number; html_url: string; state: string; merge_commit_sha?: string | null; merged?: boolean; draft?: boolean; mergeable_state?: string;
   head: { ref: string; sha: string; repo: { full_name: string } | null }; base: { ref: string };
 }
 
@@ -79,5 +79,20 @@ export async function pullState(api: GithubApi, number: number): Promise<PullSta
     state: pr.merged ? 'merged' : pr.state === 'open' ? 'open' : 'closed',
     checks: failing ? 'failing' : pending ? 'pending' : checkRuns.length || contexts ? 'passing' : 'none',
     mergeableState: pr.draft ? 'draft' : pr.mergeable_state ?? 'unknown',
+    ...(pr.merged && pr.merge_commit_sha ? { mergeSha: pr.merge_commit_sha } : {}),
   };
+}
+
+/** How the build of one commit on a base branch went. A cancelled job says nothing either way. */
+export async function commitBuild(api: GithubApi, sha: string): Promise<NonNullable<RunPullRequest['build']>> {
+  const [runs, statuses] = await Promise.all([
+    api.call<{ check_runs?: { status: string; conclusion: string | null }[] }>(`/commits/${sha}/check-runs?per_page=100`),
+    api.call<{ state?: string; total_count?: number }>(`/commits/${sha}/status`),
+  ]);
+  if (runs.status !== 200) throw githubError('GitHub didn’t return the build', runs);
+  const checks = (runs.data?.check_runs ?? []).filter((c) => c.conclusion !== 'cancelled');
+  const contexts = statuses.data?.total_count ?? 0;
+  if (checks.some((c) => ['failure', 'timed_out'].includes(c.conclusion ?? '')) || (contexts > 0 && ['failure', 'error'].includes(statuses.data?.state ?? ''))) return 'failing';
+  if (checks.some((c) => c.status !== 'completed') || (contexts > 0 && statuses.data?.state === 'pending')) return 'pending';
+  return checks.length || contexts ? 'passing' : 'none';
 }

@@ -135,6 +135,12 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
         </div>
       )}
 
+      {runs.data[0]?.pr?.build === 'failing' && (
+        <p className="flex items-center gap-2 border-t border-border bg-danger/10 px-3 py-2 text-sm font-medium text-danger" role="alert">
+          <TriangleAlert size={14} />The build on {runs.data[0].pr.base} failed after this was merged
+        </p>
+      )}
+
       {runs.data[0] && (
         <div className="border-t border-border px-3 py-2">
           <Button size="sm" onClick={() => onChat(runs.data[0]!.id)}>

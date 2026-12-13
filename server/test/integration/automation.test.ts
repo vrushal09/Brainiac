@@ -11,7 +11,7 @@ import { agentAction, runsCol } from '../../src/services/agents.js';
 import { onAssignment } from '../../src/services/auto-start.js';
 import { bucket } from '../../src/platform/storage.js';
 import { createIssue } from '../../src/services/issues.js';
-import { sweepOpenPrs } from '../../src/services/pull-requests.js';
+import { sweepMergedBuilds, sweepOpenPrs } from '../../src/services/pull-requests.js';
 import { createWorkspace } from '../../src/services/workspaces.js';
 
 // ---------------------------------------------------------------- a GitHub that remembers one pull request
@@ -37,7 +37,8 @@ setGithubHttpForTests(async (req: HttpRequest) => {
   if (path === '/repos/acme/web/pulls/5') return json(200, pr());
   if (path.endsWith('/check-runs?per_page=100')) return json(200, { check_runs: [gh.check === 'pending' ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: gh.check }] });
   if (path.endsWith('/status')) return json(200, { state: 'pending', total_count: 0 });
-  if (path === '/repos/acme/web/pulls/5/merge') { gh.pr!.merged = true; return json(200, { merged: true }); }
+  if (path === '/repos/acme/web/pulls/5/merge') { gh.pr!.merged = true; return json(200, { merged: true, sha: 'b'.repeat(40) }); }
+  if (path === `/repos/acme/web/commits/${'b'.repeat(40)}`) return json(200, { parents: [] });
   return json(404, { message: 'Not Found' });
 });
 
@@ -310,6 +311,12 @@ describe('a task moved to In progress', () => {
     const comments = (await s.root.collection('issues').doc(issue.id).collection('comments').get()).docs.map((d) => d.get('body') as string).join('\n');
     expect(comments).toContain('**Ready for review**');
     expect(comments).toMatch(/\*\*Done\*\*[\s\S]*Fixed the redirect\./);
+
+    // The build of the merge commit fails: the task comes back out of Done.
+    gh.check = 'failure';
+    await sweepMergedBuilds(500);
+    expect(await statusName()).toBe('Backlog');
+    expect(((await s.runs())[0] as AgentRun).pr).toMatchObject({ state: 'merged', build: 'failing' });
   });
 
   it('keeps the task out of In Review while the PR checks run, and moves it once they pass', async () => {
