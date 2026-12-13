@@ -22,8 +22,13 @@ export const currentUpdate = () => available;
 let ask = async (): Promise<DesktopUpdateCheck> => ({ state: 'unavailable', reason: 'Only the installed app updates itself' });
 export const checkUpdate = () => ask().catch((e: unknown): DesktopUpdateCheck => ({ state: 'unavailable', reason: e instanceof Error ? e.message.split('\n')[0]! : String(e) }));
 
-export function installUpdate() {
-  if (available) electronUpdater.autoUpdater.quitAndInstall(true, true);
+/** Looks up the newest release first, so several pending updates are installed as one jump to the latest build. */
+let newest: () => Promise<void> = async () => undefined;
+
+export async function installUpdate() {
+  if (!available) return;
+  await newest().catch(() => undefined);
+  electronUpdater.autoUpdater.quitAndInstall(true, true);
 }
 
 async function githubToken(): Promise<string | null> {
@@ -59,10 +64,14 @@ export function watchForUpdates(changed: (update: DesktopUpdate) => void) {
     }
     autoUpdater.setFeedURL({ provider: 'github', owner, repo, private: true, token });
     const found = await autoUpdater.checkForUpdates();
+    latest = found?.isUpdateAvailable ? found.downloadPromise ?? null : null;
     if (!found?.isUpdateAvailable) return { state: 'current', version: app.getVersion() };
     const { version } = found.updateInfo;
     return { state: available?.version === version ? 'ready' : 'downloading', version };
   };
+  let latest: Promise<unknown> | null = null;
+  // A release newer than the one already downloaded replaces it: wait for that download, then install it.
+  newest = async () => { await check(); await latest; };
   ask = check;
   const run = () => { void check().catch((error: unknown) => log.error(`Update check failed: ${error instanceof Error ? error.message : String(error)}`)); };
   run();
