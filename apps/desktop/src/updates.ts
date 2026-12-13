@@ -7,7 +7,7 @@ import { appendFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 import electronUpdater from 'electron-updater';
-import type { DesktopUpdate } from '@yg/domain';
+import type { DesktopUpdate, DesktopUpdateCheck } from '@yg/domain';
 import { exec } from '../../../packages/runner/src/exec.js';
 
 /** `owner/name`, set at build time by the release workflow (build.mjs). Empty in local builds. */
@@ -17,6 +17,10 @@ const CHECK_EVERY_MS = 5 * 60_000;
 let available: DesktopUpdate | null = null;
 
 export const currentUpdate = () => available;
+
+/** Asks GitHub now. Replaced once update watching starts (installed app only). */
+let ask = async (): Promise<DesktopUpdateCheck> => ({ state: 'unavailable', reason: 'Only the installed app updates itself' });
+export const checkUpdate = () => ask().catch((e: unknown): DesktopUpdateCheck => ({ state: 'unavailable', reason: e instanceof Error ? e.message.split('\n')[0]! : String(e) }));
 
 export function installUpdate() {
   if (available) electronUpdater.autoUpdater.quitAndInstall(true, true);
@@ -47,12 +51,19 @@ export function watchForUpdates(changed: (update: DesktopUpdate) => void) {
   autoUpdater.disableDifferentialDownload = true;
   autoUpdater.on('update-downloaded', (info) => { available = { version: info.version, ready: true }; changed(available); });
   autoUpdater.on('error', (error) => log.error(`Update failed: ${error.message}`));
-  const check = async () => {
+  const check = async (): Promise<DesktopUpdateCheck> => {
     const token = await githubToken();
-    if (!token) return log.warn('Update check skipped: sign in with `gh auth login`');
+    if (!token) {
+      log.warn('Update check skipped: sign in with `gh auth login`');
+      return { state: 'unavailable', reason: 'Sign in with `gh auth login` first' };
+    }
     autoUpdater.setFeedURL({ provider: 'github', owner, repo, private: true, token });
-    await autoUpdater.checkForUpdates();
+    const found = await autoUpdater.checkForUpdates();
+    if (!found?.isUpdateAvailable) return { state: 'current', version: app.getVersion() };
+    const { version } = found.updateInfo;
+    return { state: available?.version === version ? 'ready' : 'downloading', version };
   };
+  ask = check;
   const run = () => { void check().catch((error: unknown) => log.error(`Update check failed: ${error instanceof Error ? error.message : String(error)}`)); };
   run();
   setInterval(run, CHECK_EVERY_MS).unref();

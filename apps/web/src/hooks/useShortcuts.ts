@@ -73,7 +73,7 @@ export function useShortcut(keys: string | string[], handler: Handler, opts: { e
 }
 
 export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
-  { group: 'General', items: [['mod+k', 'Command palette'], ['c', 'Create issue'], ['/', 'Search'], ['?', 'Keyboard shortcuts'], ['mod+\\', 'Toggle sidebar']] },
+  { group: 'General', items: [['mod+k', 'Command palette'], ['c', 'Create issue'], ['/', 'Search'], ['?', 'Keyboard shortcuts'], ['mod+\\', 'Toggle sidebar'], ['mod+u', 'Check for updates']] },
   { group: 'Navigation', items: [['g i', 'Inbox'], ['g p', 'Projects'], ['g v', 'Views'], ['g d', 'Documents'], ['g s', 'Settings']] },
   { group: 'Issue list', items: [['j / k', 'Move down / up'], ['Enter', 'Open issue'], ['x', 'Select'], ['Esc', 'Clear selection']] },
   { group: 'Issue actions', items: [['s', 'Status'], ['p', 'Priority'], ['a', 'Assignee'], ['l', 'Labels'], ['shift+p', 'Project'], ['mod+Enter', 'Save / comment']] },

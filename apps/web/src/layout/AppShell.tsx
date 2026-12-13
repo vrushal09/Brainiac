@@ -2,6 +2,7 @@ import { use, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { Tooltip as T } from 'radix-ui';
 import { Menu, PanelLeft } from 'lucide-react';
+import { useUpdateShortcut } from '@/components/ui/BuildInfo';
 import { useWorkspace } from '@/data/workspace';
 import { useShortcut, SHORTCUTS } from '@/hooks/useShortcuts';
 import { cn, modKey } from '@/lib/utils';
@@ -24,6 +25,7 @@ export function AppShell() {
   const [mobileNav, setMobileNav] = useState(false);
   const { pathname, search } = useLocation(); // the page behind, while an issue panel is open
   const panel = use(IssuePanelContext);
+  useUpdateShortcut();
   const here = pathname + search + (panel?.identifier ?? '');
   // The mobile drawer closes once a link in it takes you somewhere (state adjusted during render, not in an effect).
   const [navAt, setNavAt] = useState(here);

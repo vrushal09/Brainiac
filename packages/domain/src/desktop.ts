@@ -47,8 +47,14 @@ export interface DesktopProviders { selected: AgentKind | null; list: DesktopPro
 /** A newer release of the desktop app. `ready`: downloaded, installs on restart; otherwise it has to be downloaded. */
 export interface DesktopUpdate { version: string; ready: boolean }
 
+/** What asking for an update found. `unavailable`: it could not be checked, and `reason` says why. */
+export type DesktopUpdateCheck =
+  | { state: 'current' | 'downloading' | 'ready'; version: string }
+  | { state: 'unavailable'; reason: string };
+
 export interface DesktopBridge {
   update(): Promise<DesktopUpdate | null>;
+  checkUpdate(): Promise<DesktopUpdateCheck>;
   installUpdate(): Promise<void>;
   onUpdate(listener: (update: DesktopUpdate) => void): () => void;
   providers(): Promise<DesktopProviders>;

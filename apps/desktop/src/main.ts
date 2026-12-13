@@ -17,7 +17,7 @@ import { allProviders, connectProvider } from './providers.js';
 import { findSession, listSessions, readTranscript } from './sessions.js';
 import { startServer, type YgServer } from '@yg/server';
 import { agentDevice, codeFolder, forgetCodeFolder, pickCodeFolder, resumeAgents, startAgent, stopAgents } from './agent-runner.js';
-import { currentUpdate, installUpdate, watchForUpdates } from './updates.js';
+import { checkUpdate, currentUpdate, installUpdate, watchForUpdates } from './updates.js';
 
 const PORT = Number(process.env.YG_PORT) || 47100;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -121,6 +121,7 @@ function handle<A extends unknown[]>(channel: string, fn: (...args: A) => unknow
 
 function register() {
   handle('update', currentUpdate);
+  handle('checkUpdate', checkUpdate);
   handle('installUpdate', installUpdate);
   handle('providers', providers);
   handle('useProvider', async (agent: AgentKind) => {

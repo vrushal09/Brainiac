@@ -5,6 +5,7 @@ const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(`yg:$
 
 const bridge: DesktopBridge = {
   update: () => invoke('update'),
+  checkUpdate: () => invoke('checkUpdate'),
   installUpdate: () => invoke('installUpdate'),
   onUpdate: (listener) => {
     const handler = (_: unknown, update: DesktopUpdate) => listener(update);
