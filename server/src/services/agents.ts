@@ -643,6 +643,15 @@ async function taskFiles(ws: string, issueId: string) {
   return files;
 }
 
+/** The repository's review status (by name, in the issue's team), unless the issue is already in it. */
+export async function findReviewStatus(tx: Transaction, ws: string, issue: { teamId: string; statusId: string }, name: string | undefined) {
+  if (!name) return null;
+  const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', issue.teamId).limit(100));
+  const match = statuses.docs.find((s) => String(s.get('name')).toLowerCase() === name.toLowerCase());
+  const category = STATUS_CATEGORIES.find((c) => c === match?.get('category'));
+  return match && category && match.id !== issue.statusId ? { id: match.id, category } : null;
+}
+
 /** Progress from the device or its agent (`yg-runner report`). */
 export async function report(d: DeviceActor, runId: string, raw: unknown) {
   const result = await record(d, runId, raw);
@@ -680,13 +689,10 @@ async function record(d: DeviceActor, runId: string, raw: unknown): Promise<{ st
     const issueSnap = await tx.get(issueRef(ws, run.issueId));
     const issue = issueSnap.data() as StoredIssue | undefined;
     // Move the issue to the repository's review status (by name, in the issue's team) when the PR is ready.
-    let reviewStatus: { id: string; category: (typeof STATUS_CATEGORIES)[number] } | null = null;
-    if (next === 'review' && run.status !== 'review' && issue && repo?.reviewStatusName) {
-      const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', issue.teamId).limit(100));
-      const match = statuses.docs.find((s) => String(s.get('name')).toLowerCase() === repo.reviewStatusName.toLowerCase());
-      const category = STATUS_CATEGORIES.find((c) => c === match?.get('category'));
-      if (match && category && match.id !== issue.statusId) reviewStatus = { id: match.id, category };
-    }
+    // With a pull request on the way, the task waits in its current status until the PR's checks pass (see pull-requests.ts).
+    const awaitsChecks = Boolean(run.autoPr || run.prUrl || input.prUrl || run.pr);
+    const reviewStatus = next === 'review' && run.status !== 'review' && !awaitsChecks && issue && repo
+      ? await findReviewStatus(tx, ws, issue, repo.reviewStatusName) : null;
     if (next === 'failed') {
       await finishRunTx(tx, ws, ref, run, { status: 'failed', error: input.error ?? input.message ?? 'The agent reported a failure', summary: input.summary ?? run.summary }, now(), null);
       return { status: 'failed' as const };
