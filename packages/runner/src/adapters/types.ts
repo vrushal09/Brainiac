@@ -36,6 +36,8 @@ export interface TrackedRun {
   /** How many times the stopped agent (or a failed push) was tried again, and when the next try may be. */
   resumes?: number;
   retryAt?: number;
+  /** The agent stopped on a usage limit; the session is continued from `retryAt` without using up the tries. */
+  limited?: boolean;
   /** Bytes of the log already sent to the chat. */
   logOffset?: number;
   /** How the current turn ended, once its result event was read. */

@@ -10,7 +10,17 @@ import { findAccounts, parseClaudeStatus, parseCodexStatus } from './accounts.js
 import { validateApiUrl, validateToken, type RunnerConfig } from './config.js';
 import { resolveProgram, shimScript, type Exec, type SpawnDetached } from './exec.js';
 import { Runner } from './runner.js';
-import { parseStream } from './stream.js';
+import { detectLimit, parseStream } from './stream.js';
+
+describe('detectLimit', () => {
+  it('recognizes usage limits and their reset time', () => {
+    expect(detectLimit('Claude AI usage limit reached|1760000000', 0)).toEqual({ resetAt: 1760000000000 });
+    const at = detectLimit('5-hour limit reached ∙ resets 3pm', new Date(2026, 0, 1, 10).getTime());
+    expect(new Date(at!.resetAt!).getHours()).toBe(15);
+    expect(detectLimit("You've hit your limit", 0)).toEqual({});
+    expect(detectLimit('Error: ECONNRESET', 0)).toBeNull();
+  });
+});
 
 const claim = (over: Partial<ClaimedRun['run']> = {}): ClaimedRun => ({
   run: {
@@ -193,6 +203,38 @@ describe('runner cycle', () => {
       expect(spawn).toHaveBeenCalledTimes(6);
       expect(api.report).toHaveBeenCalledWith('a', expect.objectContaining({ status: 'failed' }));
       expect(runner.tracked.has('a')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('waits out an agent usage limit and continues the session without using up the tries', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yg-limit-'));
+    try {
+      const api = fakeApi([]);
+      let now = 1_000_000;
+      const spawn = vi.fn(async () => ({ pid: 7, exited: new Promise<number>(() => undefined) }));
+      const runner = new Runner({
+        api, exec: fakeExec(() => ({ code: 0 })), spawn: spawn as never, config: config(), homeDir: dir, env: {}, log: () => undefined, statePath: null, now: () => now,
+      });
+      runner.tracked.set('a', {
+        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
+        worktree: dir, logFile: join(dir, 'agent.log'), sessionId: 's1', exitCode: 1, result: { ok: false, text: '5-hour limit reached ∙ resets 3pm' },
+      });
+      await runner.tick();
+      expect(spawn).not.toHaveBeenCalled();
+      expect(api.report).not.toHaveBeenCalledWith('a', expect.objectContaining({ status: 'failed' }));
+      // Hits the limit again and again for far longer than the normal tries allow.
+      for (let i = 0; i < 20; i++) {
+        now += 11 * 60_000;
+        await runner.tick();
+        const t = runner.tracked.get('a')!;
+        t.exitCode = 1;
+        t.result = { ok: false, text: 'Claude AI usage limit reached|9999999999' };
+      }
+      expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(15);
+      expect(runner.tracked.has('a')).toBe(true);
+      expect(runner.tracked.get('a')?.resumes ?? 0).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
