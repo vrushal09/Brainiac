@@ -34,7 +34,7 @@ function seedTeam(batch: WriteBatch, workspaceId: string, teamId: string, key: s
     key,
     name,
     description: '',
-    color: '#6366F1',
+    color: '#2D72BD',
     icon: null,
     private: priv,
     issueCounter: 0,

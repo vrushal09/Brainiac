@@ -111,13 +111,13 @@ export const DEFAULT_STATUSES: Omit<WorkflowStatus, 'id' | 'teamId'>[] = [
   { name: 'Todo', category: 'unstarted', color: '#64748B', position: 2, description: '' },
   { name: 'In Progress', category: 'started', color: '#EAB308', position: 3, description: '' },
   { name: 'In Review', category: 'started', color: '#22C55E', position: 4, description: '' },
-  { name: 'Done', category: 'completed', color: '#6366F1', position: 5, description: '' },
+  { name: 'Done', category: 'completed', color: '#2D72BD', position: 5, description: '' },
   { name: 'Canceled', category: 'canceled', color: '#6B7280', position: 6, description: '' },
 ];
 
 export const DEFAULT_LABELS = [
   { name: 'Bug', color: '#EF4444' },
-  { name: 'Feature', color: '#8B5CF6' },
+  { name: 'Feature', color: '#38BDF8' },
   { name: 'Improvement', color: '#3B82F6' },
   { name: 'Documentation', color: '#14B8A6' },
 ];

@@ -303,7 +303,7 @@ export async function importCsv(
           tx.create(root.collection('labels').doc(id), {
             id,
             name,
-            color: '#6366F1',
+            color: '#2D72BD',
             teamId: null,
             parentId: null,
             createdAt: now(),

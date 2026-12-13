@@ -6,7 +6,7 @@
     var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.classList.toggle('dark', dark);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#000000' : '#ffffff');
+    if (meta) meta.setAttribute('content', dark ? '#111214' : '#ffffff');
     document.documentElement.dataset.density = localStorage.getItem('yg.density') || 'compact';
   } catch {
     // Storage unavailable (private mode): fall back to CSS defaults.

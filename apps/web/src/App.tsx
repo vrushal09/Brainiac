@@ -106,7 +106,7 @@ export function App() {
   }, [setUser]);
   return (
     <>
-      <Toaster position="bottom-right" toastOptions={{ className: '!bg-elevated !text-fg !border-border !text-sm', actionButtonStyle: { background: 'var(--yg-fg)', color: 'var(--yg-bg)' }, descriptionClassName: '!text-fg-muted' }} />
+      <Toaster position="bottom-right" toastOptions={{ className: '!bg-elevated !text-fg !border-border !text-sm', actionButtonStyle: { background: 'var(--yg-accent)', color: 'var(--yg-accent-fg)' }, descriptionClassName: '!text-fg-muted' }} />
       {error ? <p role="alert" className="p-6 text-danger">{error}. Is the vBot server running?</p> : !authReady ? <Center /> : !user ? <SignInPage problem={problem} onSignedIn={setUser} /> : (
         <BrowserRouter>
           <Suspense fallback={<Center />}>

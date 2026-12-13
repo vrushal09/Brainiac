@@ -36,8 +36,9 @@ export function slugify(s: string): string {
 }
 
 /** Deterministic avatar hue from id. */
+/** A stable hue per id, skipping the purples and pinks (260–350). */
 export function hue(id: string): number {
   let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 270;
+  return h < 260 ? h : h + 90;
 }

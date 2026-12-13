@@ -24,7 +24,7 @@ export const projectCreate = createProjectInput.extend({
   memberIds: z.array(idSchema).max(200).default([]),
   startDate: date.nullable().default(null),
   targetDate: date.nullable().default(null),
-  color: colorSchema.default('#6366F1'),
+  color: colorSchema.default('#2D72BD'),
 }).strict();
 function patchShape<S extends z.ZodRawShape>(shape: S) {
   type WithoutDefaults = { [K in keyof S]: S[K] extends z.ZodDefault<infer Inner> ? Inner : S[K] };

@@ -132,7 +132,7 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title="New project">
       <form className="space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <LogoField project={{ icon, color: '#6366F1' }} onChange={setIcon} disabled={busy} />
+        <LogoField project={{ icon, color: '#2D72BD' }} onChange={setIcon} disabled={busy} />
         <Field label="Name"><input required autoFocus className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
         <Field label="Key" hint="Starts every issue number, for example OPS-1."><input required className={inputCls} value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} maxLength={6} aria-invalid={!!key && !keyOk} /></Field>
         <div>

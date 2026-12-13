@@ -336,7 +336,7 @@ function ActivityFeed({ issue }: { issue: Issue }) {
       <div className="mb-3 flex gap-1 border-b border-border" role="tablist" aria-label="Activity filter">
         {(['all', 'activity', 'comments'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-            className={cn('-mb-px border-b-2 px-3 py-1.5 text-sm capitalize', tab === t ? 'border-fg font-medium text-fg' : 'border-transparent text-fg-muted hover:text-fg')}>
+            className={cn('-mb-px border-b-2 px-3 py-1.5 text-sm capitalize', tab === t ? 'border-accent font-medium text-accent-text' : 'border-transparent text-fg-muted hover:text-fg')}>
             {t}
           </button>
         ))}

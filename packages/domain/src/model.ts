@@ -85,7 +85,6 @@ export interface WorkspaceSettings {
   joinPolicy: 'invite_only' | 'domain';
   allowedDomains: string[];
   defaultRole: 'member' | 'guest' | 'viewer';
-  brandColor: string | null;
   logoUrl: string | null;
   description?: string;
   terminology: Partial<Record<'issue' | 'project' | 'cycle' | 'team', string>>;
@@ -98,7 +97,6 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   joinPolicy: 'invite_only',
   allowedDomains: [],
   defaultRole: 'member',
-  brandColor: null,
   logoUrl: null,
   terminology: {},
   features: { cycles: true, documents: true, ai: false, timeTracking: true, automations: true },
@@ -521,7 +519,7 @@ export const createProjectInput = z.object({
   state: z.enum(PROJECT_STATES).default('planned'),
   startDate: dateOnlySchema.nullable().default(null),
   targetDate: dateOnlySchema.nullable().default(null),
-  color: colorSchema.default('#6366F1'),
+  color: colorSchema.default('#2D72BD'),
   private: z.boolean().default(false),
 });
 

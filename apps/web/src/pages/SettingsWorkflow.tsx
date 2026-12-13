@@ -16,7 +16,7 @@ import { EmptyState, Field, inputCls } from '@/components/ui/misc';
 import { Picker } from '@/components/ui/Picker';
 import { LabelDot, StatusIcon } from '@/components/ui/icons';
 
-export const COLORS = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#6366F1', '#8B5CF6', '#EC4899', '#64748B'];
+export const COLORS = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#2D72BD', '#38BDF8', '#EC4899', '#64748B'];
 const CATEGORY_LABEL: Record<StatusCategory, string> = {
   triage: 'Triage', backlog: 'Backlog', unstarted: 'Unstarted', started: 'Started', completed: 'Completed', canceled: 'Canceled',
 };

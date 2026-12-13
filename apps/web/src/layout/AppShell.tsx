@@ -1,4 +1,4 @@
-import { use, useEffect, useState } from 'react';
+import { use, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { Tooltip as T } from 'radix-ui';
 import { Menu, PanelLeft } from 'lucide-react';
@@ -40,13 +40,6 @@ export function AppShell() {
   useShortcut('g v', () => navigate(`${base}/views`));
   useShortcut('g d', () => navigate(`${base}/docs`));
   useShortcut('g s', () => navigate(`${base}/settings`));
-
-  // Apply workspace brand color as accent (custom branding).
-  useEffect(() => {
-    const c = ws.workspace.settings?.brandColor;
-    if (c) document.documentElement.style.setProperty('--yg-accent', c);
-    return () => { document.documentElement.style.removeProperty('--yg-accent'); };
-  }, [ws.workspace.settings?.brandColor]);
 
   const sidebar = <Sidebar />;
 

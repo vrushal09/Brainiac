@@ -148,7 +148,7 @@ export function ThemeSwitch() {
         <button
           key={value} role="radio" aria-checked={theme === value} aria-label={`${label} theme`} title={`${label} theme`} tabIndex={theme === value ? 0 : -1}
           onClick={() => setTheme(value)}
-          className={cn('flex h-6 w-6 items-center justify-center rounded-sm transition-colors', theme === value ? 'bg-active text-fg' : 'text-fg-subtle hover:text-fg')}
+          className={cn('flex h-6 w-6 items-center justify-center rounded-sm transition-colors', theme === value ? 'bg-accent-soft text-accent-text' : 'text-fg-subtle hover:text-fg')}
         >
           <Icon size={12} />
         </button>
@@ -252,7 +252,7 @@ export function NavItem({ to, icon, label, ariaLabel, badge, trailing, end, team
       to={to} end={end} draggable={false} aria-label={ariaLabel}
       className={({ isActive }) => cn(
         'relative flex h-7 items-center gap-2 rounded-md px-2 text-fg-muted transition-colors duration-100 hover:bg-hover hover:text-fg',
-        isActive && searchMatches && 'bg-active font-medium text-fg',
+        isActive && searchMatches && 'bg-accent-soft font-medium text-accent-text',
         className,
       )}
     >

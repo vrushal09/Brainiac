@@ -46,7 +46,7 @@ async function workspaceDashboard(actor: Actor, workspaceId: string): Promise<Da
   const projects = projectSnap.docs
     .filter((p) => admin || p.get('private') !== true || p.get('leadId') === actor.uid || ((p.get('memberIds') as string[] | undefined) ?? []).includes(actor.uid))
     .map((p) => ({
-      id: p.id, name: p.get('name'), state: p.get('state'), color: p.get('color') ?? '#6366F1', targetDate: p.get('targetDate') ?? null,
+      id: p.id, name: p.get('name'), state: p.get('state'), color: p.get('color') ?? '#2D72BD', targetDate: p.get('targetDate') ?? null,
       issueCount: p.get('issueCount') ?? 0, completedIssueCount: p.get('completedIssueCount') ?? 0, leadId: p.get('leadId') ?? null,
     }));
   return {

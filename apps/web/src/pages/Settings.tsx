@@ -111,7 +111,6 @@ function General() {
   const ws = useWorkspace();
   const w = ws.workspace;
   const [name, setName] = useState(w.name);
-  const [brand, setBrand] = useState(w.settings?.brandColor ?? '#2567B0');
   const [description, setDescription] = useState(w.settings?.description ?? '');
   const uploadLogo = async (file: File | undefined) => {
     if (!file) return;
@@ -143,13 +142,6 @@ function General() {
           <p className="mt-1 text-xs text-fg-subtle">PNG, JPG or WebP. It is cropped to a square.</p>
         </div>
         <Field label="URL key" hint="Set at creation."><input disabled className={inputCls} value={w.slug} /></Field>
-        <Field label="Brand color" hint="Used as the accent color for everyone in this workspace.">
-          <div className="flex items-center gap-2">
-            <input type="color" disabled={disabled} value={brand} onChange={(e) => setBrand(e.target.value)} className="h-8 w-12 rounded border border-border" aria-label="Brand color" />
-            <Button disabled={disabled} onClick={() => save({ settings: { ...w.settings, brandColor: brand } })}>Apply</Button>
-            <Button disabled={disabled} variant="ghost" onClick={() => save({ settings: { ...w.settings, brandColor: null } })}>Reset</Button>
-          </div>
-        </Field>
       </Card>
       {ws.can('workspace.delete') && <><PauseWorkspace /><DeleteWorkspace /></>}
     </>
@@ -393,7 +385,7 @@ export function TeamDialog({ team, onClose }: { team: Team; onClose: () => void 
   );
 }
 
-const LABEL_COLORS = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#6366F1', '#8B5CF6', '#EC4899', '#64748B'];
+const LABEL_COLORS = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#14B8A6', '#3B82F6', '#2D72BD', '#38BDF8', '#EC4899', '#64748B'];
 
 function Labels() {
   const ws = useWorkspace();

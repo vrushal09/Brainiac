@@ -99,16 +99,17 @@ export function useWorkspaceLoader(workspaceId: string): WorkspaceLoadState {
     if (!ready) return { status: 'missing' };
     if (!ws.data || members.loading || teams.loading || statuses.loading) return { status: 'loading' };
     const m = me.data!;
+    const allLabels = labels.data.map(recolor);
     const visibleTeams = teams.data
       .filter((t) => !t.archivedAt)
       .sort((a, b) => a.name.localeCompare(b.name));
-    const sortedStatuses = [...statuses.data].sort((a, b) => a.position - b.position);
+    const sortedStatuses = statuses.data.map(recolor).sort((a, b) => a.position - b.position);
     // Triage was removed: its states are no longer offered, but issues still in one keep their name (statusById).
     const activeStatuses = sortedStatuses.filter((s) => s.category !== 'triage');
     const statusesByTeam = new Map<string, WorkflowStatus[]>();
     for (const s of activeStatuses) statusesByTeam.set(s.teamId, [...(statusesByTeam.get(s.teamId) ?? []), s]);
     const projMap = new Map<string, Project>();
-    for (const p of [...projectsPublic.data, ...projectsMine.data]) projMap.set(p.id, p);
+    for (const p of [...projectsPublic.data, ...projectsMine.data]) projMap.set(p.id, recolor(p));
     const projects = [...projMap.values()].filter((p) => !p.archivedAt).sort((a, b) => a.name.localeCompare(b.name));
     const activeMembers = members.data.filter((x) => !x.deactivated).sort((a, b) => a.displayName.localeCompare(b.displayName));
     return {
@@ -124,8 +125,8 @@ export function useWorkspaceLoader(workspaceId: string): WorkspaceLoadState {
         statuses: activeStatuses,
         statusById: new Map(sortedStatuses.map((s) => [s.id, s])),
         statusesByTeam,
-        labels: [...labels.data].sort((a, b) => a.name.localeCompare(b.name)),
-        labelById: new Map(labels.data.map((l) => [l.id, l])),
+        labels: [...allLabels].sort((a, b) => a.name.localeCompare(b.name)),
+        labelById: new Map(allLabels.map((l) => [l.id, l])),
         projects,
         projectById: projMap,
         fields: fields.data.filter((f) => f.archivedAt === null).sort((a, b) => a.position - b.position),
@@ -134,6 +135,13 @@ export function useWorkspaceLoader(workspaceId: string): WorkspaceLoadState {
       },
     };
   }, [me, ready, ws, members, teams, statuses, labels, projectsPublic, projectsMine, fields]);
+}
+
+/** The old purple defaults are stored in existing workspaces; they show in the logo's blues. */
+const OLD_COLORS: Record<string, string> = { '#6366F1': '#2D72BD', '#8B5CF6': '#38BDF8' };
+function recolor<T extends { color?: string | null }>(item: T): T {
+  const next = OLD_COLORS[item.color?.toUpperCase() ?? ''];
+  return next ? { ...item, color: next } : item;
 }
 
 export function WorkspaceProvider({ value, children }: { value: WorkspaceData; children: ReactNode }) {

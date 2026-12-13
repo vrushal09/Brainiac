@@ -225,7 +225,7 @@ function Card({ issue, overlay, handle }: { issue: Issue; overlay?: boolean; han
     <article
       onClick={() => navigate(`/${ws.workspace.id}/issue/${issue.identifier}`)}
       className={cn(
-        'group cursor-default rounded-md border border-border bg-elevated p-2.5 text-base shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-[0_2px_6px_-2px_rgb(0_0_0/0.12)]',
+        'group cursor-default rounded-md border border-border bg-elevated p-2.5 text-base shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow,translate] duration-150 hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-[0_2px_6px_-2px_rgb(0_0_0/0.12)]',
         overlay && 'yg-lift cursor-grabbing border-border-strong shadow-lift',
       )}
     >

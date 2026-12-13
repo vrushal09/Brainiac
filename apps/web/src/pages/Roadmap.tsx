@@ -16,7 +16,7 @@ import { cn, formatDate, today } from '@/lib/utils';
 
 const ZOOMS = [{ weeks: 5, label: 'Month' }, { weeks: 12, label: 'Quarter' }, { weeks: 26, label: '6 months' }];
 /** Tells projects apart when they share a color (new projects all start with the same one). */
-const PALETTE = ['#e9a825', '#3fa7ad', '#9373d6', '#dd6b62', '#4f8fd0', '#59a86c', '#d56fa6', '#8c8f3f'];
+const PALETTE = ['#e9a825', '#3fa7ad', '#38bdf8', '#dd6b62', '#4f8fd0', '#59a86c', '#d56fa6', '#8c8f3f'];
 
 /** Tasks and project dates over time: every project of the workspace, or the one whose menu you're in. */
 export function RoadmapPage() {

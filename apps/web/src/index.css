@@ -73,25 +73,25 @@
   --yg-success: #1f7a50; /* ≥4.5:1 as text, incl. on success/10 */
   --yg-warning: #d6890b;
   --yg-ring: #6ea3da;
-  --yg-selection: rgb(91 91 214 / 0.24);
+  --yg-selection: rgb(45 114 189 / 0.24);
   --yg-scrollbar: #d3d3da;
-  --yg-drop: rgb(91 91 214 / 0.06);
+  --yg-drop: rgb(45 114 189 / 0.07);
   --row-h: 36px;
   color-scheme: light;
 }
 
 .dark {
-  --yg-bg: #000000;
-  --yg-bg-subtle: #000000;
-  --yg-panel: #000000;
-  --yg-elevated: #0c0c0c;
-  --yg-hover: #161616;
-  --yg-active: #202020;
-  --yg-border: #1f1f1f;
-  --yg-border-strong: #333333;
+  --yg-bg: #111214;
+  --yg-bg-subtle: #141619;
+  --yg-panel: #17181c;
+  --yg-elevated: #1c1e22;
+  --yg-hover: #24262b;
+  --yg-active: #2c2f35;
+  --yg-border: #2a2d32;
+  --yg-border-strong: #3c4047;
   --yg-fg: #ededed;
-  --yg-fg-muted: #a3a3a3;
-  --yg-fg-subtle: #8c8c8c; /* ≥4.5:1 on all dark surfaces */
+  --yg-fg-muted: #adb1b8;
+  --yg-fg-subtle: #969aa2; /* ≥4.5:1 on all dark surfaces */
   --yg-accent: #2d72bd; /* fills behind white text: 4.8:1 */
   --yg-accent-fg: #ffffff;
   --yg-accent-soft: #15273c;
@@ -101,9 +101,9 @@
   --yg-success: #3dd68c;
   --yg-warning: #f1a10d;
   --yg-ring: #3f7fc2;
-  --yg-selection: rgb(122 122 240 / 0.38);
-  --yg-scrollbar: #333333;
-  --yg-drop: rgb(122 122 240 / 0.07);
+  --yg-selection: rgb(88 150 206 / 0.38);
+  --yg-scrollbar: #3c4047;
+  --yg-drop: rgb(88 150 206 / 0.09);
   color-scheme: dark;
 }
 
@@ -125,6 +125,12 @@
   /* Text selection: a clear accent tint that keeps the text's own color readable in both themes. */
   ::selection { background: var(--yg-selection); color: inherit; }
   input::selection, textarea::selection { background: var(--yg-selection); }
+  input[type='checkbox'], input[type='radio'], input[type='range'], progress { accent-color: var(--yg-accent); }
+  /* Everything clickable eases between states and dips when pressed. `scale`, not `transform`: dragging owns transform. */
+  button, a, [role='button'], [role='tab'], [role='menuitem'], input, textarea, select {
+    transition: background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms, opacity 150ms, filter 150ms, scale 120ms;
+  }
+  button:not(:disabled):active { scale: 0.96; }
   /* Thin, quiet scrollbars that match the surfaces. */
   * { scrollbar-width: thin; scrollbar-color: var(--yg-scrollbar) transparent; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -185,6 +191,16 @@
 
 .yg-slide { animation: yg-slide 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes yg-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
+/* Arrivals. `backwards` only, so nothing keeps a transform afterwards (that would trap fixed and sticky children). */
+@keyframes yg-rise { from { opacity: 0; translate: 0 8px; } }
+#main > :not([data-panel]), nav[aria-label='Main'] [role='group'] > *, [data-panel] section, [aria-label='Activity'] li, .yg-rise {
+  animation: yg-rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+[data-panel] section:nth-of-type(2) { animation-delay: 40ms; }
+[data-panel] section:nth-of-type(3) { animation-delay: 80ms; }
+[data-panel] section:nth-of-type(n + 4) { animation-delay: 120ms; }
+[role='menu'], [role='listbox'] { animation: var(--animate-in); }
 
 .yg-fade { animation: yg-fade 140ms ease-out; }
 @keyframes yg-fade { from { opacity: 0; } to { opacity: 1; } }

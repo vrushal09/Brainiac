@@ -26,7 +26,7 @@ function applyTheme(t: Theme, animate = false) {
   const paint = () => {
     root.classList.toggle('dark', dark);
     // Keep the browser chrome (mobile address bar, PWA title bar) in step with the page.
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#ffffff');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111214' : '#ffffff');
   };
   // Cross-fade when the user picks a theme (reduced motion turns it off in CSS); OS-driven changes switch at once.
   if (!animate || root.classList.contains('dark') === dark) return paint();
