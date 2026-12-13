@@ -55,7 +55,13 @@ export type PullState = Omit<RunPullRequest, 'updatedAt'> & { headRef: string; h
 
 /** The pull request with the result of its checks. */
 export async function pullState(api: GithubApi, number: number): Promise<PullState> {
-  const res = await api.call<GithubPull>(`/pulls/${number}`);
+  // GitHub works out mergeability lazily: the first read of a pull request often has no mergeable_state yet.
+  // Ask again a few times, otherwise the Merge button stays disabled as "still working out".
+  let res = await api.call<GithubPull>(`/pulls/${number}`);
+  for (let attempt = 0; attempt < 3 && res.status === 200 && !res.data.mergeable_state && !res.data.draft && res.data.state === 'open'; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    res = await api.call<GithubPull>(`/pulls/${number}`);
+  }
   if (res.status !== 200) throw githubError('GitHub didn’t return the pull request', res);
   const pr = res.data;
   const [runs, statuses] = await Promise.all([
