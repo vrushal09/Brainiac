@@ -38,7 +38,7 @@ export function HomeShell() {
   );
 
   return (
-    <div className="flex h-full bg-bg">
+    <div className="flex h-full overflow-hidden bg-bg">
       <aside className="hidden shrink-0 border-r border-border md:block">{sidebar}</aside>
       {mobileNav && (
         <div className="fixed inset-0 z-40 md:hidden" onClick={() => setMobileNav(false)}>
@@ -46,7 +46,7 @@ export function HomeShell() {
           <aside className="relative h-full w-60 border-r border-border shadow-pop" onClick={(e) => e.stopPropagation()}>{sidebar}</aside>
         </div>
       )}
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Outlet context={context} />
       </main>
     </div>

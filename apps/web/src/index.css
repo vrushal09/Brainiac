@@ -111,7 +111,8 @@
 [data-density='compact'] { --row-h: 36px; }
 
 @layer base {
-  html, body, #root { height: 100%; }
+  /* Fixed-viewport shell: each pane scrolls itself, the page never does. */
+  html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body {
     @apply bg-bg text-fg font-sans antialiased;
     font-size: var(--text-base);
