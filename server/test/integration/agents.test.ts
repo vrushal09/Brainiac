@@ -186,6 +186,29 @@ describe('agent runs', { timeout: 30_000 }, () => {
     expect((await runner(token, `runs/${run.id}/report`, { status: 'review' })).body.data).toEqual({ status: 'canceled', ignored: true });
   });
 
+  it('limits how many of a person\'s runs work at once; the others wait in the queue', async () => {
+    const { ws, teamId, repoId, deviceId, issue, token } = await setup();
+    await act(owner, { action: 'updateDevice', workspaceId: ws, deviceId, patch: { maxConcurrent: 3 } });
+    await heartbeat(token);
+    const second = await createIssue(owner, ws, { teamId, title: 'Fix the logout redirect', assigneeIds: [member.uid] });
+    const runs: string[] = [];
+    for (const i of [issue, second]) {
+      await act(member, { action: 'saveBrief', workspaceId: ws, issueId: i.id, brief: readyBrief(repoId) });
+      runs.push((await act<{ id: string }>(member, { action: 'startRun', workspaceId: ws, issueId: i.id })).id);
+    }
+    await expect(act(member, { action: 'setWorkers', workspaceId: ws, maxParallel: 0 })).rejects.toThrow();
+    await expect(act(guest, { action: 'setWorkers', workspaceId: ws, maxParallel: 1 })).rejects.toThrow(/agents.run/);
+    await act(member, { action: 'setWorkers', workspaceId: ws, maxParallel: 1 });
+    expect((await runner<ClaimedRun | null>(token, 'claim')).body.data?.run.id).toBe(runs[0]);
+    // The device has room, but the person's limit is reached.
+    expect((await runner(token, 'claim')).body.data).toBeNull();
+    expect((await runsCol(ws).doc(runs[1]!).get()).get('status')).toBe('queued');
+    // The limit never turned automatic start on.
+    expect((await db.doc(`workspaces/${ws}/agentPrefs/${member.uid}`).get()).data()).toMatchObject({ mode: 'off', maxParallel: 1 });
+    await act(member, { action: 'setWorkers', workspaceId: ws, maxParallel: 2 });
+    expect((await runner<ClaimedRun | null>(token, 'claim')).body.data?.run.id).toBe(runs[1]);
+  });
+
   it('puts runs back in the queue when a device claims but never starts them', async () => {
     const { ws, repoId, issue, token } = await setup();
     await heartbeat(token);

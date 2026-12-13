@@ -20,8 +20,8 @@ import {
   agentActionSchema, agentBranchName, atLeast, agentBriefInputSchema, briefReadiness, canTransitionRun,
   DEVICE_TOKEN_PREFIX, isActiveRunStatus, isRole, MAX_AGENT_REPOS, MAX_DEVICES, MAX_RUN_ATTEMPTS, memberCanSeeTeam,
   previewUrlFor, prNumberFromUrl, rankDevices, renderAgentPrompt, RUN_CLAIM_LEASE_MS, runnerHeartbeatSchema,
-  runnerReportSchema, statusTransitionPatch, STATUS_CATEGORIES,
-  type AgentBriefFields, type AgentKind, type AgentRepo, type AgentRun, type AgentRunEvent, type AgentRunStatus,
+  runnerReportSchema, statusTransitionPatch, STATUS_CATEGORIES, MAX_USER_PARALLEL, userParallelLimit,
+  type AgentBriefFields, type AgentKind, type AgentPref, type AgentRepo, type AgentRun, type AgentRunEvent, type AgentRunStatus,
   type ClaimedRun, type Device, type FollowUpKind, type Issue,
 } from '@yg/domain';
 import { db, now } from '../core/admin.js';
@@ -31,7 +31,7 @@ import { AppError, parse } from '../core/errors.js';
 import { publicHookBase } from '../platform/public-url.js';
 import { bucket } from '../platform/storage.js';
 import { listRepoBranches, setProjectCode, startTask } from './task-start.js';
-import { pickRequests, setAutoStart } from './auto-start.js';
+import { pickRequests, setAutoStart, setWorkers } from './auto-start.js';
 import { sendMessage } from './run-chat.js';
 import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
 
@@ -518,6 +518,7 @@ export async function agentAction(actor: Actor, raw: unknown) {
     case 'followUpRun': return followUpRun(actor, ws, input);
     case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text);
     case 'setAutoStart': return setAutoStart(actor, ws, input.mode, input.agent);
+    case 'setWorkers': return setWorkers(actor, ws, input.maxParallel);
     case 'setProjectCode': return setProjectCode(actor, ws, input);
     case 'repoBranches': return listRepoBranches(actor, ws, input.repoUrl);
     case 'startTask': return startTask(actor, ws, input);
@@ -590,8 +591,19 @@ export async function claim(d: DeviceActor): Promise<ClaimedRun | null> {
       const working = await tx.get(runsCol(ws).where('deviceId', '==', d.deviceId).where('status', 'in', ['starting', 'running']).limit(32));
       // A run waiting for someone's answer doesn't hold up the next one.
       if (working.docs.filter((r) => !r.get('waiting')).length >= device.maxConcurrent) return null;
-      const next = await tx.get(runsCol(ws).where('candidateDeviceIds', 'array-contains', d.deviceId).where('status', '==', 'queued').orderBy('createdAt', 'asc').limit(1));
-      const snap = next.docs[0];
+      const next = await tx.get(runsCol(ws).where('candidateDeviceIds', 'array-contains', d.deviceId).where('status', '==', 'queued').orderBy('createdAt', 'asc').limit(25));
+      // Each person has their own limit of runs working at once, wherever they run: the oldest run whose person has room goes first.
+      const room = new Map<string, boolean>();
+      let snap: (typeof next.docs)[number] | undefined;
+      for (const candidate of next.docs) {
+        const uid = candidate.get('runAsUserId') as string;
+        if (!room.has(uid)) {
+          const limit = userParallelLimit((await tx.get(db.doc(`${wsPath(ws)}/agentPrefs/${uid}`))).data() as AgentPref | undefined);
+          const busy = await tx.get(runsCol(ws).where('runAsUserId', '==', uid).where('status', 'in', ['starting', 'running']).limit(MAX_USER_PARALLEL * 4));
+          room.set(uid, busy.docs.filter((r) => !r.get('waiting')).length < limit);
+        }
+        if (room.get(uid)) { snap = candidate; break; }
+      }
       if (!snap) return null;
       const run = snap.data() as AgentRun;
       // A command device without a mapping clones the repository itself.

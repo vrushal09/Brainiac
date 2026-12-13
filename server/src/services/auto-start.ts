@@ -31,9 +31,25 @@ export async function setAutoStart(actor: Actor, ws: string, mode: AutoStartMode
     const t = now();
     // Turning it on never picks up what was assigned before.
     const enabledAt = old && old.mode !== 'off' ? old.enabledAt : t;
-    tx.set(prefsRef(ws, actor.uid), { userId: actor.uid, mode, agent, enabledAt, updatedAt: t } satisfies AgentPref);
+    tx.set(prefsRef(ws, actor.uid), {
+      userId: actor.uid, mode, agent, enabledAt, updatedAt: t, ...(old?.maxParallel ? { maxParallel: old.maxParallel } : {}),
+    } satisfies AgentPref);
   });
   await audit(ws, actor, 'agent_auto_start.set', 'member', actor.uid, { mode, agent });
+  return { ok: true as const };
+}
+
+/** How many of the person's runs work at once; the rest wait in the queue. */
+export async function setWorkers(actor: Actor, ws: string, maxParallel: number) {
+  if (actor.token) throw new AppError('permission-denied', 'This needs a signed-in vBot session');
+  await authorize(actor, ws, 'agents.run');
+  await db.runTransaction(async (tx) => {
+    const old = (await tx.get(prefsRef(ws, actor.uid))).data() as AgentPref | undefined;
+    const t = now();
+    // Without a saved choice, automatic start stays off.
+    tx.set(prefsRef(ws, actor.uid), { userId: actor.uid, mode: 'off', agent: 'claude', enabledAt: t, ...old, maxParallel, updatedAt: t } satisfies AgentPref);
+  });
+  await audit(ws, actor, 'agent_workers.set', 'member', actor.uid, { maxParallel });
   return { ok: true as const };
 }
 

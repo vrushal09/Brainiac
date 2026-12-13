@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Copy } from 'lucide-react';
 import { toast } from 'sonner';
-import { AGENT_KINDS, AGENT_LABEL, AUTO_START_LABEL, AUTO_START_MODES, deviceOnline, type AgentKind, type AutoStartMode, type Device, type DeviceAccount } from '@yg/domain';
+import { AGENT_KINDS, AGENT_LABEL, AUTO_START_LABEL, AUTO_START_MODES, deviceOnline, MAX_USER_PARALLEL, userParallelLimit, type AgentKind, type AutoStartMode, type Device, type DeviceAccount } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAutoStart, useDevices } from '@/data/agents';
 import { desktop } from '@/lib/desktop';
@@ -58,6 +58,14 @@ function AutoStartSetting() {
       toast.error(errorMessage(e));
     }
   };
+  const workers = userParallelLimit(pref.data);
+  const saveWorkers = async (maxParallel: number) => {
+    try {
+      await agentCall({ action: 'setWorkers', workspaceId: ws.workspace.id, maxParallel });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
   if (!ws.can('agents.run')) return null;
   return (
     <div className="border-t border-border px-4 py-3">
@@ -71,6 +79,15 @@ function AutoStartSetting() {
             {AGENT_KINDS.map((a) => <option key={a} value={a}>{AGENT_LABEL[a]}</option>)}
           </select>
         )}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label htmlFor="workers" className="mr-auto text-sm font-medium">
+          Tasks worked on at once
+          <span className="block text-xs font-normal text-fg-muted">The others wait in the queue. This counts all your tasks, in every project.</span>
+        </label>
+        <select id="workers" className={cn(inputCls, 'w-20')} value={workers} disabled={pref.loading} onChange={(e) => void saveWorkers(Number(e.target.value))}>
+          {Array.from({ length: MAX_USER_PARALLEL }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
       </div>
       {mode === 'auto' && (
         <p className="mt-1.5 text-xs text-fg-muted">
