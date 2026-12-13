@@ -6,20 +6,27 @@ import express, { type NextFunction } from 'express';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { DbError, getDatabase, type DocumentData } from '@yg/localdb/admin';
+import { dataDir, DbError, getDatabase, type DocumentData } from '@yg/localdb/admin';
 import type { Write } from '@yg/localdb/engine';
 import { allowedOrigins } from './api/auth.js';
+import { cloudConfig } from './cloud/config.js';
+import { firestoreRemote } from './cloud/firestore.js';
+import { browserSignIn } from './cloud/browser-signin.js';
+import { createSync } from './cloud/sync.js';
+import { teamMode } from './cloud/team.js';
 import * as exported from './index.js';
 import { auth, owner, ownerToken } from './platform/auth.js';
 import { startSchedules, startTriggers, sweepExpired } from './platform/events.js';
 import { HttpsError, type Callable, type Request, type Response } from './platform/https.js';
-import { BUCKET, bucket } from './platform/storage.js';
+import { BUCKET, bucket, syncFiles } from './platform/storage.js';
 import { decode as decodeValue, encode as encodeValue, type QuerySpec } from '@yg/localdb/values';
 
 export interface ServerOptions {
   /** The built web app (apps/web/dist); leave out when something else serves the page. */
   webDir?: string;
   port?: number;
+  /** Called when a sign-in in the browser succeeded, so a desktop window can come to the front. */
+  onSignedIn?(): void;
 }
 
 export interface YgServer { origin: string; close(): void }
@@ -39,13 +46,29 @@ const internal = (path: string) => path.startsWith('_');
 
 export async function startServer(options: ServerOptions = {}): Promise<YgServer> {
   const port = options.port ?? (Number(process.env.YG_PORT) || 47100);
+  const { firebase } = cloudConfig();
+  // Team mode keeps its own database file, so the data of the single-owner app is never touched.
+  const shared = !!firebase && !firebase.serviceAccount;
+  if (shared) process.env.YG_DB_FILE ??= join(dataDir(), 'team.db');
   const db = getDatabase();
+  const team = shared ? teamMode(firebase, db) : null;
+  let stopSync = () => team?.close();
+  if (firebase && !team) {
+    // Before the triggers start, so taking the cloud copy does not set them off.
+    const sync = createSync(db.engine, firestoreRemote(firebase));
+    await sync.start().catch((e: unknown) => console.error('Cannot reach Firestore; using the copy on this PC', e));
+    const stopWatching = sync.watch();
+    stopSync = () => { stopWatching(); void sync.push(); };
+  }
   const stopTriggers = startTriggers(exported, db);
-  const stopSchedules = startSchedules(exported, db);
+  // Scheduled jobs would run once on every member's PC, so team mode leaves them off.
+  const stopSchedules = team ? () => {} : startSchedules(exported, db);
   sweepExpired(db);
   const sweep = setInterval(() => sweepExpired(db), 3_600_000);
   sweep.unref();
-  await db.doc(`users/${owner().uid}`).get().then((snap) => (snap.exists ? undefined : snap.ref.set({
+  void syncFiles().catch((e: unknown) => console.error('ImageKit copy failed; it will be retried at the next start', e));
+  team?.resume();
+  if (!team) await db.doc(`users/${owner().uid}`).get().then((snap) => (snap.exists ? undefined : snap.ref.set({
     id: owner().uid, displayName: owner().displayName, email: owner().email, photoURL: null,
     createdAt: Date.now(), updatedAt: Date.now(), defaultWorkspaceId: null,
   })));
@@ -59,7 +82,8 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
     const origin = req.headers.origin;
     const external = req.path.startsWith('/hooks/');
     if (!external && host !== 'localhost' && host !== '127.0.0.1') return void res.status(403).send('Forbidden');
-    if (origin && !allowedOrigins.has(origin) && /^\/(local|db|callable|files)\b/.test(req.path)) return void res.status(403).send('Forbidden');
+    // The hosted sign-in page posts its result here from another origin; its one-time `state` is what is checked.
+    if (origin && !allowedOrigins.has(origin) && req.path !== '/local/signin/callback' && /^\/(local|db|callable|files)\b/.test(req.path)) return void res.status(403).send('Forbidden');
     res.set(SECURITY_HEADERS);
     next();
   });
@@ -72,8 +96,51 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
     void session(req).then((user) => (user ? next() : res.status(401).json({ error: { code: 'unauthenticated', message: 'Sign in required' } })));
   };
 
+  /** Whether sign-in (Firebase) is on. */
+  app.get('/local/config', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ signIn: !!firebase, team: shared });
+  });
+
   app.get('/local/session', (_req, res) => {
+    if (firebase) return void res.status(401).json({ error: { code: 'unauthenticated', message: 'Sign in with Google' } });
     res.set('Cache-Control', 'no-store').json({ ...owner(), token: ownerToken() });
+  });
+
+  // Sign-in happens in the system browser, on the Firebase Hosting page in `hosting/`.
+  const flow = firebase && browserSignIn(firebase, port, undefined, team);
+  const off = (res: Response) => void res.status(404).json({ error: { code: 'not-found', message: 'Sign-in is off' } });
+
+  app.post('/local/signin/start', express.json(), (req, res) => {
+    if (!flow) return off(res);
+    res.json(flow.start(req.body?.provider === 'github' ? 'github' : 'google'));
+  });
+
+  app.post('/local/signin/callback', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
+    if (!flow) return off(res);
+    const problem = await flow.finish((req.body ?? {}) as Record<string, unknown>);
+    if (!problem) options.onSignedIn?.();
+    res.status(problem ? 403 : 200).type('text/plain; charset=utf-8').set('Cache-Control', 'no-store')
+      .send(problem ?? 'Done. You can close this tab and return to vBot.');
+  });
+
+  app.get('/local/signin/result', (req, res) => {
+    if (!flow) return off(res);
+    res.set('Cache-Control', 'no-store').json(flow.collect(String(req.query.state)) ?? { waiting: true });
+  });
+
+  /** Lets the page check a session it kept. */
+  app.get('/local/me', async (req, res) => {
+    const user = await session(req);
+    if (!user) return void res.status(401).json({ error: { code: 'unauthenticated', message: 'Sign in again' } });
+    const { uid, email, displayName, photoURL } = await auth.getUser(user.uid);
+    res.set('Cache-Control', 'no-store').json({ uid, email, displayName, photoURL });
+  });
+
+  app.post('/local/signout', signedIn, async (req, res) => {
+    const token = /^Bearer (\S+)$/i.exec(req.get('Authorization') ?? '')?.[1];
+    if (token) await auth.revokeToken(token);
+    team?.signOut();
+    res.json({});
   });
 
   // ---------------------------------------------------------------- data
@@ -118,7 +185,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
         names.add(collection).add(collection.slice(collection.lastIndexOf('/') + 1));
       }
       if (names.size) res.write(`data: ${JSON.stringify([...names])}\n\n`);
-    });
+    }, { remote: true });
     const keepAlive = setInterval(() => res.write(': ping\n\n'), 25_000);
     res.on('close', () => { stop(); clearInterval(keepAlive); });
   });
@@ -129,7 +196,15 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
     if (typeof handler !== 'function' || !('callable' in handler)) return void res.status(404).json({ error: { code: 'not-found', message: 'Unknown action' } });
     const user = await session(req);
     try {
-      const result = await handler({ data: req.body?.data, auth: user ? { uid: user.uid } : undefined, rawRequest: req });
+      const remote = user && await team?.action(String(req.params.name), user.uid, req.body?.data);
+      if (remote) {
+        if (remote.result === null) throw new HttpsError('not-found', 'Invite not found or expired');
+        return void res.json(remote);
+      }
+      let result = await handler({ data: req.body?.data, auth: user ? { uid: user.uid } : undefined, rawRequest: req });
+      if (team && req.params.name === 'createInvite') {
+        result = { ...(result as object), emailed: await team.invited(String(req.body.data.email)) };
+      }
       res.json({ result: result ?? null });
     } catch (error) {
       const failure = error instanceof HttpsError ? error : new HttpsError('internal', 'Internal error');
@@ -179,6 +254,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
   return {
     origin: `http://localhost:${typeof address === 'object' && address ? address.port : port}`,
     close: () => {
+      stopSync();
       stopTriggers();
       stopSchedules();
       clearInterval(sweep);

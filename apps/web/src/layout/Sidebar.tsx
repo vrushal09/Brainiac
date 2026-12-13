@@ -9,13 +9,13 @@ import { useWorkspace } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { reorderFavorites, toggleFavorite, useFavorites, type Favorite } from '@/data/recents';
 import { orderTeams, useSidebarPrefs } from '@/data/sidebar';
-import { auth, db } from '@/lib/local';
+import { auth, db, googleSignIn, signOut } from '@/lib/local';
 import { webOrigin } from '@/lib/desktop';
 import { errorMessage } from '@/lib/api';
 import { cn, modKey } from '@/lib/utils';
 import { useSession, type Theme } from '@/stores/session';
 import { useUi } from '@/stores/ui';
-import { ChartGantt, LayoutGrid, LayoutList } from 'lucide-react';
+import { ChartGantt, LayoutGrid, LayoutList, LogOut } from 'lucide-react';
 import { WorkspaceLogo } from '@/components/ui/WorkspaceLogo';
 import { useMemberships } from '@/data/memberships';
 import { Avatar } from '@/components/ui/Avatar';
@@ -367,6 +367,7 @@ function WorkspaceSwitcher() {
           <DropdownMenu.Item onSelect={() => navigate(`/${ws.workspace.id}/settings/account`)} className={item}>
             {user && <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={16} />}Account
           </DropdownMenu.Item>
+          {googleSignIn && <DropdownMenu.Item onSelect={() => void signOut()} className={item}><LogOut size={14} />Sign out</DropdownMenu.Item>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

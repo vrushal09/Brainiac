@@ -27,14 +27,18 @@
     "format:check": "prettier --check .",
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration -w @yg/server",
-    "desktop": "npm run build -w packages/domain && npm run build -w @yg/mcp && npm run build -w apps/web && npm run build -w apps/desktop && npm run start -w apps/desktop"
+    "desktop": "npm run build -w packages/domain && npm run build -w @yg/mcp && npm run build -w apps/web && npm run build -w apps/desktop && npm run start -w apps/desktop",
+    "team:migrate": "npm run build -w @yg/domain && npm run team:migrate -w @yg/server --",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-vbot \"vitest run --config tests/rules/vitest.config.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^24.0.0",
     "concurrently": "^10.1.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.0.0",
+    "firebase": "^13.5.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",

@@ -7,7 +7,7 @@ import { canAssignRole, ROLE_LABEL, TOKEN_SCOPES, type ApiToken, type Role, type
 import { useWorkspace } from '@/data/workspace';
 import { useLiveQuery } from '@/hooks/useLive';
 import { api, errorMessage } from '@/lib/api';
-import { auth, db } from '@/lib/local';
+import { auth, db, teamEnabled } from '@/lib/local';
 import { cn, timeAgo } from '@/lib/utils';
 import { useSession, type Density, type Theme } from '@/stores/session';
 import { Avatar } from '@/components/ui/Avatar';
@@ -229,6 +229,7 @@ function Members() {
   return (
     <>
       <H sub={`${ws.members.length} active members`}>Members</H>
+      {teamEnabled && ws.can('members.invite') && <Invites />}
       <Card className="divide-y divide-border">
         {ws.members.map((m) => (
           <div key={m.userId} className="flex items-center gap-3 px-4 py-2.5">
@@ -247,6 +248,48 @@ function Members() {
         ))}
       </Card>
     </>
+  );
+}
+
+type Invite = { id: string; email: string; role: Role; acceptedAt: number | null; revokedAt: number | null; expiresAt: number };
+
+function Invites() {
+  const ws = useWorkspace();
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Exclude<Role, 'owner'>>('member');
+  const [busy, setBusy] = useState(false);
+  const invites = useLiveQuery(query(collection(db, `workspaces/${ws.workspace.id}/invites`), where('acceptedAt', '==', null), limit(100)), (id, d) => ({ ...d, id }) as Invite, [ws.workspace.id]);
+  const pending = invites.data.filter((i) => !i.revokedAt && i.expiresAt > Date.now());
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await api.createInvite({ workspaceId: ws.workspace.id, email: email.trim().toLowerCase(), role });
+      if (r.emailed) toast.success('Invitation emailed');
+      else toast.warning('Invitation saved, but the email was not sent. Ask them to sign in to vBot with that address.');
+      setEmail('');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="mb-3 divide-y divide-border">
+      <form className="flex flex-wrap items-center gap-2 px-4 py-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" aria-label="Email to invite" className={cn(inputCls, 'min-w-48 flex-1')} />
+        <select value={role} aria-label="Role" className="h-7 rounded-md border border-border bg-bg px-2 text-sm" onChange={(e) => setRole(e.target.value as Exclude<Role, 'owner'>)}>
+          {(['admin', 'member', 'guest', 'viewer'] as const).filter((r) => canAssignRole(ws.me.role, null, r)).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+        </select>
+        <Button type="submit" variant="primary" size="sm" disabled={busy || !email.trim()}>{busy ? 'Inviting…' : 'Invite'}</Button>
+      </form>
+      {pending.map((i) => (
+        <div key={i.id} className="flex items-center gap-3 px-4 py-2.5">
+          <p className="min-w-0 flex-1 truncate text-sm">{i.email}</p>
+          <span className="text-sm text-fg-muted">{ROLE_LABEL[i.role]} · invited</span>
+          <Button size="sm" variant="ghost" onClick={() => api.revokeInvite({ workspaceId: ws.workspace.id, inviteId: i.id }).catch((e) => toast.error(errorMessage(e)))}>Revoke</Button>
+        </div>
+      ))}
+    </Card>
   );
 }
 

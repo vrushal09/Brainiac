@@ -12,15 +12,66 @@ let token = '';
 
 export const auth: { currentUser: (LocalUser & { getIdToken(): Promise<string> }) | null } = { currentUser: null };
 
-/** Reads the session the server gives to its own page. */
-export async function loadSession(): Promise<LocalUser> {
-  const res = await fetch('/local/session');
-  if (!res.ok) throw new Error(`The vBot server answered ${res.status}`);
-  const session = (await res.json()) as { uid: string; email?: string; displayName?: string; photoURL?: string; token: string };
+type Session = { uid: string; email?: string; displayName?: string; photoURL?: string | null; token: string };
+
+/** Whether Google sign-in (Firebase) is on for this vBot. */
+export let googleSignIn = false;
+/** Whether others can be invited (team mode). */
+export let teamEnabled = false;
+
+function adopt(session: Session): LocalUser {
   token = session.token;
   const user = { uid: session.uid, email: session.email ?? null, displayName: session.displayName ?? null, photoURL: session.photoURL ?? null };
   auth.currentUser = { ...user, getIdToken: async () => token };
   return user;
+}
+
+const KEPT = 'yg.session';
+
+/** The session the server gives to its own page, or null when the person still has to sign in. */
+export async function loadSession(): Promise<LocalUser | null> {
+  const config = await fetch('/local/config');
+  if (!config.ok) throw new Error(`The vBot server answered ${config.status}`);
+  ({ signIn: googleSignIn, team: teamEnabled } = (await config.json()) as { signIn: boolean; team: boolean });
+  if (googleSignIn) {
+    const kept = localStorage.getItem(KEPT);
+    if (!kept) return null;
+    const me = await fetch('/local/me', { headers: { Authorization: `Bearer ${kept}` } });
+    return me.ok ? adopt({ ...((await me.json()) as Omit<Session, 'token'>), token: kept }) : null;
+  }
+  const res = await fetch('/local/session');
+  if (!res.ok) throw new Error(`The vBot server answered ${res.status}`);
+  return adopt((await res.json()) as Session);
+}
+
+type BrowserResult = { waiting?: true; error?: string; session?: Session; githubToken?: string };
+
+/** Opens the hosted sign-in page in the browser and waits for it to hand the result back. */
+async function inBrowser(provider: 'google' | 'github', onLink?: (url: string) => void): Promise<BrowserResult> {
+  const { state, url } = (await postJson('/local/signin/start', { provider })) as { state: string; url: string };
+  onLink?.(url);
+  window.open(url, '_blank', 'noopener');
+  for (;;) {
+    await new Promise((done) => setTimeout(done, 1000));
+    const result = (await (await fetch(`/local/signin/result?state=${encodeURIComponent(state)}`)).json()) as BrowserResult;
+    if (result.error) throw new Error(result.error);
+    if (!result.waiting) return result;
+  }
+}
+
+export async function signInWithGoogle(onLink?: (url: string) => void): Promise<LocalUser> {
+  const { session } = await inBrowser('google', onLink);
+  localStorage.setItem(KEPT, session!.token);
+  return adopt(session!);
+}
+
+/** A GitHub access token for repositories and pull requests, approved on github.com. */
+export const githubAccessToken = async (): Promise<string> => (await inBrowser('github')).githubToken!;
+
+export async function signOut(): Promise<void> {
+  await send('/local/signout', { method: 'POST' }).catch(() => undefined);
+  localStorage.removeItem(KEPT);
+  location.assign('/');
 }
 
 export class ServerError extends Error {

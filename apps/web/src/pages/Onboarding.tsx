@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Plus } from 'lucide-react';
-import { slugSchema } from '@yg/domain';
+import { ROLE_LABEL, slugSchema, type Role } from '@yg/domain';
 import { api, errorMessage } from '@/lib/api';
+import { teamEnabled } from '@/lib/local';
 import { slugify } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -14,6 +15,41 @@ import { HomeHeader } from '@/layout/HomeShell';
 
 // Issues still belong to a team until projects replace teams, so every new workspace gets this one.
 const FIRST_TEAM = { teamName: 'Project 1', teamKey: 'PRJ' };
+
+/** Invitations addressed to the signed-in email. */
+function Invitations({ onJoined }: { onJoined: (workspaceId: string) => void }) {
+  const [items, setItems] = useState<Awaited<ReturnType<typeof api.listMyInvites>>>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.listMyInvites().then(setItems, (e: unknown) => toast.error(errorMessage(e)));
+  }, []);
+  const answer = async (i: (typeof items)[number], accept: boolean) => {
+    setBusy(true);
+    try {
+      const ids = { workspaceId: i.workspaceId, inviteId: i.inviteId };
+      if (accept) await api.acceptInvite(ids);
+      else await api.declineInvite(ids);
+      setItems((all) => all.filter((x) => x !== i));
+      if (accept) onJoined(i.workspaceId);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!items.length) return null;
+  return (
+    <ul aria-label="Invitations" className="space-y-2 p-4 pb-0">
+      {items.map((i) => (
+        <li key={i.inviteId} className="flex items-center gap-3 rounded-lg border border-border px-4 py-2.5">
+          <p className="min-w-0 flex-1 truncate text-sm">You're invited to <strong>{i.workspaceName}</strong> as {ROLE_LABEL[i.role as Role]}</p>
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => void answer(i, true)}>Accept</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void answer(i, false)}>Decline</Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Onboarding() {
   const navigate = useNavigate();
@@ -42,6 +78,7 @@ export function Onboarding() {
   };
   return (
     <>
+      {teamEnabled && <Invitations onJoined={(id) => navigate(`/${id}`)} />}
       <HomeHeader title="Workspaces" count={memberships.loading ? undefined : existing.length}>
         <Button variant="primary" onClick={() => setCreating(true)}><Plus size={14} />New workspace</Button>
       </HomeHeader>

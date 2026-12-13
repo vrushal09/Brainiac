@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Toaster } from 'sonner';
-import { loadSession } from '@/lib/local';
+import { googleSignIn, loadSession } from '@/lib/local';
+import { SignInPage } from '@/pages/SignIn';
 import { useSession } from '@/stores/session';
 import { Spinner } from '@/components/ui/misc';
 import { useWorkspace } from '@/data/workspace';
@@ -40,13 +41,18 @@ const Center = () => <div className="flex h-full items-center justify-center"><S
 export function App() {
   const { user, authReady, setUser } = useSession();
   const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
-    loadSession().then(setUser, (e: unknown) => setError(e instanceof Error ? e.message : 'Cannot reach the vBot server'));
+    loadSession().then(setUser, (e: unknown) => {
+      const message = e instanceof Error ? e.message : 'Cannot reach the vBot server';
+      // With Google sign-in on, a refused sign-in belongs on the sign-in screen.
+      if (googleSignIn) { setProblem(message); setUser(null); } else setError(message);
+    });
   }, [setUser]);
   return (
     <>
       <Toaster position="bottom-right" toastOptions={{ className: '!bg-elevated !text-fg !border-border !text-sm', actionButtonStyle: { background: 'var(--yg-fg)', color: 'var(--yg-bg)' }, descriptionClassName: '!text-fg-muted' }} />
-      {error ? <p role="alert" className="p-6 text-danger">{error}. Is the vBot server running?</p> : !authReady || !user ? <Center /> : (
+      {error ? <p role="alert" className="p-6 text-danger">{error}. Is the vBot server running?</p> : !authReady ? <Center /> : !user ? <SignInPage problem={problem} onSignedIn={setUser} /> : (
         <BrowserRouter>
           <Suspense fallback={<Center />}>
             <Routes>

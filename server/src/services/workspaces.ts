@@ -193,6 +193,8 @@ export async function createInvite(actor: Actor, raw: unknown) {
       tx.create(ref, {
         id: inviteId, email, role, invitedBy: actor.uid, createdAt: t, expiresAt,
         acceptedAt: null, revokedAt: null, teamIds, projectAccess, projectIds,
+        // The invited person cannot read the workspace yet, so the invitation names it.
+        workspaceName: (await tx.get(db.doc(`workspaces/${workspaceId}`))).get('name') as string,
       });
     } else if (teamIds.length || projectIds.length) {
       // Re-inviting someone into more teams adds those teams to the pending invite.

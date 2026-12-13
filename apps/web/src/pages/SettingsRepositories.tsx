@@ -5,6 +5,7 @@ import { agentRepoInputSchema, PREVIEW_TOKENS, type AgentRepo, type AgentRepoInp
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAgentRepos } from '@/data/agents';
 import { api, errorMessage } from '@/lib/api';
+import { githubAccessToken, googleSignIn } from '@/lib/local';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, inputCls, Spinner } from '@/components/ui/misc';
@@ -47,7 +48,9 @@ export function RepositorySettings() {
   const connect = async () => {
     setConnecting(true);
     try {
-      const r = await api.github({ action: 'connect', workspaceId }) as { login: string } | { login: null; code: string; url: string };
+      // With Firebase on, GitHub is approved in the browser and the token comes back to this PC.
+      const token = googleSignIn ? await githubAccessToken() : undefined;
+      const r = await api.github({ action: 'connect', workspaceId, token }) as { login: string } | { login: null; code: string; url: string };
       if (r.login !== null) { done(r.login); return; }
       // Signed out: GitHub asks for this code in the browser.
       void navigator.clipboard.writeText(r.code).catch(() => undefined);

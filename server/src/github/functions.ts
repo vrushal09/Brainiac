@@ -27,7 +27,7 @@ export const github = onCall({ region: REGION, maxInstances: 3 }, async (req) =>
     await authorize({ uid, email, via: 'web' }, ws, 'agents.manage');
     switch (input.action) {
       case 'status': return await githubStatus(ws);
-      case 'connect': return await connectGithub(ws);
+      case 'connect': return await connectGithub(ws, input.action === 'connect' ? input.token : undefined);
       case 'repos': return await listGithubRepos(ws);
       case 'disconnect': await disconnectGithub(ws); return { ok: true };
     }

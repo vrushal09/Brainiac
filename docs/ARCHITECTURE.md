@@ -1,6 +1,6 @@
 # Architecture
 
-Everything runs on one PC.
+Everything runs on one PC. Optionally the data is also kept in Firestore and ImageKit (docs/FIREBASE.md).
 
 ```
 web app (apps/web) ──HTTP + change stream──> server ──> localdb (memory + SQLite)
