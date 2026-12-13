@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Sparkles, TriangleAlert, UserRound } from 'lucide-react';
-import { PRIORITY_LABEL, buildImprovePrompt, buildLabelPrompt, parseImproved, parseLabelIds, type Priority } from '@yg/domain';
+import { Paperclip, Sparkles, TriangleAlert, UserRound, X } from 'lucide-react';
+import { MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS, PRIORITY_LABEL, buildImprovePrompt, buildLabelPrompt, parseImproved, parseLabelIds, type Priority } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { createIssue } from '@/data/issues';
-import { errorMessage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
+import { uploadFile } from '@/lib/local';
 import { desktop } from '@/lib/desktop';
 import { modKey } from '@/lib/utils';
 import { useUi } from '@/stores/ui';
@@ -41,7 +42,9 @@ export function CreateIssueDialog() {
   const [busy, setBusy] = useState(false);
   const [improving, setImproving] = useState(false);
   const [warnOpen, setWarnOpen] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const titleRef = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!createOpen) return;
@@ -55,6 +58,7 @@ export function CreateIssueDialog() {
     setDue(null);
     setTitle('');
     setDescription('');
+    setFiles([]);
     setWarnOpen(false);
     // Only when the dialog opens: live workspace updates must not undo what was typed or picked.
   }, [createOpen, createDefaults]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,6 +94,15 @@ export function CreateIssueDialog() {
     }
   };
 
+  const addFiles = (picked: File[]) => {
+    const ok = picked.filter((f) => {
+      if (f.size === 0 || f.size > MAX_ATTACHMENT_BYTES) { toast.error(`${f.name}: files must be under 25 MB`); return false; }
+      return true;
+    });
+    if (files.length + ok.length > MAX_ISSUE_ATTACHMENTS) toast.error(`An issue can have up to ${MAX_ISSUE_ATTACHMENTS} attachments`);
+    setFiles((cur) => [...cur, ...ok].slice(0, MAX_ISSUE_ATTACHMENTS));
+  };
+
   const submit = async () => {
     if (!title.trim() || !teamId || busy || improving) return;
     setBusy(true);
@@ -99,12 +112,24 @@ export function CreateIssueDialog() {
         teamId, title, description, statusId: status?.id, priority, assigneeIds, labelIds: chosenLabels, projectId, dueDate,
         parentId: createDefaults.parentId ?? null,
       });
+      // The issue must exist before files can be attached; a failed upload never undoes the issue.
+      const failed: string[] = [];
+      for (const file of files) {
+        try {
+          const slot = await api.createAttachmentUpload({ workspaceId: ws.workspace.id, issueId: issue.id, name: file.name, size: file.size });
+          await uploadFile(slot.path, file);
+        } catch (e) {
+          failed.push(`${file.name}: ${errorMessage(e)}`);
+        }
+      }
+      if (failed.length) toast.error(`Created ${issue.identifier}, but some files weren't attached. Add them on the issue. ${failed.join('; ')}`);
       toast.success(`Created ${issue.identifier}`, {
         action: { label: 'Open', onClick: () => navigate(`/${ws.workspace.id}/issue/${issue.identifier}`) },
       });
       if (createMore) {
         setTitle('');
         setDescription('');
+        setFiles([]);
         titleRef.current?.focus();
       } else closeCreate();
     } catch (e) {
@@ -202,11 +227,35 @@ export function CreateIssueDialog() {
           />
           <input type="date" value={dueDate ?? ''} onChange={(e) => setDue(e.target.value || null)} aria-label="Due date" className={`${chip} bg-transparent`} />
         </div>
+        {files.length > 0 && (
+          <ul aria-label="Files to attach" className="flex flex-wrap gap-1.5 px-4 pb-3">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${i}`} className={`${chip} max-w-56`}>
+                <Paperclip size={12} className="shrink-0" />
+                <span className="truncate" title={f.name}>{f.name}</span>
+                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))} className="shrink-0 hover:text-fg"><X size={12} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex items-center justify-between border-t border-border px-4 py-2.5">
-          <label className="flex items-center gap-2 text-sm text-fg-muted">
-            <input type="checkbox" checked={createMore} onChange={(e) => setCreateMore(e.target.checked)} className="accent-[var(--yg-accent)]" />
-            Create more
-          </label>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={busy || files.length >= MAX_ISSUE_ATTACHMENTS}
+              aria-label="Attach files"
+              title="Attach files"
+              className="rounded-md p-1.5 text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
+            >
+              <Paperclip size={16} />
+            </button>
+            <input ref={fileInput} type="file" multiple hidden aria-label="Attach files input" onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            <label className="flex items-center gap-2 text-sm text-fg-muted">
+              <input type="checkbox" checked={createMore} onChange={(e) => setCreateMore(e.target.checked)} className="accent-[var(--yg-accent)]" />
+              Create more
+            </label>
+          </div>
           <Button type="submit" variant="primary" disabled={!title.trim() || !teamId || busy}>
             {busy ? 'Creating…' : 'Create issue'} <span className="kbd border-white/40 bg-transparent text-white">{modKey}↵</span>
           </Button>
