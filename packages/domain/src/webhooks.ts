@@ -64,9 +64,15 @@ export function isPublicWebhookAddress(address: string): boolean {
   if (!address.includes(':') || !/^[0-9a-f:.]+$/i.test(address)) return false;
   const canonical = URL.parse(`https://[${address}]`)?.hostname.slice(1, -1);
   if (!canonical) return false;
+  // NAT64 (64:ff9b::/96): IPv6-only and some mobile networks reach every IPv4 site this way, so judge the IPv4 inside.
+  const nat64 = /^64:ff9b::(?:([0-9a-f]{1,4}):)?([0-9a-f]{1,4})$/.exec(canonical);
+  if (nat64) {
+    const [high, low] = [nat64[1] ?? '0', nat64[2]!].map((part) => Number.parseInt(part, 16));
+    return isPublicWebhookAddress([high! >> 8, high! & 255, low! >> 8, low! & 255].join('.'));
+  }
   const [first, second] = canonical.split(':').map((part) => Number.parseInt(part || '0', 16));
   // Require global unicast and exclude special assignments, documentation and 6to4.
-  // This also excludes IPv4-mapped/compatible, NAT64, loopback, ULA, link-local and multicast.
+  // This also excludes IPv4-mapped/compatible, local NAT64, loopback, ULA, link-local and multicast.
   return first! >= 0x2000 && first! <= 0x3fff
     && !(first === 0x2001 && (second! <= 0x1ff || second === 0xdb8))
     && first !== 0x2002 && !(first === 0x3fff && second! <= 0xfff);

@@ -33,6 +33,13 @@ describe('webhook URL policy', () => {
     expect(isPublicWebhookAddress('100.128.0.1')).toBe(true);
     expect(isPublicWebhookAddress('172.32.0.1')).toBe(true);
     expect(isPublicWebhookAddress('not.an.ip')).toBe(false);
+    // NAT64 is as public as the IPv4 address it carries.
+    expect(isPublicWebhookAddress('64:ff9b::14cf:4955')).toBe(true);
+    expect(isPublicWebhookAddress('64:ff9b::20.207.73.85')).toBe(true);
+    for (const inside of ['127.0.0.1', '10.0.0.1', '192.168.1.1', '169.254.169.254', '0.0.0.0']) {
+      expect(isPublicWebhookAddress(`64:ff9b::${inside}`), inside).toBe(false);
+    }
+    expect(isPublicWebhookAddress('64:ff9b:1::14cf:4955')).toBe(false);
     expect(isPublicWebhookAddress('127.000.0.1')).toBe(false);
   });
 
