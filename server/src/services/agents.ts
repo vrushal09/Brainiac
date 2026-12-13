@@ -17,7 +17,7 @@ import type { DocumentData } from '@yg/localdb/admin';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { FieldValue, type DocumentReference, type Transaction } from '@yg/localdb/admin';
 import {
-  agentActionSchema, agentBranchName, agentBriefInputSchema, briefReadiness, canTransitionRun,
+  agentActionSchema, agentBranchName, atLeast, agentBriefInputSchema, briefReadiness, canTransitionRun,
   DEVICE_TOKEN_PREFIX, isActiveRunStatus, isRole, MAX_AGENT_REPOS, MAX_DEVICES, MAX_RUN_ATTEMPTS, memberCanSeeTeam,
   previewUrlFor, prNumberFromUrl, rankDevices, renderAgentPrompt, RUN_CLAIM_LEASE_MS, runnerHeartbeatSchema,
   runnerReportSchema, statusTransitionPatch, STATUS_CATEGORIES,
@@ -426,8 +426,18 @@ export async function listRuns(actor: Actor, ws: string, input: { issueId?: stri
     q = runsCol(ws).where('issueId', '==', issue.id).orderBy('createdAt', 'desc');
   }
   const snap = await q.limit(Math.min(input.limit * 3, 300)).get();
-  return snap.docs.map((d) => d.data() as AgentRun)
-    .filter((r) => canSeeTeam(ctx, r.teamId, r.teamPrivate))
+  const runs = snap.docs.map((d) => d.data() as AgentRun).filter((r) => canSeeTeam(ctx, r.teamId, r.teamPrivate));
+  if (atLeast(ctx.role, 'admin')) return runs.slice(0, input.limit).map(publicRun);
+  // Everyone else sees the work of tasks they are on (a task can have several people).
+  const uid = ctx.actor.uid;
+  const unsure = runs.filter((r) => r.runAsUserId !== uid && r.requestedBy !== uid);
+  const ids = [...new Set(unsure.map((r) => r.issueId))].slice(0, 100);
+  const assigned = new Set<string>();
+  if (ids.length) {
+    const docs = await db.getAll(...ids.map((id) => issueRef(ws, id)));
+    for (const d of docs) if (((d.get('assigneeIds') as string[] | undefined) ?? []).includes(uid)) assigned.add(d.id);
+  }
+  return runs.filter((r) => r.runAsUserId === uid || r.requestedBy === uid || assigned.has(r.issueId))
     .slice(0, input.limit).map(publicRun);
 }
 

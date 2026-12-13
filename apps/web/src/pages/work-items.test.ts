@@ -23,3 +23,18 @@ describe('workItems', () => {
     expect(workItems(runs, issues, { userId: 'ann' }).active.map((i) => i.key)).toEqual(['a']);
   });
 });
+
+describe('workItems visibility and filters', () => {
+  const runs = [run('r1', 'a', { runAsUserId: 'ann', requestedBy: 'ann' }), run('r2', 'b', { runAsUserId: 'ann', requestedBy: 'ann' })];
+  const issues = [issue('a', { assigneeIds: ['ann', 'bob'], priority: 1, labelIds: ['l1'] }), issue('b', { assigneeIds: ['ann'], priority: 3, labelIds: [] })];
+  it('shows admins everything and others only tasks they are assigned to', () => {
+    expect(workItems(runs, issues, { viewer: { userId: 'zed', admin: true } }).active).toHaveLength(2);
+    expect(workItems(runs, issues, { viewer: { userId: 'zed', admin: false } }).active).toHaveLength(0);
+    expect(workItems(runs, issues, { viewer: { userId: 'bob', admin: false } }).active.map((i) => i.key)).toEqual(['r1']);
+  });
+  it('filters by priority, tag and date', () => {
+    expect(workItems(runs, issues, { priority: 3 }).active.map((i) => i.key)).toEqual(['r2']);
+    expect(workItems(runs, issues, { labelId: 'l1' }).active.map((i) => i.key)).toEqual(['r1']);
+    expect(workItems(runs, issues, { since: 5 }).active).toHaveLength(0);
+  });
+});
