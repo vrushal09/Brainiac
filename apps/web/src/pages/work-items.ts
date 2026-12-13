@@ -1,7 +1,7 @@
 import { isActiveRunStatus, type AgentRun, type Issue } from '@yg/domain';
 
 export type WorkTab = 'active' | 'review' | 'done';
-export interface WorkItem { key: string; identifier: string; title: string; userIds: string[]; at: number; priority: number; labelIds: string[]; run?: AgentRun }
+export interface WorkItem { key: string; teamId: string; identifier: string; title: string; userIds: string[]; at: number; priority: number; labelIds: string[]; run?: AgentRun }
 
 /** Who is looking: admins see every task's work; everyone else only the tasks they are on. */
 export interface WorkViewer { userId: string; admin: boolean }
@@ -42,7 +42,7 @@ export function workItems(
     const closed = issue?.statusCategory === 'completed' || issue?.statusCategory === 'canceled' || (!!run.pr && run.pr.state !== 'open');
     const tab: WorkTab = isActiveRunStatus(run.status) ? 'active' : run.status === 'review' && !closed ? 'review' : 'done';
     add(tab, run.teamId, {
-      key: run.id, identifier: run.identifier, title: issue?.title ?? run.issueTitle,
+      key: run.id, teamId: run.teamId, identifier: run.identifier, title: issue?.title ?? run.issueTitle,
       userIds: [...new Set([run.runAsUserId, ...(issue?.assigneeIds ?? [])])], at: run.updatedAt, priority: issue?.priority ?? 0, labelIds: issue?.labelIds ?? [], run,
     });
   }
@@ -51,7 +51,7 @@ export function workItems(
     const run = latest.get(issue.id);
     // Its run already has a row, unless that run is over and a person is still on the task.
     if (run && run.status !== 'failed' && run.status !== 'canceled') continue;
-    add('active', issue.teamId, { key: issue.id, identifier: issue.identifier, title: issue.title, userIds: issue.assigneeIds ?? [], at: issue.updatedAt, priority: issue.priority ?? 0, labelIds: issue.labelIds ?? [] });
+    add('active', issue.teamId, { key: issue.id, teamId: issue.teamId, identifier: issue.identifier, title: issue.title, userIds: issue.assigneeIds ?? [], at: issue.updatedAt, priority: issue.priority ?? 0, labelIds: issue.labelIds ?? [] });
   }
   // Questions first, then the newest.
   for (const list of Object.values(out)) list.sort((a, b) => Number(!!b.run?.waiting) - Number(!!a.run?.waiting) || b.at - a.at);

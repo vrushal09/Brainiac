@@ -337,7 +337,11 @@ export interface RunMessage {
   authorId?: string;
   /** User messages: not handed to the agent yet. */
   pending?: boolean;
+  /** User messages: files of the task sent along. */
+  attachments?: { id: string; name: string }[];
 }
+
+export const MAX_MESSAGE_ATTACHMENTS = 5;
 
 export const MAX_RUN_MESSAGES = 1000;
 export const RUN_MESSAGE_MAX = 8000;
@@ -605,7 +609,7 @@ export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('refreshPr'), workspaceId: idSchema, runId: idSchema }),
   z.strictObject({ action: z.literal('mergePr'), workspaceId: idSchema, runId: idSchema, method: z.enum(MERGE_METHODS), headSha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
   z.strictObject({ action: z.literal('followUpRun'), workspaceId: idSchema, runId: idSchema, kind: z.enum(FOLLOW_UP_KINDS), base: branchName.optional() }),
-  z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX) }),
+  z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX), attachmentIds: z.array(idSchema).max(MAX_MESSAGE_ATTACHMENTS).optional() }),
   z.strictObject({ action: z.literal('setAutoStart'), workspaceId: idSchema, mode: z.enum(AUTO_START_MODES), agent: z.enum(AGENT_KINDS) }),
   z.strictObject({ action: z.literal('setWorkers'), workspaceId: idSchema, maxParallel: z.number().int().min(1).max(MAX_USER_PARALLEL) }),
   z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName, agent: z.enum(AGENT_KINDS).default('claude') }),
