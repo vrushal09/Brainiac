@@ -93,27 +93,24 @@ function WindowBlock({ title, window, now }: { title: string; window: DesktopUsa
   const { used, vbot } = ringShares(window);
   const level = pressure(window.percent);
   return (
-    <section className="rounded-md bg-hover/50 p-2.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs font-medium text-fg-muted">{title}</span>
-        {window.percent !== null ? (
-          <span className={cn('text-lg font-semibold leading-none tabular-nums', TEXT[level])}>
-            {Math.round(window.percent)}<span className="text-xs font-normal text-fg-subtle">% used</span>
-          </span>
-        ) : (
-          <span className="text-xs text-fg-subtle">no limit reported</span>
-        )}
+    <section>
+      <div className="flex items-baseline gap-2 text-sm">
+        <span className="flex-1 font-medium">{title}</span>
+        {reset && <span className="text-xs text-fg-subtle">{reset}</span>}
+        <span className={cn('w-10 text-right font-medium tabular-nums', TEXT[level])}>
+          {window.percent !== null ? `${Math.round(window.percent)}%` : '–'}
+        </span>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-border" role="img" aria-label={`${title}: ${tokenText(window.tokens)} tokens, ${tokenText(window.vbotTokens)} by vBot`}>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border" role="img" aria-label={`${title}: ${tokenText(window.tokens)} tokens overall, ${tokenText(window.vbotTokens)} by vBot`}>
         <div className={cn('relative h-full rounded-full transition-all', FILL[level])} style={{ width: `${used}%` }}>
           <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: used ? `${(vbot / used) * 100}%` : 0 }} />
         </div>
       </div>
-      {reset && <p className="mt-1 text-[11px] text-fg-subtle">{reset}</p>}
-      <div className="mt-1.5">
-        <Row icon={<Hash size={13} />} label="Overall">{tokenText(window.tokens)}</Row>
-        <Row icon={<Sparkles size={13} />} label="By vBot" accent>{tokenText(window.vbotTokens)}</Row>
+      <div className="mt-1.5 flex items-center justify-between text-[11px] text-fg-subtle">
+        <span className="flex items-center gap-1"><Hash size={11} aria-hidden />Overall {tokenText(window.tokens)}</span>
+        <span className="flex items-center gap-1 text-accent"><Sparkles size={11} aria-hidden />vBot {tokenText(window.vbotTokens)}</span>
       </div>
+      {window.percent === null && <p className="mt-0.5 text-[11px] text-fg-subtle">no limit reported</p>}
     </section>
   );
 }
@@ -121,16 +118,16 @@ function WindowBlock({ title, window, now }: { title: string; window: DesktopUsa
 function Details({ usage, now }: { usage: DesktopAgentUsage; now: number }) {
   const Logo = LOGO[usage.agent];
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      <div className="flex items-center gap-2 font-semibold"><Logo />{AGENT_LABEL[usage.agent]}</div>
-      <WindowBlock title="Last 5 hours" window={usage.fiveHour} now={now} />
-      <WindowBlock title="Last 7 days" window={usage.week} now={now} />
-      <div className="px-1">
+    <div className="flex flex-col gap-4 text-sm">
+      <div className="flex items-center gap-2 text-fg-muted"><Logo />Usage limits · {AGENT_LABEL[usage.agent]}</div>
+      <WindowBlock title="5-hour limit" window={usage.fiveHour} now={now} />
+      <WindowBlock title="Weekly" window={usage.week} now={now} />
+      <div className="border-t border-border pt-2">
         <Row icon={<Clock size={13} />} label="Sessions this week">{usage.sessions} <span className="text-accent">({usage.vbotSessions} vBot)</span></Row>
         {usage.topModels.map((m) => <Row key={m.model} icon={<Gauge size={13} />} label={m.model}>{tokenText(m.tokens)}</Row>)}
       </div>
-      <p className="px-1 text-[11px] leading-snug text-fg-subtle">
-        Read from {AGENT_LABEL[usage.agent]}'s logs on this PC. Counts new input and output tokens.
+      <p className="text-[11px] leading-snug text-fg-subtle">
+        <span className="mr-1 inline-block h-2 w-2 rounded-full bg-accent" aria-hidden />vBot's share of the bar. Read from {AGENT_LABEL[usage.agent]}'s logs on this PC. Counts new input and output tokens.
       </p>
     </div>
   );
@@ -157,7 +154,7 @@ export function UsageRings() {
               <Ring usage={usage} />
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content side="right" align="end" sideOffset={8} className="z-50 w-72 animate-in rounded-lg bg-elevated p-3 shadow-pop">
+              <Popover.Content side="right" align="end" sideOffset={8} className="z-50 w-80 animate-in rounded-xl bg-elevated p-4 shadow-pop">
                 <Details usage={usage} now={data.at} />
               </Popover.Content>
             </Popover.Portal>
