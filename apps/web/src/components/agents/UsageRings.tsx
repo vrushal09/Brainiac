@@ -42,28 +42,45 @@ export function ringShares(window: DesktopUsageWindow): { used: number; vbot: nu
   return { used, vbot };
 }
 
+/** How close a window is to its limit: drives the colour of the ring and the bar. */
+export function pressure(percent: number | null): 'ok' | 'warn' | 'high' {
+  if (percent === null) return 'ok';
+  return percent >= 90 ? 'high' : percent >= 75 ? 'warn' : 'ok';
+}
+const STROKE = { ok: 'stroke-fg-subtle', warn: 'stroke-warning', high: 'stroke-danger' } as const;
+const FILL = { ok: 'bg-fg-subtle', warn: 'bg-warning', high: 'bg-danger' } as const;
+const TEXT = { ok: '', warn: 'text-warning', high: 'text-danger' } as const;
+
 const R = 15;
 const C = 2 * Math.PI * R;
 
 function Ring({ usage }: { usage: DesktopAgentUsage }) {
   const Logo = LOGO[usage.agent];
   const { used, vbot } = ringShares(usage.fiveHour);
+  const level = pressure(usage.fiveHour.percent);
   const arc = (percent: number) => `${(C * percent) / 100} ${C}`;
   return (
-    <span className="relative flex h-9 w-9 items-center justify-center">
-      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx="18" cy="18" r={R} fill="none" strokeWidth="3" className="stroke-border" />
-        <circle cx="18" cy="18" r={R} fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-fg-subtle transition-all" strokeDasharray={arc(used)} />
-        <circle cx="18" cy="18" r={R} fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-accent transition-all" strokeDasharray={arc(vbot)} />
-      </svg>
-      <Logo />
+    <span className="flex flex-col items-center gap-0.5">
+      <span className="relative flex h-9 w-9 items-center justify-center">
+        <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden>
+          <circle cx="18" cy="18" r={R} fill="none" strokeWidth="3" className="stroke-border" />
+          <circle cx="18" cy="18" r={R} fill="none" strokeWidth="3" strokeLinecap="round" className={cn('transition-all', STROKE[level])} strokeDasharray={arc(used)} />
+          <circle cx="18" cy="18" r={R} fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-accent transition-all" strokeDasharray={arc(vbot)} />
+        </svg>
+        <Logo />
+      </span>
+      {usage.fiveHour.percent !== null && (
+        <span className={cn('text-[10px] font-medium leading-none tabular-nums text-fg-subtle', TEXT[level])}>
+          {Math.round(usage.fiveHour.percent)}%
+        </span>
+      )}
     </span>
   );
 }
 
 function Row({ icon, label, children, accent }: { icon: React.ReactNode; label: string; children: React.ReactNode; accent?: boolean }) {
   return (
-    <div className="flex items-center gap-2 py-1">
+    <div className="flex items-center gap-2 py-0.5 text-xs">
       <span className={cn('text-fg-subtle', accent && 'text-accent')} aria-hidden>{icon}</span>
       <span className="flex-1 text-fg-muted">{label}</span>
       <span className="font-medium tabular-nums">{children}</span>
@@ -74,36 +91,45 @@ function Row({ icon, label, children, accent }: { icon: React.ReactNode; label: 
 function WindowBlock({ title, window, now }: { title: string; window: DesktopUsageWindow; now: number }) {
   const reset = resetText(window.resetsAt, now);
   const { used, vbot } = ringShares(window);
+  const level = pressure(window.percent);
   return (
-    <div className="py-2">
-      <div className="mb-1 flex items-center justify-between text-xs text-fg-subtle">
-        <span>{title}</span>
-        <span>{window.percent !== null ? `${Math.round(window.percent)}% of limit${reset ? ` · ${reset}` : ''}` : 'no limit reported'}</span>
+    <section className="rounded-md bg-hover/50 p-2.5">
+      <div className="flex items-baseline justify-between">
+        <span className="text-xs font-medium text-fg-muted">{title}</span>
+        {window.percent !== null ? (
+          <span className={cn('text-lg font-semibold leading-none tabular-nums', TEXT[level])}>
+            {Math.round(window.percent)}<span className="text-xs font-normal text-fg-subtle">% used</span>
+          </span>
+        ) : (
+          <span className="text-xs text-fg-subtle">no limit reported</span>
+        )}
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-border" role="img" aria-label={`${title}: ${tokenText(window.tokens)} tokens, ${tokenText(window.vbotTokens)} by vBot`}>
-        <div className="relative h-full rounded-full bg-fg-subtle" style={{ width: `${used}%` }}>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-border" role="img" aria-label={`${title}: ${tokenText(window.tokens)} tokens, ${tokenText(window.vbotTokens)} by vBot`}>
+        <div className={cn('relative h-full rounded-full transition-all', FILL[level])} style={{ width: `${used}%` }}>
           <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: used ? `${(vbot / used) * 100}%` : 0 }} />
         </div>
       </div>
-      <Row icon={<Hash size={13} />} label="Overall">{tokenText(window.tokens)}</Row>
-      <Row icon={<Sparkles size={13} />} label="By vBot" accent>{tokenText(window.vbotTokens)}</Row>
-    </div>
+      {reset && <p className="mt-1 text-[11px] text-fg-subtle">{reset}</p>}
+      <div className="mt-1.5">
+        <Row icon={<Hash size={13} />} label="Overall">{tokenText(window.tokens)}</Row>
+        <Row icon={<Sparkles size={13} />} label="By vBot" accent>{tokenText(window.vbotTokens)}</Row>
+      </div>
+    </section>
   );
 }
 
 function Details({ usage, now }: { usage: DesktopAgentUsage; now: number }) {
   const Logo = LOGO[usage.agent];
   return (
-    <div className="text-sm">
+    <div className="flex flex-col gap-2 text-sm">
       <div className="flex items-center gap-2 font-semibold"><Logo />{AGENT_LABEL[usage.agent]}</div>
       <WindowBlock title="Last 5 hours" window={usage.fiveHour} now={now} />
-      <div className="border-t border-border" />
       <WindowBlock title="Last 7 days" window={usage.week} now={now} />
-      <div className="border-t border-border pt-1">
+      <div className="px-1">
         <Row icon={<Clock size={13} />} label="Sessions this week">{usage.sessions} <span className="text-accent">({usage.vbotSessions} vBot)</span></Row>
         {usage.topModels.map((m) => <Row key={m.model} icon={<Gauge size={13} />} label={m.model}>{tokenText(m.tokens)}</Row>)}
       </div>
-      <p className="mt-1 text-[11px] leading-snug text-fg-subtle">
+      <p className="px-1 text-[11px] leading-snug text-fg-subtle">
         Read from {AGENT_LABEL[usage.agent]}'s logs on this PC. Counts new input and output tokens.
       </p>
     </div>
@@ -127,11 +153,11 @@ export function UsageRings() {
         const label = `${AGENT_LABEL[usage.agent]} usage: ${tokenText(usage.fiveHour.tokens)} tokens in 5 hours, ${tokenText(usage.fiveHour.vbotTokens)} by vBot`;
         return (
           <Popover.Root key={usage.agent} onOpenChange={(open) => open && void load()}>
-            <Popover.Trigger aria-label={label} title={label} className="rounded-full transition-colors hover:bg-hover data-[state=open]:bg-hover">
+            <Popover.Trigger aria-label={label} title={label} className="rounded-lg p-0.5 transition-colors hover:bg-hover data-[state=open]:bg-hover">
               <Ring usage={usage} />
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content side="right" align="end" sideOffset={8} className="z-50 w-64 animate-in rounded-lg bg-elevated p-3 shadow-pop">
+              <Popover.Content side="right" align="end" sideOffset={8} className="z-50 w-72 animate-in rounded-lg bg-elevated p-3 shadow-pop">
                 <Details usage={usage} now={data.at} />
               </Popover.Content>
             </Popover.Portal>
