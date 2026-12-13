@@ -456,6 +456,8 @@ export interface AgentRun {
   prUrl: string | null;
   /** The pull request vBot raised or is following. */
   pr?: RunPullRequest | null;
+  /** Merged: the device is asked to remove this run's worktree (cleared once it has been told). */
+  cleanupWorktree?: boolean;
   /** A second pass over a branch that already has work on it. */
   followUp?: FollowUpKind | null;
   previewUrl: string | null;

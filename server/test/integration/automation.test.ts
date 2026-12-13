@@ -11,7 +11,7 @@ import { agentAction, runsCol } from '../../src/services/agents.js';
 import { onAssignment } from '../../src/services/auto-start.js';
 import { bucket } from '../../src/platform/storage.js';
 import { createIssue } from '../../src/services/issues.js';
-import { sweepMergedBuilds, sweepOpenPrs } from '../../src/services/pull-requests.js';
+import { mergeOnDone, sweepMergedBuilds, sweepOpenPrs } from '../../src/services/pull-requests.js';
 import { createWorkspace } from '../../src/services/workspaces.js';
 
 // ---------------------------------------------------------------- a GitHub that remembers one pull request
@@ -38,6 +38,7 @@ setGithubHttpForTests(async (req: HttpRequest) => {
   if (path.endsWith('/check-runs?per_page=100')) return json(200, { check_runs: [gh.check === 'pending' ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: gh.check }] });
   if (path.endsWith('/status')) return json(200, { state: 'pending', total_count: 0 });
   if (path === '/repos/acme/web/pulls/5/merge') { gh.pr!.merged = true; return json(200, { merged: true, sha: 'b'.repeat(40) }); }
+  if (req.method === 'DELETE' && path.startsWith('/repos/acme/web/git/refs/heads/')) return json(204, {});
   if (path === `/repos/acme/web/commits/${'b'.repeat(40)}`) return json(200, { parents: [] });
   return json(404, { message: 'Not Found' });
 });
@@ -223,6 +224,22 @@ describe('raise and merge', () => {
     expect((await s.run()).pr).toMatchObject({ state: 'merged' });
     const issue = (await s.root.collection('issues').doc(s.issue.id).get()).data()!;
     expect(issue).toMatchObject({ statusCategory: 'completed', lastVia: 'agent' });
+  });
+
+  it('merges when a person puts the task in Done, deletes the branch and has the PC remove the worktree', async () => {
+    const s = await ready();
+    await connect(s.ws);
+    await s.raise(member);
+    const before = { statusCategory: 'started' };
+    await mergeOnDone(s.ws, s.issue.id, before, { statusCategory: 'completed', lastVia: 'agent' });
+    expect(gh.calls.some((c) => c.startsWith('PUT'))).toBe(false);
+    await mergeOnDone(s.ws, s.issue.id, before, { statusCategory: 'completed', lastVia: 'web' });
+    expect((await s.run()).pr).toMatchObject({ state: 'merged' });
+    expect(gh.calls).toContain(`DELETE /repos/acme/web/git/refs/heads/${(await s.run()).branch}`);
+    expect((await s.run()).cleanupWorktree).toBe(true);
+    const hb = await runner<{ cleanup: string[] }>(s.token, 'heartbeat', { runnerVersion: '0.1.0', hostname: 'pc', platform: 'win32', agents: ['claude'] });
+    expect(hb.cleanup).toEqual([s.runId]);
+    expect((await s.run()).cleanupWorktree).toBe(false);
   });
 
   it('follows a merge made on GitHub when refreshed', async () => {

@@ -590,7 +590,15 @@ export async function heartbeat(d: DeviceActor, raw: unknown) {
   // Runs that ended on the server side (canceled in vBot, or failed by the sweeper) — the runner stops them.
   const ended = stop.length ? await db.getAll(...stop.map((id) => runsCol(d.workspaceId).doc(id))) : [];
   const replies = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('pendingInput', '==', true).limit(5).get();
+  // Merged runs: this device removes their worktrees (told once).
+  const merged = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('cleanupWorktree', '==', true).limit(20).get();
+  if (merged.size) {
+    const clear = db.batch();
+    for (const r of merged.docs) clear.update(r.ref, { cleanupWorktree: false });
+    await clear.commit();
+  }
   return {
+    cleanup: merged.docs.map((r) => r.id),
     inputs: device.paused ? [] : replies.docs.filter((r) => ['running', 'review'].includes(r.get('status') as string)).map((r) => r.id),
     picks: device.paused ? [] : await pickRequests(d.workspaceId, d.deviceId),
     device: { id: device.id, name: device.name, adapter: device.adapter, maxConcurrent: device.maxConcurrent, paused: device.paused, repos: device.repos },
