@@ -77,6 +77,16 @@ export class Runner {
     await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
   }
 
+  /** The run's pull request was merged: its worktree (kept for a preview or a follow-up) is no longer needed. */
+  private async mergedCleanup(runId: string) {
+    const run = this.sessions.get(runId) ?? this.tracked.get(runId);
+    if (!run?.worktree || run.adapter !== 'command') return;
+    if (this.preview?.runId === runId) this.stopPreview();
+    await removeWorktree(run, { exec: this.deps.exec, env: this.env });
+    this.sessions.delete(runId);
+    this.log(`${run.identifier}: merged, worktree removed`);
+  }
+
   /** Ends the preview server, if one is up. */
   stopPreview() {
     this.preview?.stop();
@@ -150,6 +160,7 @@ export class Runner {
         ? `${run.identifier}: canceled in vBot. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
         : `${run.identifier}: ${stop.status} in vBot, no longer tracking`);
     }
+    for (const id of hb.cleanup ?? []) await this.mergedCleanup(id).catch((e: unknown) => this.log(`${id}: ${errorText(e)}`));
     for (const run of [...this.tracked.values()]) await this.watch(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const run of [...this.previewing.values()]) await this.watchPreview(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const pick of hb.picks ?? []) await this.answerPick(pick).catch((e: unknown) => this.log(`repository question: ${errorText(e)}`));

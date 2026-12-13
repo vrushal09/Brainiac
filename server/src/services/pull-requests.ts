@@ -113,7 +113,39 @@ export async function mergePr(actor: Actor, ws: string, input: { runId: string; 
   if (res.status !== 200) throw githubError('GitHub didn’t merge it', res);
   await audit(ws, actor, 'agent_run.pr_merged', 'agentRun', run.id, { number: state.number, base: state.base, method: input.method });
   await apply(ws, run.id, slug, { ...state, state: 'merged', ...(res.data?.sha ? { mergeSha: res.data.sha } : {}) }, actor.uid);
+  // The pull request closes with the merge; its branch is no longer needed on GitHub.
+  if (run.branch !== state.base) {
+    const del = await api.call(`/git/refs/heads/${run.branch.split('/').map(encodeURIComponent).join('/')}`, 'DELETE').catch(() => null);
+    // 404/422: already gone (automatic branch deletion on the repository).
+    if (del && ![204, 404, 422].includes(del.status)) console.warn(`${run.identifier}: the branch ${run.branch} could not be deleted (${del.status})`);
+  }
   return { ok: true as const };
+}
+
+/** A task put into a completed status by a person merges its open pull request. */
+export async function mergeOnDone(
+  ws: string, issueId: string,
+  before: { statusCategory?: string } | undefined, after: { statusCategory?: string; lastVia?: string } | undefined,
+) {
+  if (!before || !after || after.statusCategory !== 'completed' || before.statusCategory === 'completed' || after.lastVia === 'agent') return;
+  const brief = await briefsCol(ws).doc(issueId).get();
+  const runId = brief.get('lastRunId') as string | undefined;
+  if (!runId) return;
+  const run = (await runsCol(ws).doc(runId).get()).data() as AgentRun | undefined;
+  if (!run || run.issueId !== issueId || run.pr?.state === 'merged' || run.pr?.state === 'closed' || (!run.pr && !run.prUrl)) return;
+  const actor: Actor = { uid: run.runAsUserId, email: null, via: 'web' };
+  try {
+    if (await isWorkspacePaused(ws)) return;
+    const { api, run: fresh, slug } = await load(actor, ws, runId, true);
+    const state = await current(api, fresh, slug);
+    await apply(ws, runId, slug, state, null);
+    if (state.state === 'open') await mergePr(actor, ws, { runId, method: 'squash', headSha: state.headSha });
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    await db.runTransaction(async (tx) => {
+      agentComment(tx, ws, issueId, `**The pull request was not merged.** ${why}\nThe task is Done, but its branch \`${run.branch}\` is still open: merge it from the task's agent panel.`, now());
+    });
+  }
 }
 
 /** Looks at open pull requests again, so failing or passing checks move the task without anyone opening it. */
@@ -231,7 +263,7 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
       ...fields, updatedAt: t,
       ...(state.state === 'merged' && sha ? { mergeSha: sha, mergedAt: before?.mergedAt ?? t, build: before?.build ?? 'pending' } : {}),
     };
-    tx.update(ref, { pr, prUrl: state.url, updatedAt: t });
+    tx.update(ref, { pr, prUrl: state.url, updatedAt: t, ...(changed && state.state === 'merged' ? { cleanupWorktree: true } : {}) });
     if (review && issue) {
       tx.update(issueRef, { statusId: review.id, ...statusTransitionPatch(issue, review.category, t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
     }

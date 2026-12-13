@@ -7,6 +7,7 @@
  */
 import type { DocumentReference, WriteBatch } from '@yg/localdb/admin';
 import { onAssignment } from '../services/auto-start.js';
+import { mergeOnDone } from '../services/pull-requests.js';
 import { FieldValue } from '@yg/localdb/admin';
 import { onDocumentCreated, onDocumentWritten } from '../platform/events.js';
 import { automationIssueChanged, idSchema, issueWebhookChanges, isClosed, isRole, memberCanSeeTeam, type Issue, type StatusCategory } from '@yg/domain';
@@ -136,6 +137,11 @@ export const onIssueWritten = onDocumentWritten(
     // 4) Assigned to someone with an AI agent connected: start it (or ask them).
     await onAssignment(ws, issueId, before, after).catch(
       (error: unknown) => console.error('Automatic agent start failed', ws, issueId, error instanceof Error ? error.message : error),
+    );
+
+    // 5) Put into Done by a person: merge the task's pull request, delete its branch, clean up the worktree.
+    await mergeOnDone(ws, issueId, before, after).catch(
+      (error: unknown) => console.error('Merge on Done failed', ws, issueId, error instanceof Error ? error.message : error),
     );
 
     if (after && automationIssueChanged(before, after)) {
