@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useParams } from 'react-router';
 import { ArrowLeft, Bookmark, ChartGantt, FileText, LayoutList, Settings, UsersRound, Workflow } from 'lucide-react';
+import { WorkCount } from '@/components/agents/WorkCount';
 import { useWorkspace } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { EmptyState } from '@/components/ui/misc';
@@ -37,6 +38,7 @@ export function ProjectLayout() {
             className={({ isActive }) => cn('flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-hover', isActive ? 'bg-hover font-medium text-fg' : 'text-fg-muted')}
           >
             <Icon size={14} />{label}
+            {path === 'automations' && <WorkCount teamId={project.id} />}
           </NavLink>
         ))}
       </nav>

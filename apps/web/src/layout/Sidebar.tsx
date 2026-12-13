@@ -5,6 +5,7 @@ import { collection, limit, onSnapshot, query, where } from '@yg/localdb/client'
 import { toast } from 'sonner';
 import { Bookmark, ChevronDown, ChevronRight, CircleDot, FileText, Hexagon, Inbox, Link2, Monitor, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, SquarePen, Star, Sun, WifiOff, Workflow, X } from 'lucide-react';
 import { type Team, type Notification } from '@yg/domain';
+import { WorkCount } from '@/components/agents/WorkCount';
 import { useWorkspace } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { reorderFavorites, toggleFavorite, useFavorites, type Favorite } from '@/data/recents';
@@ -63,7 +64,7 @@ export function Sidebar() {
             <NavItem to={`${base}/roadmap`} icon={<ChartGantt size={15} />} label="Roadmap" />
             <NavItem to={`${base}/views`} icon={<Bookmark size={15} />} label="Views" />
             <NavItem to={`${base}/docs`} icon={<FileText size={15} />} label="Documents" />
-            <NavItem to={`${base}/automations`} icon={<Workflow size={15} />} label="Automations" />
+            <NavItem to={`${base}/automations`} icon={<Workflow size={15} />} label="Automations" badge={<WorkCount />} />
           </div>
         </Section>
         <Favorites base={base} favs={favs} collapsed={side.isCollapsed('section:favorites')} onToggle={() => side.toggleCollapsed('section:favorites')} />

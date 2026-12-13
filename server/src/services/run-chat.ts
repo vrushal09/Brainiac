@@ -4,7 +4,7 @@
  */
 import type { Transaction } from '@yg/localdb/admin';
 import {
-  isActiveRunStatus, MAX_RUN_MESSAGES, runnerMessagesSchema, type AgentRun, type RunMessage,
+  isActiveRunStatus, MAX_RUN_MESSAGES, PREVIEW_REQUEST, runnerMessagesSchema, type AgentRun, type RunMessage,
 } from '@yg/domain';
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, type Actor } from '../core/authz.js';
@@ -27,7 +27,8 @@ export async function sendMessage(actor: Actor, ws: string, runId: string, text:
     }
     if (!run.chat) throw new AppError('failed-precondition', 'This run does not take replies');
     if (run.status !== 'running' && run.status !== 'review') throw new AppError('failed-precondition', 'This run has ended. Start the agent again');
-    if (run.pr && run.pr.state !== 'open') throw new AppError('failed-precondition', 'The pull request is already closed. Start the agent again');
+    // A finished task can still be previewed; anything else needs a new run.
+    if (run.pr && run.pr.state !== 'open' && text !== PREVIEW_REQUEST) throw new AppError('failed-precondition', 'The pull request is already closed. Start the agent again');
     if ((run.messageCount ?? 0) >= MAX_RUN_MESSAGES) throw new AppError('resource-exhausted', 'This chat is full. Start the agent again');
     const brief = await tx.get(briefsCol(ws).doc(run.issueId));
     const active = brief.get('activeRunId') as string | null | undefined;
@@ -85,6 +86,7 @@ export async function takeInput(device: DeviceActor, runId: string) {
     const texts = pending.docs.map((d) => d.data() as RunMessage).sort((a, b) => a.at - b.at).map((m) => m.text);
     for (const d of pending.docs) tx.update(d.ref, { pending: false });
     tx.update(runsCol(ws).doc(runId), { pendingInput: false, waiting: false, updatedAt: now() });
-    return { text: texts.join('\n\n') || null };
+    const preview = texts.length === 1 && texts[0] === PREVIEW_REQUEST;
+    return { text: texts.join('\n\n') || null, ...(preview ? { preview } : {}) };
   });
 }

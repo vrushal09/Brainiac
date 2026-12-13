@@ -1,25 +1,36 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Workflow } from 'lucide-react';
-import type { Automation } from '@yg/domain';
+import { Bot, CircleCheck, Eye, Folder, LoaderCircle, MonitorSmartphone, Search, SlidersHorizontal, TriangleAlert, Users, Workflow } from 'lucide-react';
+import { projectRepo, type Automation } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
-import { useWorkspaceRuns } from '@/data/agents';
+import { useAgentRepos, useWorkspaceRuns } from '@/data/agents';
 import { useWorkspaceIssues } from '@/data/issues';
+import { desktop } from '@/lib/desktop';
 import { restJson } from '@/lib/rest';
 import { cn, timeAgo } from '@/lib/utils';
-import { inputCls, ListSkeleton } from '@/components/ui/misc';
+import { EmptyState, inputCls, ListSkeleton } from '@/components/ui/misc';
 import { RunStatusBadge } from '@/components/agents/AgentBits';
 import { RunChat } from '@/components/agents/RunChat';
 import { Approvals } from '@/components/agents/Approvals';
 import { AutomationRules } from './SettingsAutomations';
 import { workItems, type WorkTab } from './work-items';
 
-const TABS: { id: WorkTab; label: string; empty: string }[] = [
-  { id: 'active', label: 'In progress', empty: 'Nothing is in progress. Tasks moved to In progress and working agents show here.' },
-  { id: 'review', label: 'Ready for review', empty: 'No agent work is waiting for review.' },
-  { id: 'done', label: 'Finished', empty: 'No finished agent runs.' },
-];
+const TABS = [
+  { id: 'active', label: 'In progress', icon: LoaderCircle, empty: 'Nothing running', hint: 'Move a task to In progress.' },
+  { id: 'review', label: 'Review', icon: Eye, empty: 'Nothing to review', hint: 'Finished work waits here.' },
+  { id: 'done', label: 'Finished', icon: CircleCheck, empty: 'Nothing finished', hint: 'Merged tasks land here.' },
+] satisfies { id: WorkTab; label: string; icon: typeof Eye; empty: string; hint: string }[];
+
+/** A select or input with its icon inside. */
+function Filter({ icon: Icon, children }: { icon: typeof Eye; children: React.ReactNode }) {
+  return (
+    <div className="relative min-w-0 flex-1 [&>input]:pl-7 [&>select]:pl-7">
+      <Icon size={13} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-fg-subtle" aria-hidden />
+      {children}
+    </div>
+  );
+}
 
 /**
  * Automations: the work going on now, by people and by their agents, with a chat for each agent run.
@@ -40,6 +51,9 @@ export function AutomationsPage() {
 
   const tab = (params.get('tab') ?? 'active') as WorkTab | 'rules';
   const person = params.get('user') ?? '';
+  const only = project?.id ?? params.get('project') ?? '';
+  const [search, setSearch] = useState('');
+  const repos = useAgentRepos(ws);
   const set = (key: string, value: string) => setParams((p) => {
     const next = new URLSearchParams(p);
     if (value) next.set(key, value); else next.delete(key);
@@ -47,28 +61,34 @@ export function AutomationsPage() {
     return next;
   }, { replace: true });
 
-  const all = useMemo(() => workItems(runs.data, issues.data, { teamId: project?.id, userId: person || undefined }), [runs.data, issues.data, project?.id, person]);
-  const list = tab === 'rules' ? [] : all[tab];
+  const all = useMemo(() => workItems(runs.data, issues.data, { teamId: only || undefined, userId: person || undefined }), [runs.data, issues.data, only, person]);
+  const words = search.trim().toLowerCase();
+  const list = tab === 'rules' ? [] : all[tab].filter((i) => !words || `${i.identifier} ${i.title}`.toLowerCase().includes(words));
   const selected = runs.data.find((r) => r.id === params.get('run')) ?? list.find((i) => i.run)?.run;
   const issueById = useMemo(() => new Map(issues.data.map((i) => [i.id, i])), [issues.data]);
   const name = (uid: string) => (uid === ws.me.userId ? 'You' : ws.memberById.get(uid)?.displayName ?? 'Someone');
-  const chip = (active: boolean) => cn('h-7 rounded-md px-2.5 text-sm', active ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover');
+  const chip = (active: boolean) => cn('inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm', active ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover');
+  const current = TABS.find((t) => t.id === tab) ?? TABS[0]!;
+  // What stops an agent from starting, said before someone finds out the hard way.
+  const unset = (project ? [project] : ws.teams).filter((t) => !t.archivedAt && !projectRepo(repos.data, t.id));
+  const warnings = [
+    !desktop && { icon: MonitorSmartphone, text: 'Agents start from the vBot desktop app.', to: null },
+    !repos.loading && unset.length > 0 && ws.can('agents.run') && { icon: TriangleAlert, text: unset.length === 1 ? `${unset[0]!.name} has no code set up` : `${unset.length} projects have no code set up`, to: `/${ws.workspace.id}/team/${unset[0]!.id}/settings` },
+  ].filter((w) => !!w);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5">
         <Workflow size={15} className="text-fg-muted" /><h1 className="mr-2 text-sm font-medium">Automations</h1>
         <div className="mr-auto flex flex-wrap gap-1" role="group" aria-label="Show">
-          {TABS.map((t) => <button key={t.id} type="button" aria-pressed={tab === t.id} className={chip(tab === t.id)} onClick={() => set('tab', t.id)}>{t.label} <span className="text-fg-subtle">{all[t.id].length}</span></button>)}
-          {hasRules && <button type="button" aria-pressed={tab === 'rules'} className={chip(tab === 'rules')} onClick={() => set('tab', 'rules')}>Rules</button>}
+          {TABS.map((t) => (
+            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chip(tab === t.id)} onClick={() => set('tab', t.id)}>
+              <t.icon size={13} />{t.label}
+              {all[t.id].length > 0 && <span className="min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg">{all[t.id].length}</span>}
+            </button>
+          ))}
+          {hasRules && <button type="button" aria-pressed={tab === 'rules'} className={chip(tab === 'rules')} onClick={() => set('tab', 'rules')}><SlidersHorizontal size={13} />Rules</button>}
         </div>
-        {tab !== 'rules' && (
-          <select aria-label="Person" className={cn(inputCls, 'h-7 w-44')} value={person} onChange={(e) => set('user', e.target.value)}>
-            <option value="">Everyone</option>
-            <option value={ws.me.userId}>Only me</option>
-            {ws.members.filter((m) => m.userId !== ws.me.userId).map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}
-          </select>
-        )}
       </header>
 
       {tab === 'rules' ? (
@@ -76,9 +96,35 @@ export function AutomationsPage() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <div className="max-h-[45%] shrink-0 overflow-y-auto border-b border-border md:max-h-none md:w-80 md:border-r md:border-b-0">
+            <div className="space-y-2 border-b border-border p-2">
+              <Filter icon={Search}><input aria-label="Search tasks" placeholder="Search" className={cn(inputCls, 'h-7 text-sm')} value={search} onChange={(e) => setSearch(e.target.value)} /></Filter>
+              <div className="flex gap-2">
+                <Filter icon={Users}>
+                  <select aria-label="Person" className={cn(inputCls, 'h-7 text-sm')} value={person} onChange={(e) => set('user', e.target.value)}>
+                    <option value="">Everyone</option>
+                    <option value={ws.me.userId}>Only me</option>
+                    {ws.members.filter((m) => m.userId !== ws.me.userId).map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}
+                  </select>
+                </Filter>
+                {!project && (
+                  <Filter icon={Folder}>
+                    <select aria-label="Project" className={cn(inputCls, 'h-7 text-sm')} value={only} onChange={(e) => set('project', e.target.value)}>
+                      <option value="">All projects</option>
+                      {ws.teams.filter((t) => !t.archivedAt).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </Filter>
+                )}
+              </div>
+            </div>
+            {warnings.map((w) => (
+              <div key={w.text} className="flex items-center gap-2 border-b border-border bg-warning/10 px-3 py-2 text-xs text-warning">
+                <w.icon size={13} className="shrink-0" /><span className="min-w-0 flex-1">{w.text}</span>
+                {w.to && <Link to={w.to} className="font-medium underline">Set up</Link>}
+              </div>
+            ))}
             <div className="p-2 empty:hidden"><Approvals /></div>
             {runs.loading || issues.loading ? <div className="p-3"><ListSkeleton rows={4} /></div> : !list.length ? (
-              <p className="p-4 text-sm text-fg-muted">{TABS.find((t) => t.id === tab)?.empty}</p>
+              <EmptyState className="py-10" icon={<current.icon size={20} />} title={current.empty} body={current.hint} />
             ) : (
               <ul className="divide-y divide-border">
                 {list.map((item) => {
@@ -110,7 +156,7 @@ export function AutomationsPage() {
           </div>
           <div className="min-h-0 min-w-0 flex-1">
             {selected ? <RunChat key={selected.id} run={selected} issue={issueById.get(selected.issueId)} />
-              : <p className="p-6 text-sm text-fg-muted">Pick a task with an agent to see what it is doing and reply to it.</p>}
+              : <EmptyState className="h-full" icon={<Bot size={22} />} title="No task selected" />}
           </div>
         </div>
       )}

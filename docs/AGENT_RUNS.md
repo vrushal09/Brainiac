@@ -23,6 +23,12 @@ YG is where the team writes a task, and where that task is sent to a coding agen
 
 A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree.
 
+## Goal mode and previews
+
+Every run is told to finish the whole task, test it, and fix and retest until it passes; it stops early only to ask a `QUESTION:`. These are instructions to the agent, not something vBot verifies.
+
+When a run started from In progress finishes, the agent is asked how to start the build and ends with a `PREVIEW:` line. The desktop app runs that command (npm, npx, pnpm, yarn or node only) in the task's worktree and posts the localhost address in the chat. **Preview** asks again, also after the merge. One preview runs at a time and closing vBot stops it. Claude Code only, on the PC that ran the task.
+
 ## Concepts
 
 | Thing | Where | What |

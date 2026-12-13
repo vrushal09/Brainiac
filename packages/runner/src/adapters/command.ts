@@ -137,10 +137,12 @@ export async function removeWorktree(run: { repoDir?: string; worktree?: string 
 }
 
 /** Puts it back from the pushed branch, to carry on a chat. */
-export async function restoreWorktree(run: { repoDir?: string; worktree?: string; branch: string }, ctx: Pick<AdapterContext, 'exec' | 'env'>) {
+export async function restoreWorktree(run: { repoDir?: string; worktree?: string; branch: string; baseBranch: string }, ctx: Pick<AdapterContext, 'exec' | 'env'>) {
   if (!run.repoDir || !run.worktree || existsSync(run.worktree)) return;
-  await git(ctx, ['-C', run.repoDir, 'fetch', 'origin']);
-  await git(ctx, ['-C', run.repoDir, 'worktree', 'add', '-B', run.branch, run.worktree, `origin/${run.branch}`]);
+  await git(ctx, ['-C', run.repoDir, 'fetch', '--prune', 'origin']);
+  // A merged branch may be deleted on GitHub; its work is then in the base branch.
+  const pushed = (await ctx.exec('git', ['-C', run.repoDir, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${run.branch}`], { env: ctx.env })).code === 0;
+  await git(ctx, ['-C', run.repoDir, 'worktree', 'add', ...(pushed ? ['-B', run.branch, run.worktree, `origin/${run.branch}`] : ['--detach', run.worktree, `origin/${run.baseBranch}`])]);
 }
 
 /** Copies the task's files next to the prompt and lists them in it. */

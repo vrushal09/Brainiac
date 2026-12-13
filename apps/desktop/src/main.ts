@@ -160,7 +160,8 @@ function register() {
 }
 
 function openOutside(url: string) {
-  if (url.startsWith('https://')) void shell.openExternal(url);
+  // Previews are plain http on this PC.
+  if (url.startsWith('https://') || /^http:\/\/(localhost|127\.0\.0\.1):\d+(\/|$)/.test(url)) void shell.openExternal(url);
 }
 
 function createWindow() {

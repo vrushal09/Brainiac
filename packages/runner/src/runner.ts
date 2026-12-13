@@ -1,13 +1,14 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
+import { parsePreview, PREVIEW_REQUEST, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
 import { findAccounts } from './accounts.js';
 import type { HeartbeatResult, RunnerApi } from './api.js';
 import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent } from './adapters/command.js';
 import { paradevAdapter } from './adapters/paradev.js';
 import type { Adapter, TrackedRun } from './adapters/types.js';
 import { STATE_FILE, writePrivateJson, type RunnerConfig } from './config.js';
+import { startPreview, type Preview } from './preview.js';
 import { which, type Exec, type SpawnDetached } from './exec.js';
 import { parseStream } from './stream.js';
 
@@ -35,6 +36,9 @@ const tail = (text: string, max = 1500) => (text.length > max ? `…${text.slice
 export class Runner {
   readonly tracked = new Map<string, TrackedRun>();
   readonly sessions = new Map<string, TrackedRun>();
+  /** Turns that only prepare a preview: the run itself stays as it is in vBot. */
+  readonly previewing = new Map<string, TrackedRun>();
+  private preview: Preview | null = null;
   private agents: AgentKind[] | null = null;
   private projects: { at: number; list: LocalProject[] } | null = null;
   private accounts: { at: number; list: DeviceAccount[] } | null = null;
@@ -59,6 +63,12 @@ export class Runner {
       for (const run of saved.runs ?? []) this.tracked.set(run.runId, run);
       if (this.tracked.size) this.log(`Resumed tracking ${this.tracked.size} run(s)`);
     } catch { /* first start */ }
+  }
+
+  /** Ends the preview server, if one is up. */
+  stopPreview() {
+    this.preview?.stop();
+    this.preview = null;
   }
 
   private async saveState() {
@@ -129,6 +139,7 @@ export class Runner {
         : `${run.identifier}: ${stop.status} in vBot, no longer tracking`);
     }
     for (const run of [...this.tracked.values()]) await this.watch(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
+    for (const run of [...this.previewing.values()]) await this.watchPreview(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const pick of hb.picks ?? []) await this.answerPick(pick).catch((e: unknown) => this.log(`repository question: ${errorText(e)}`));
     for (const id of hb.inputs ?? []) await this.reply(id).catch((e: unknown) => this.log(`reply: ${errorText(e)}`));
     while (!hb.device.paused && [...this.tracked.values()].filter((r) => !r.waiting).length < hb.device.maxConcurrent) {
@@ -151,19 +162,20 @@ export class Runner {
 
   /** True while a chat may move: check in often. */
   get chatting() {
-    return [...this.tracked.values()].some((r) => r.chat);
+    return this.previewing.size > 0 || [...this.tracked.values()].some((r) => r.chat);
   }
 
   /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in vBot. */
   private async reply(runId: string) {
     const current = this.tracked.get(runId);
-    if (current && !current.waiting) return;
+    if (this.previewing.has(runId) || (current && !current.waiting)) return;
     const run = current ?? this.sessions.get(runId);
-    const { text } = await this.deps.api.input(runId);
+    const { text, preview } = await this.deps.api.input(runId);
     if (!text) return;
     try {
       if (!run) throw new Error('This PC no longer has the run’s session. Start the agent again');
       await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
+      if (preview && !current) return await this.askForPreview(run);
       const child = await resumeAgent(run, text, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
       // A reviewed run is working again.
       if (!current) await this.deps.api.report(runId, { status: 'running' });
@@ -177,6 +189,44 @@ export class Runner {
     } catch (e) {
       await this.deps.api.messages(runId, { messages: [{ role: 'activity', text: errorText(e) }] });
       this.log(errorText(e));
+    }
+  }
+
+  /** The agent says how to start the build; watchPreview then starts it. */
+  private async askForPreview(run: TrackedRun) {
+    const child = await resumeAgent(run, PREVIEW_REQUEST, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+    const next: TrackedRun = { ...run, pid: child.pid };
+    delete next.exitCode;
+    delete next.result;
+    this.previewing.set(run.runId, next);
+    void child.exited.then((code) => { next.exitCode = code; });
+  }
+
+  private async watchPreview(run: TrackedRun) {
+    await this.forward(run);
+    if (run.exitCode === undefined) return;
+    if (!run.result) await this.forward(run);
+    this.previewing.delete(run.runId);
+    this.keepSession(run);
+    const say = (text: string) => this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text }] });
+    const spec = parsePreview(run.result?.text ?? '');
+    try {
+      if (!spec || !run.worktree) throw new Error('The agent did not say how to start the preview. Tell it in the chat, then press Preview');
+      // One preview at a time on a PC.
+      const last = this.preview?.runId;
+      this.stopPreview();
+      const old = last && last !== run.runId ? this.sessions.get(last) : undefined;
+      if (old?.removeWorktree) await removeWorktree(old, { exec: this.deps.exec, env: this.env }).catch(() => undefined);
+      const { preview, ready } = await startPreview(run.runId, spec, {
+        worktree: run.worktree, runDir: join(this.deps.homeDir, '.yg-runner', 'runs', run.runId), spawn: this.deps.spawn, env: this.env,
+      });
+      this.preview = preview;
+      await say(`Starting ${spec.command.join(' ')}…`);
+      // Not awaited: the runner keeps checking in while the server comes up.
+      void ready.then(say).catch((e: unknown) => this.log(errorText(e)));
+    } catch (e) {
+      await say(errorText(e));
+      if (run.removeWorktree) await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch(() => undefined);
     }
   }
 
@@ -283,8 +333,14 @@ export class Runner {
       if (run.chat && !why) this.keepSession(run);
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
       else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
-      // A failed run keeps its worktree, so the work in it can be looked at.
-      if (!why && run.removeWorktree) await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
+      // A task started from In progress is previewed as soon as it is done. A failed run keeps its worktree,
+      // so the work in it can be looked at.
+      if (!why && run.removeWorktree && run.chat && run.sessionId && !run.previewed) {
+        run.previewed = true;
+        await this.askForPreview(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
+      } else if (!why && run.removeWorktree && this.preview?.runId !== run.runId) {
+        await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
+      }
       this.log(`${run.identifier}: agent process ended (${run.exitCode})`);
     }
   }

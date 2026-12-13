@@ -21,6 +21,11 @@ export function resolveProgram(file: string, args: string[], platform: NodeJS.Pl
   try { found = execFileSync('where.exe', [file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).split(/\r?\n/).filter(Boolean); } catch { return [file, args]; }
   if (found.some((p) => /\.exe$/i.test(p))) return [file, args];
   const shim = found.find((p) => /\.cmd$/i.test(p));
+  // npm's own shims name their script through a variable, so it is found beside them.
+  if (shim && (file === 'npm' || file === 'npx')) {
+    const cli = join(dirname(shim), 'node_modules', 'npm', 'bin', `${file}-cli.js`);
+    if (existsSync(cli)) return [process.execPath, [cli, ...args]];
+  }
   const script = shim ? shimScript(readFileSync(shim, 'utf8'), shim) : null;
   return script && existsSync(script) ? [process.execPath, [script, ...args]] : [file, args];
 }
@@ -44,13 +49,13 @@ export const exec: Exec = (name, given, options = {}) => new Promise((resolve) =
 });
 
 export interface Spawned { pid: number | undefined; exited: Promise<number> }
-export type SpawnDetached = (file: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv; logFile: string; input?: string }) => Promise<Spawned>;
+export type SpawnDetached = (file: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv; logFile: string; input?: string; group?: boolean }) => Promise<Spawned>;
 
 export const spawnLogged: SpawnDetached = async (name, given, options) => {
   const [file, args] = resolveProgram(name, given);
   const { open } = await import('node:fs/promises');
   const log = await open(options.logFile, 'a', 0o600);
-  const child = spawn(file, args, { cwd: options.cwd, env: asNode(file, options.env ?? process.env), stdio: [options.input === undefined ? 'ignore' : 'pipe', log.fd, log.fd], windowsHide: true });
+  const child = spawn(file, args, { cwd: options.cwd, env: asNode(file, options.env ?? process.env), stdio: [options.input === undefined ? 'ignore' : 'pipe', log.fd, log.fd], windowsHide: true, detached: !!options.group && process.platform !== 'win32' });
   child.stdin?.on('error', () => undefined);
   child.stdin?.end(options.input);
   const exited = new Promise<number>((resolve) => {
@@ -59,6 +64,14 @@ export const spawnLogged: SpawnDetached = async (name, given, options) => {
   }).finally(() => log.close());
   return { pid: child.pid, exited };
 };
+
+/** Ends a program started with `group`, together with everything it started. */
+export function killTree(pid: number) {
+  try {
+    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    else process.kill(-pid);
+  } catch { /* already gone */ }
+}
 
 export async function which(exec: Exec, program: string, platform: NodeJS.Platform = process.platform): Promise<boolean> {
   const [file, args] = platform === 'win32' ? ['where.exe', [program]] : ['/usr/bin/env', ['which', program]];

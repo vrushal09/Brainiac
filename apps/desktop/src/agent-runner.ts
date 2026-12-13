@@ -59,7 +59,7 @@ async function run(apiUrl: string, workspaceId: string, deviceId: string, token:
   await runner.loadState();
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
-  const stop = () => { stopped = true; clearTimeout(timer); };
+  const stop = () => { stopped = true; clearTimeout(timer); runner.stopPreview(); };
   running.set(workspaceId, { deviceId, stop });
   const tick = async (): Promise<void> => {
     try {
