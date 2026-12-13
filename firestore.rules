@@ -198,6 +198,8 @@ service cloud.firestore {
           || (uid() == memberId && isMember(ws) && resource.data.role != 'owner'
             && onlyChanged(['deactivated', 'deactivatedAt', 'leftAt', 'teamIds', 'membershipGeneration'])
             && request.resource.data.deactivated == true && request.resource.data.teamIds.size() == 0)
+          // admins putting themselves in a project, as creating one does
+          || (uid() == memberId && atLeast(ws, 'admin') && onlyChanged(['teamIds']))
           // admins managing someone else
           || (uid() != memberId && mayAssign(ws, resource.data.role, request.resource.data.role)
             && onlyChanged(['role', 'teamIds', 'deactivated', 'deactivatedAt', 'projectAccess', 'membershipGeneration']))

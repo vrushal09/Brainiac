@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { dataDir } from '@yg/localdb/admin';
 import { db } from '../core/admin.js';
 import { AppError } from '../core/errors.js';
-import { githubHeaders, githubHttp } from './http.js';
+import { githubHeaders, githubHttp, TransportError } from './http.js';
 
 /** The CLI's current token, or null when it isn't installed or signed in. */
 export type CliToken = () => Promise<string | null>;
@@ -58,7 +58,10 @@ const connected = async (ws: string) => (await ref(ws).get()).get('connected') =
 const SIGN_IN = 'The GitHub CLI is signed out. Connect GitHub again (Settings → Integrations)';
 
 async function login(token: string): Promise<string> {
-  const res = await githubHttp({ url: 'https://api.github.com/user', method: 'GET', headers: githubHeaders(token) });
+  const res = await githubHttp({ url: 'https://api.github.com/user', method: 'GET', headers: githubHeaders(token) }).catch((e: unknown) => {
+    if (e instanceof TransportError) throw new AppError('failed-precondition', `Cannot reach GitHub: ${e.message}`);
+    throw e;
+  });
   const name = res.status < 300 ? (JSON.parse(res.text) as { login?: string }).login : undefined;
   if (!name) throw new AppError('failed-precondition', 'GitHub refused the CLI’s sign-in. Run “gh auth login”, then connect again.');
   return name;

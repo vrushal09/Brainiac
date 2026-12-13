@@ -12,11 +12,10 @@ import { bucket, setTeamFiles } from '../../server/src/platform/storage.js';
 import { createAttachmentUpload } from '../../server/src/services/attachments.js';
 import { migrate } from '../../server/src/cloud/migrate.js';
 import { teamInvites } from '../../server/src/cloud/team-invites.js';
-import { createInvite } from '../../server/src/services/workspaces.js';
+import { createInvite, createTeam, createWorkspace } from '../../server/src/services/workspaces.js';
 import { firestoreRest } from '../../server/src/cloud/rest.js';
 import { createTeamSync } from '../../server/src/cloud/team-sync.js';
 import { auth } from '../../server/src/platform/auth.js';
-import { createWorkspace } from '../../server/src/services/workspaces.js';
 
 // Never the real database (see vitest.config.mjs).
 if (process.env.YG_DB_FILE !== ':memory:') throw new Error('Run with: npm run test:rules');
@@ -171,6 +170,8 @@ describe('two people, each with their own app', () => {
     expect(noah.engine.get(`workspaces/${ws}`)?.data.name).toBeTruthy();
     await olive.sync();
     expect(olive.engine.get(`workspaces/${ws}/members/noah`)?.data.role).toBe('member');
+    // The one who invited sees that it was accepted.
+    expect(olive.engine.get(`workspaces/${ws}/invites/${ids.inviteId}`)?.data.acceptedBy).toBe('noah');
     expect(noah.engine.get(`workspaces/${ws}/projects/p`)?.data.memberIds).toContain('noah');
   });
 
@@ -202,5 +203,18 @@ describe('two people, each with their own app', () => {
     expect((await migrate(input)).skipped).toEqual(['old']);
     expect((await migrate({ ...input, rest: firestoreRest(PROJECT, token('eve')), owner: { ...owner, uid: 'eve' } })).skipped).toEqual(['old']);
     await expect(rest.put('workspaces/old/issues/i1/comments/forged', { authorId: 'someone' })).rejects.toThrow(/403/);
+  });
+
+  it('keeps a new workspace and a new project, made the way the app makes them', async () => {
+    const olive = app('olive', getDatabase().engine);
+    await olive.sync();
+    const { workspaceId } = await createWorkspace(olivia, { name: 'Fresh', slug: 'fresh', kind: 'organization', teamName: 'Project 1', teamKey: 'PRJ' });
+    await olive.sync();
+    const { teamId } = await createTeam(olivia, { workspaceId, name: 'camlab', key: 'CAMLAB', private: false });
+    await olive.sync();
+    olive.engine.commit([set(`workspaces/${workspaceId}/teams/${teamId}`, { icon: 'data:image/png;base64,AA' })]);
+    await olive.sync();
+    expect(olive.refused).toEqual([]);
+    expect(olive.engine.get(`workspaces/${workspaceId}/teams/${teamId}`)?.data.name).toBe('camlab');
   });
 });

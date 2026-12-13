@@ -48,9 +48,12 @@ export function RepositorySettings() {
   const connect = async () => {
     setConnecting(true);
     try {
-      // With Firebase on, GitHub is approved in the browser and the token comes back to this PC.
-      const token = googleSignIn ? await githubAccessToken() : undefined;
-      const r = await api.github({ action: 'connect', workspaceId, token }) as { login: string } | { login: null; code: string; url: string };
+      type Result = { login: string } | { login: null; code: string; url: string };
+      // The GitHub CLI's sign-in on this PC first. Without the CLI, GitHub is approved on the sign-in page instead.
+      const r = await (api.github({ action: 'connect', workspaceId }) as Promise<Result>).catch(async (e: unknown) => {
+        if (!googleSignIn) throw e;
+        return await api.github({ action: 'connect', workspaceId, token: await githubAccessToken() }) as Result;
+      });
       if (r.login !== null) { done(r.login); return; }
       // Signed out: GitHub asks for this code in the browser.
       void navigator.clipboard.writeText(r.code).catch(() => undefined);
