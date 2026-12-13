@@ -63,7 +63,7 @@ Each person sets how many of their own tasks work at the same time (Settings →
 
 ## Raise PR and Merge
 
-When a run is in review the branch is pushed and the issue shows **Raise PR**: choose the branch to merge into, edit title and description. If that branch is not the one the agent started from, YG lists the extra commits that would come along and offers **Redo on this branch** (the agent rebases). **Merge** (squash, merge or rebase) is disabled with a reason while checks fail or run, on conflicts or when GitHub blocks it; **Fix with agent** sends the branch back.
+Every run raises its pull request itself when the agent finishes (into the run's base branch). If GitHub refuses, the issue says why and shows **Raise PR** to try again: choose the branch to merge into, edit title and description. If that branch is not the one the agent started from, YG lists the extra commits that would come along and offers **Redo on this branch** (the agent rebases). **Merge** (squash, merge or rebase) is disabled with a reason while checks fail or run, on conflicts or when GitHub blocks it; **Fix with agent** sends the branch back.
 
 Permission `agents.merge`: the developer the run worked for, or an admin. YG merges with its GitHub App token, so use branch protection where a repository needs more than that. A repository must have been listed with **Add from GitHub** by someone who can push to it.
 
