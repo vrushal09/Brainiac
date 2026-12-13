@@ -17,6 +17,7 @@ import { IssueList, useGroups, type Group, type GroupBy } from './IssueList';
 import { IssueBoard } from './IssueBoard';
 import { Calendar } from './Calendar';
 import { PRIORITY_ORDER } from './properties';
+import { AiIssuesProvider } from '../agents/AiBadge';
 
 const layouts = { list: List, board: Columns3, calendar: CalendarDays };
 const layoutOptions = ['list', 'board', 'calendar'] as const;
@@ -77,7 +78,7 @@ interface IssuesViewProps {
 }
 
 export function IssuesView(props: IssuesViewProps) {
-  return <IssueLayout key={props.viewKey} {...props} />;
+  return <AiIssuesProvider><IssueLayout key={props.viewKey} {...props} /></AiIssuesProvider>;
 }
 
 function IssueLayout({ title, icon, issues, loading, viewKey, teamId, defaults, actions, emptyText, savedView, scopeFilter, allowCreate = true, subheader }: IssuesViewProps) {

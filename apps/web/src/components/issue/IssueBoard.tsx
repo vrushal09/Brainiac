@@ -27,6 +27,7 @@ import { updateIssue } from '@/data/issues';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Group } from './IssueList';
+import { AiBadge } from '../agents/AiBadge';
 import { AssigneePicker, DueDatePicker, LabelPicker, PriorityPicker } from './properties';
 
 const VISIBLE = 300;
@@ -230,7 +231,7 @@ function Card({ issue, overlay, handle }: { issue: Issue; overlay?: boolean; han
       )}
     >
       <div className="mb-1 flex items-center justify-between">
-        <span className="flex items-center gap-0.5 font-mono text-xs text-fg-subtle">{handle}{issue.identifier}</span>
+        <span className="flex items-center gap-0.5 font-mono text-xs text-fg-subtle">{handle}{issue.identifier}<AiBadge issueId={issue.id} size={12} /></span>
         <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
           <AssigneePicker issue={issue} />
         </div>

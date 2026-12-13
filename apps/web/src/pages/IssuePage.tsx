@@ -25,6 +25,7 @@ import { Attachments, MarkdownImage, useImportedFiles } from '@/components/issue
 import { AssigneePicker, DueDatePicker, LabelPicker, PriorityPicker, StatusPicker, usePatchIssue } from '@/components/issue/properties';
 import { RecordRecent } from '@/data/recents';
 import { IssueAgentPanel } from '@/components/agents/IssueAgentPanel';
+import { OwnAiBadge } from '@/components/agents/AiBadge';
 
 export function useIssueByIdentifier(identifier: string | undefined) {
   const ws = useWorkspace();
@@ -131,7 +132,7 @@ function IssueDetail({ issue, controls }: { issue: Issue; controls: React.ReactN
                 <span>›</span>
               </>
             )}
-            <span className="font-mono text-xs text-fg-muted">{issue.identifier}</span>
+            <span className="font-mono text-xs text-fg-muted">{issue.identifier}</span><OwnAiBadge issue={issue} />
           </nav>
           <EditableTitle issue={issue} disabled={!canEdit} />
           <div className={cn('mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border pb-3', locked)} role="group" aria-label="Properties">

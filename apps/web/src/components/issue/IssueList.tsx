@@ -12,6 +12,7 @@ import { Avatar } from '../ui/Avatar';
 import { ProjectIcon } from '../ui/ProjectIcon';
 import { AssigneePicker, DueDatePicker, LabelPicker, PRIORITY_ORDER, PriorityPicker, StatusPicker } from './properties';
 import { BulkBar } from './BulkBar';
+import { AiBadge } from '../agents/AiBadge';
 
 export type GroupBy = 'status' | 'priority' | 'assignee' | 'project' | 'none' | `field:${string}`;
 
@@ -243,7 +244,7 @@ const IssueRow = memo(function IssueRow({ issue, focused, selected, onFocus, onT
       <div role="gridcell" onClick={(e) => e.stopPropagation()} className="flex items-center">
         <StatusPicker issue={issue} {...ctl('status')} />
       </div>
-      <span role="gridcell" className="min-w-0 flex-1 truncate" title={issue.title}>{issue.title}</span>
+      <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5"><span className="truncate" title={issue.title}>{issue.title}</span><AiBadge issueId={issue.id} /></span>
       <div role="gridcell" onClick={(e) => e.stopPropagation()} className="hidden items-center gap-1 md:flex">
         {issue.labelIds.length > 0 && <LabelPicker issue={issue} compact {...ctl('label')} />}
         {openPicker === 'label' && !issue.labelIds.length && <LabelPicker issue={issue} {...ctl('label')} />}
