@@ -39,7 +39,7 @@ export type Exec = (file: string, args: string[], options?: ExecOptions) => Prom
 export const exec: Exec = (name, given, options = {}) => new Promise((resolve) => {
   const [file, args] = resolveProgram(name, given);
   const child = execFile(file, args, {
-    cwd: options.cwd, env: asNode(file, options.env ?? process.env), timeout: options.timeoutMs ?? 120_000, maxBuffer: 16 * 1024 * 1024,
+    cwd: options.cwd, env: asNode(file, options.env ?? process.env), timeout: options.timeoutMs ?? 120_000, windowsHide: true, maxBuffer: 16 * 1024 * 1024,
   }, (error, stdout, stderr) => {
     const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : 0;
     resolve({ code, stdout: String(stdout), stderr: String(stderr) || (error && code !== 0 && !stderr ? error.message : '') });
