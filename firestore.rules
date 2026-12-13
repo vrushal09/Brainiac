@@ -468,12 +468,14 @@ service cloud.firestore {
           function issue() { return get(/databases/$(database)/documents/workspaces/$(ws)/issues/$(issueId)).data; }
           allow read: if canSeeTeam(ws, issue().teamId, issue().teamPrivate);
           allow create: if !paused(ws) && (canWriteTeam(ws, issue().teamId, issue().teamPrivate)
-            && request.resource.data.authorId == uid()
+            // as oneself, or as the app's own bot (the coding agent and automations run on a member's PC)
+            && ((request.resource.data.authorId == uid() && request.resource.data.via in ['web', 'api', 'mcp']
+                && !request.resource.data.keys().hasAny(['lastAutomation', 'authorName', 'external']))
+              || (request.resource.data.authorId in botIds() && request.resource.data.via in ['agent', 'automation']
+                && !request.resource.data.keys().hasAny(['external'])))
             && request.resource.data.issueId == issueId
             && isStr(request.resource.data.body, 1, 20000)
             && isIdList(request.resource.data.mentions, 50)
-            && request.resource.data.via in ['web', 'api', 'mcp']
-            && !request.resource.data.keys().hasAny(['lastAutomation', 'authorName', 'external'])
             // reactions are not offered yet; a shared map can't bind entries to their author (YG-19)
             && request.resource.data.reactions == {}
             && request.resource.data.deletedAt == null);

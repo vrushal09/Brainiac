@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { collection, limit, query, where } from '@yg/localdb/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Archive, ArchiveRestore, ChevronLeft, Link2, Plus, SquareTerminal } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRight, Link2, Maximize2, Minimize2, Plus, SquareTerminal } from 'lucide-react';
 import { toast } from 'sonner';
 import { parseIdentifier, PRIORITY_LABEL, type Issue } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
@@ -41,21 +41,42 @@ export function useIssueByIdentifier(identifier: string | undefined) {
   return { issue: res.data[0] ?? null, loading: res.loading && !!team, error: res.error };
 }
 
-export function IssuePage() {
-  const { identifier } = useParams();
-  const ws = useWorkspace();
+/** The issue as a side panel over the page behind it. `backTo` is where closing it goes. */
+export function IssuePanel({ identifier, backTo }: { identifier: string; backTo: string }) {
   const navigate = useNavigate();
   const { issue, loading } = useIssueByIdentifier(identifier);
-  useShortcut('Escape', () => navigate(-1));
+  const [wide, setWide] = useState(false);
+  const close = () => navigate(backTo, { replace: true });
+  // Escape in a field only leaves the field, so a half-written comment isn't lost.
+  useShortcut('Escape', (e) => {
+    const el = e.target as HTMLElement;
+    if (el.matches('input, textarea, select, [contenteditable="true"]')) el.blur();
+    else close();
+  }, { top: true });
 
-  if (loading) return <div className="flex h-full items-center justify-center"><Spinner /></div>;
-  if (!issue) {
-    return <EmptyState title="Issue not found" body="It may have been deleted, moved, or you may not have access to it." action={<Button onClick={() => navigate(`/${ws.workspace.id}`)}>Go to my issues</Button>} />;
-  }
-  return <IssueDetail issue={issue} />;
+  const controls = (
+    <>
+      <Button size="icon" variant="ghost" onClick={close} aria-label="Close panel" title="Close (Esc)"><ArrowRight size={15} /></Button>
+      <Button size="icon" variant="ghost" onClick={() => setWide((w) => !w)} className="hidden md:inline-flex" aria-label={wide ? 'Narrow panel' : 'Widen panel'}>
+        {wide ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+      </Button>
+    </>
+  );
+  return (
+    <aside data-panel aria-label="Issue details" className={cn('yg-slide absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-border bg-bg shadow-pop', !wide && 'md:w-[min(760px,75%)]')}>
+      {issue ? <IssueDetail key={issue.id} issue={issue} controls={controls} /> : (
+        <>
+          <header className="flex h-11 shrink-0 items-center gap-1 px-3">{controls}</header>
+          {loading
+            ? <div className="flex flex-1 items-center justify-center"><Spinner /></div>
+            : <EmptyState title="Issue not found" body="It may have been deleted, moved, or you may not have access to it." action={<Button onClick={close}>Close</Button>} />}
+        </>
+      )}
+    </aside>
+  );
 }
 
-function IssueDetail({ issue }: { issue: Issue }) {
+function IssueDetail({ issue, controls }: { issue: Issue; controls: React.ReactNode }) {
   const ws = useWorkspace();
   const navigate = useNavigate();
   const provider = useProviders((s) => s.data?.selected);
@@ -66,11 +87,12 @@ function IssueDetail({ issue }: { issue: Issue }) {
   const parent = useIssueById(issue.parentId);
   const canEdit = ws.can('issues.update');
   const [picker, setPicker] = useState<null | 'status' | 'priority' | 'assignee' | 'label' | 'project'>(null);
-  useShortcut('s', () => canEdit && setPicker('status'));
-  useShortcut('p', () => canEdit && setPicker('priority'));
-  useShortcut('a', () => canEdit && setPicker('assignee'));
-  useShortcut('l', () => canEdit && setPicker('label'));
+  useShortcut('s', () => canEdit && setPicker('status'), { top: true });
+  useShortcut('p', () => canEdit && setPicker('priority'), { top: true });
+  useShortcut('a', () => canEdit && setPicker('assignee'), { top: true });
+  useShortcut('l', () => canEdit && setPicker('label'), { top: true });
   const ctl = (k: NonNullable<typeof picker>) => ({ open: picker === k ? true : undefined, onOpenChange: (o: boolean) => setPicker(o ? k : null) });
+  const locked = !canEdit && 'pointer-events-none opacity-80';
 
   const copyLink = async () => {
     await navigator.clipboard.writeText(`${webOrigin()}/${ws.workspace.id}/issue/${issue.identifier}`);
@@ -78,19 +100,10 @@ function IssueDetail({ issue }: { issue: Issue }) {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <>
       <RecordRecent kind="issue" targetId={issue.id} label={`${issue.identifier} ${issue.title}`} />
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4 text-sm">
-        <button onClick={() => navigate(-1)} className="rounded p-1 text-fg-subtle hover:bg-hover" aria-label="Back"><ChevronLeft size={16} /></button>
-        <Link to={`/${ws.workspace.id}/team/${team?.id}`} className="text-fg-muted hover:text-fg">{team?.name}</Link>
-        <span className="text-fg-subtle">›</span>
-        {parent && (
-          <>
-            <Link to={`/${ws.workspace.id}/issue/${parent.identifier}`} className="truncate text-fg-muted hover:text-fg">{parent.identifier}</Link>
-            <span className="text-fg-subtle">›</span>
-          </>
-        )}
-        <span className="font-mono">{issue.identifier}</span>
+      <header className="flex h-11 shrink-0 items-center gap-1 px-3">
+        {controls}
         <div className="ml-auto flex items-center gap-1">
           {desktop && provider === 'claude' && (
             <Button size="sm" variant="ghost" onClick={() => navigate(`/${ws.workspace.id}/ai`, { state: { prompt: `Work on ${issue.identifier}: ${issue.title}\n\n${issue.description}`.trim() } })}>
@@ -106,54 +119,67 @@ function IssueDetail({ issue }: { issue: Issue }) {
           )}
         </div>
       </header>
-      {issue.archivedAt && <div className="border-b border-border bg-warning/10 px-4 py-1.5 text-sm text-warning">This issue is archived.</div>}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl px-6 py-6">
-            <EditableTitle issue={issue} disabled={!canEdit} />
-            <EditableDescription issue={issue} disabled={!canEdit} />
-            <IssueAgentPanel issue={issue} canEdit={canEdit} />
-            <Attachments issue={issue} canEdit={canEdit} />
-            <SubIssues issue={issue} />
-            <ActivityFeed issue={issue} />
+      {issue.archivedAt && <div className="border-y border-border bg-warning/10 px-6 py-1.5 text-sm text-warning">This issue is archived.</div>}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl px-5 pt-3 pb-10 sm:px-8">
+          <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-sm text-fg-subtle">
+            <Link to={`/${ws.workspace.id}/team/${team?.id}`} className="truncate hover:text-fg">{team?.name}</Link>
+            <span>›</span>
+            {parent && (
+              <>
+                <Link to={`/${ws.workspace.id}/issue/${parent.identifier}`} className="font-mono text-xs hover:text-fg">{parent.identifier}</Link>
+                <span>›</span>
+              </>
+            )}
+            <span className="font-mono text-xs text-fg-muted">{issue.identifier}</span>
+          </nav>
+          <EditableTitle issue={issue} disabled={!canEdit} />
+          <div className={cn('mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border pb-3', locked)} role="group" aria-label="Properties">
+            <StatusPicker issue={issue} {...ctl('status')} trigger={<StatusChip issue={issue} />} />
+            <PriorityPicker issue={issue} withLabel {...ctl('priority')} />
+            <AssigneePicker issue={issue} withLabel {...ctl('assignee')} />
+            <DueDatePicker issue={issue} field="startDate" withLabel />
+            <DueDatePicker issue={issue} withLabel />
           </div>
-        </main>
-        <aside className="w-full shrink-0 border-t border-border bg-panel p-4 lg:w-72 lg:border-t-0 lg:border-l" aria-label="Properties">
-          <dl className={cn('grid grid-cols-[88px_1fr] items-center gap-y-1.5 text-sm', !canEdit && 'pointer-events-none opacity-80')}>
-            <dt className="text-fg-subtle">Status</dt>
-            <dd>
-              <StatusPicker issue={issue} {...ctl('status')} trigger={<StatusChip issue={issue} />} />
-            </dd>
-            <dt className="text-fg-subtle">Priority</dt>
-            <dd><PriorityPicker issue={issue} withLabel {...ctl('priority')} /></dd>
-            <dt className="text-fg-subtle">Assignees</dt>
-            <dd><AssigneePicker issue={issue} withLabel {...ctl('assignee')} /></dd>
-            <dt className="text-fg-subtle">Labels</dt>
-            <dd><LabelPicker issue={issue} {...ctl('label')} /></dd>
-            <dt className="text-fg-subtle">Due date</dt>
-            <dd><DueDatePicker issue={issue} withLabel /></dd>
-            <dt className="text-fg-subtle">Estimate</dt>
-            <dd>
-              <input
-                type="number" min={0} max={1000} step={0.5}
-                defaultValue={issue.estimate ?? ''}
-                key={issue.estimate ?? 'none'}
-                aria-label="Estimate"
-                placeholder="—"
-                onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== issue.estimate) patch(issue, { estimate: v }); }}
-                className="h-6 w-20 rounded-md bg-transparent px-1.5 hover:bg-hover focus:bg-bg focus:outline-1"
-              />
-            </dd>
-            <CustomFieldRows issue={issue} disabled={!canEdit} />
-          </dl>
-          <div className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-fg-subtle">
-            <p>Created {timeAgo(issue.createdAt)} by {ws.memberById.get(issue.creatorId)?.displayName ?? 'someone'}</p>
-            <p>Updated {timeAgo(issue.updatedAt)}</p>
-            <p className="pt-1">{PRIORITY_LABEL[issue.priority]} · {issue.type}</p>
-          </div>
-        </aside>
+          <EditableDescription issue={issue} disabled={!canEdit} />
+          <IssueAgentPanel issue={issue} canEdit={canEdit} />
+          <SubIssues issue={issue} />
+          <Attachments issue={issue} canEdit={canEdit} />
+          <section className="mt-8 border-t border-border pt-5" aria-label="Details">
+            <h2 className="mb-3 text-sm font-medium text-fg-muted">Details</h2>
+            <dl className={cn('grid grid-cols-[120px_1fr] items-center gap-y-1.5 text-sm', locked)}>
+              {parent && (
+                <>
+                  <dt className="text-fg-subtle">Parent</dt>
+                  <dd><Link to={`/${ws.workspace.id}/issue/${parent.identifier}`} className="block truncate px-1.5 hover:underline">{parent.identifier} {parent.title}</Link></dd>
+                </>
+              )}
+              <dt className="text-fg-subtle">Labels</dt>
+              <dd><LabelPicker issue={issue} {...ctl('label')} /></dd>
+              <dt className="text-fg-subtle">Estimate</dt>
+              <dd>
+                <input
+                  type="number" min={0} max={1000} step={0.5}
+                  defaultValue={issue.estimate ?? ''}
+                  key={issue.estimate ?? 'none'}
+                  aria-label="Estimate"
+                  placeholder="—"
+                  onBlur={(e) => { const v = e.target.value === '' ? null : Number(e.target.value); if (v !== issue.estimate) patch(issue, { estimate: v }); }}
+                  className="h-6 w-20 rounded-md bg-transparent px-1.5 hover:bg-hover focus:bg-bg focus:outline-1"
+                />
+              </dd>
+              <CustomFieldRows issue={issue} disabled={!canEdit} />
+            </dl>
+            <div className="mt-3 space-y-1 text-xs text-fg-subtle">
+              <p>Created {timeAgo(issue.createdAt)} by {ws.memberById.get(issue.creatorId)?.displayName ?? 'someone'}</p>
+              <p>Updated {timeAgo(issue.updatedAt)}</p>
+              <p className="capitalize">{issue.type}</p>
+            </div>
+          </section>
+          <ActivityFeed issue={issue} />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -284,7 +310,7 @@ function SubIssues({ issue }: { issue: Issue }) {
 
 const FIELD_LABEL: Record<string, string> = {
   statusId: 'status', priority: 'priority', assigneeIds: 'assignees', labelIds: 'labels', projectId: 'project',
-  cycleId: 'cycle', dueDate: 'due date', title: 'title', description: 'description', estimate: 'estimate', parentId: 'parent',
+  cycleId: 'cycle', dueDate: 'due date', title: 'title', description: 'description', estimate: 'estimate', parentId: 'parent', startDate: 'start date',
 };
 
 function ActivityFeed({ issue }: { issue: Issue }) {
@@ -292,11 +318,12 @@ function ActivityFeed({ issue }: { issue: Issue }) {
   const ws = useWorkspace();
   const comments = useComments(ws.workspace.id, issue.id);
   const activity = useActivity(ws.workspace.id, issue.id);
+  const [tab, setTab] = useState<'all' | 'activity' | 'comments'>('all');
   const items = useMemo(() => {
     const a = activity.data.filter((x) => x.kind !== 'commented').map((x) => ({ t: x.createdAt, k: 'a' as const, x }));
     const c = comments.data.filter((x) => !x.deletedAt).map((x) => ({ t: x.createdAt, k: 'c' as const, x }));
-    return [...a, ...c].sort((p, q) => p.t - q.t);
-  }, [activity.data, comments.data]);
+    return [...(tab === 'comments' ? [] : a), ...(tab === 'activity' ? [] : c)].sort((p, q) => p.t - q.t);
+  }, [activity.data, comments.data, tab]);
   const describe = (field: string | null, to: unknown) => {
     if (field === 'statusId') return <>changed status to <b className="font-medium text-fg">{ws.statusById.get(String(to))?.name ?? '—'}</b></>;
     if (field === 'priority') return <>set priority to <b className="font-medium text-fg">{PRIORITY_LABEL[(to as 0) ?? 0]}</b></>;
@@ -305,8 +332,16 @@ function ActivityFeed({ issue }: { issue: Issue }) {
     return <>updated {FIELD_LABEL[field ?? ''] ?? field}</>;
   };
   return (
-    <section className="mt-10 border-t border-border pt-6" aria-label="Activity">
-      <h2 className="mb-3 text-sm font-medium text-fg-muted">Activity</h2>
+    <section className="mt-8" aria-label="Activity">
+      <div className="mb-3 flex gap-1 border-b border-border" role="tablist" aria-label="Activity filter">
+        {(['all', 'activity', 'comments'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={cn('-mb-px border-b-2 px-3 py-1.5 text-sm capitalize', tab === t ? 'border-fg font-medium text-fg' : 'border-transparent text-fg-muted hover:text-fg')}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {ws.can('comments.create') && <CommentBox issue={issue} />}
       <ol className="space-y-3">
         {items.map((it) => {
           if (it.k === 'a') {
@@ -341,7 +376,6 @@ function ActivityFeed({ issue }: { issue: Issue }) {
           );
         })}
       </ol>
-      {ws.can('comments.create') && <CommentBox issue={issue} />}
     </section>
   );
 }
@@ -367,7 +401,7 @@ function CommentBox({ issue }: { issue: Issue }) {
   };
   const matches = mention !== null ? ws.members.filter((m) => m.displayName.toLowerCase().includes(mention.toLowerCase())).slice(0, 6) : [];
   return (
-    <div className="relative mt-4 rounded-lg border border-border bg-elevated focus-within:border-accent">
+    <div className="relative mb-4 rounded-lg border border-border bg-elevated focus-within:border-accent">
       <textarea
         value={body}
         onChange={(e) => {

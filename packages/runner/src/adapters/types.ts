@@ -10,10 +10,14 @@ export interface TrackedRun {
   branch: string;
   baseBranch: string;
   startedAt: number;
+  /** Remove the worktree once the branch is pushed. */
+  removeWorktree?: boolean;
   externalId?: string;
   externalUrl?: string;
   /** Checkout the agent works in (where the runner looks for the pull request). */
   worktree?: string;
+  /** The checkout the worktree was made from. */
+  repoDir?: string;
   pid?: number;
   prUrl?: string;
   /** The branch was rewritten on purpose (rebase onto another base), so the push replaces it. */
@@ -48,6 +52,8 @@ export interface Started {
   externalId?: string;
   externalUrl?: string;
   worktree?: string;
+  /** The checkout the worktree was made from. */
+  repoDir?: string;
   pid?: number;
   logFile?: string;
   /** Resolves with the exit code when the agent process ends (command adapter). */

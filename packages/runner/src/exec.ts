@@ -25,13 +25,16 @@ export function resolveProgram(file: string, args: string[], platform: NodeJS.Pl
   return script && existsSync(script) ? [process.execPath, [script, ...args]] : [file, args];
 }
 
+/** Inside the desktop app `process.execPath` is Electron, which only acts as Node when told to. */
+const asNode = (file: string, env: NodeJS.ProcessEnv) => (file === process.execPath && process.versions.electron ? { ...env, ELECTRON_RUN_AS_NODE: '1' } : env);
+
 /** Runs a program without a shell (arguments are never interpreted), capturing output. */
 export type Exec = (file: string, args: string[], options?: ExecOptions) => Promise<ExecResult>;
 
 export const exec: Exec = (name, given, options = {}) => new Promise((resolve) => {
   const [file, args] = resolveProgram(name, given);
   const child = execFile(file, args, {
-    cwd: options.cwd, env: options.env ?? process.env, timeout: options.timeoutMs ?? 120_000, maxBuffer: 16 * 1024 * 1024,
+    cwd: options.cwd, env: asNode(file, options.env ?? process.env), timeout: options.timeoutMs ?? 120_000, maxBuffer: 16 * 1024 * 1024,
   }, (error, stdout, stderr) => {
     const code = error ? (typeof (error as { code?: unknown }).code === 'number' ? (error as { code: number }).code : 1) : 0;
     resolve({ code, stdout: String(stdout), stderr: String(stderr) || (error && code !== 0 && !stderr ? error.message : '') });
@@ -47,7 +50,7 @@ export const spawnLogged: SpawnDetached = async (name, given, options) => {
   const [file, args] = resolveProgram(name, given);
   const { open } = await import('node:fs/promises');
   const log = await open(options.logFile, 'a', 0o600);
-  const child = spawn(file, args, { cwd: options.cwd, env: options.env, stdio: [options.input === undefined ? 'ignore' : 'pipe', log.fd, log.fd], windowsHide: true });
+  const child = spawn(file, args, { cwd: options.cwd, env: asNode(file, options.env ?? process.env), stdio: [options.input === undefined ? 'ignore' : 'pipe', log.fd, log.fd], windowsHide: true });
   child.stdin?.on('error', () => undefined);
   child.stdin?.end(options.input);
   const exited = new Promise<number>((resolve) => {

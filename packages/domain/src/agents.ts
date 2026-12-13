@@ -406,6 +406,8 @@ export interface AgentRun {
   branch: string;
   baseBranch: string;
   status: AgentRunStatus;
+  /** Raise the pull request by itself when the agent finishes. */
+  autoPr?: boolean;
   attempt: number;
   prUrl: string | null;
   /** The pull request vBot raised or is following. */
@@ -504,7 +506,7 @@ export function renderAgentPrompt(input: {
     `# ${issue.identifier}: ${issue.title}`,
     '',
     `You are working on **${repo.name}** (${repo.repoUrl}) for a task from vBot${input.issueUrl ? ` (${input.issueUrl})` : ''}, requested by ${input.requestedBy}.`,
-    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: a person raises the pull request from vBot.`,
+    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: vBot handles the pull request.`,
     run.followUp === 'rebase' ? `This branch already has the work. Rebase it onto \`origin/${run.baseBranch}\`, resolve any conflicts and make sure it still works. Do not add other changes.` : '',
     run.followUp === 'fix' ? `This branch already has the work, but its pull request has failing checks or conflicts with \`${run.baseBranch}\`. Find out why and fix it.` : '',
     '',
@@ -555,7 +557,17 @@ export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('followUpRun'), workspaceId: idSchema, runId: idSchema, kind: z.enum(FOLLOW_UP_KINDS), base: branchName.optional() }),
   z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX) }),
   z.strictObject({ action: z.literal('setAutoStart'), workspaceId: idSchema, mode: z.enum(AUTO_START_MODES), agent: z.enum(AGENT_KINDS) }),
+  z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName }),
+  z.strictObject({ action: z.literal('repoBranches'), workspaceId: idSchema, repoUrl: httpsUrl }),
+  z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, baseBranch: branchName, agent: z.enum(AGENT_KINDS) }),
 ]);
+
+/** The repository a project's tasks use: the one chosen for it last, else one that is for every project. */
+export function projectRepo<R extends { teamIds?: string[]; updatedAt?: number }>(repos: readonly R[], teamId: string): R | null {
+  const own = repos.filter((r) => r.teamIds?.includes(teamId));
+  const pool = own.length ? own : repos.filter((r) => !r.teamIds?.length);
+  return [...pool].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0] ?? null;
+}
 export type AgentAction = z.input<typeof agentActionSchema>;
 
 export const runnerHeartbeatSchema = z.strictObject({
@@ -590,7 +602,7 @@ export type RunnerReport = z.input<typeof runnerReportSchema>;
 
 /** What a device receives when it claims a run. */
 export interface ClaimedRun {
-  run: Pick<AgentRun, 'id' | 'issueId' | 'identifier' | 'issueTitle' | 'branch' | 'baseBranch' | 'agent' | 'model' | 'effort' | 'runAsEmail' | 'attempt' | 'repoId' | 'repoName' | 'followUp'> & {
+  run: Pick<AgentRun, 'id' | 'issueId' | 'identifier' | 'issueTitle' | 'branch' | 'baseBranch' | 'agent' | 'model' | 'effort' | 'runAsEmail' | 'attempt' | 'repoId' | 'repoName' | 'followUp' | 'autoPr'> & {
     /** The run is for the person who connected this device, so it needs no configured identity. */
     own?: boolean;
   };
@@ -598,4 +610,6 @@ export interface ClaimedRun {
   repo: Pick<AgentRepo, 'repoUrl' | 'setupCommand' | 'testCommand'>;
   mapping: DeviceRepoMapping;
   issueUrl: string | null;
+  /** The task's uploaded files, as paths on this PC. */
+  attachments?: { name: string; path: string }[];
 }

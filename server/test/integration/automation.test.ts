@@ -9,6 +9,7 @@ import { connectGithub, disconnectGithub, setGithubCliForTests } from '../../src
 import { setGithubHttpForTests, type HttpRequest } from '../../src/github/http.js';
 import { agentAction, runsCol } from '../../src/services/agents.js';
 import { onAssignment } from '../../src/services/auto-start.js';
+import { bucket } from '../../src/platform/storage.js';
 import { createIssue } from '../../src/services/issues.js';
 import { createWorkspace } from '../../src/services/workspaces.js';
 
@@ -106,7 +107,7 @@ describe('assigned task starts an agent', () => {
     const claim = await runner<ClaimedRun>(s.token, 'claim');
     expect(claim.run).toMatchObject({ id: run!.id, own: true });
     expect(claim.mapping.path).toBeNull();
-    expect(claim.prompt).toContain('a person raises the pull request from vBot');
+    expect(claim.prompt).toContain('vBot handles the pull request');
   });
 
   it('asks first when told to, and skips tasks with nothing to work from', async () => {
@@ -271,5 +272,42 @@ describe('agent chat', () => {
     await send(owner);
     await runner(s.token, `runs/${runId}/report`, { status: 'running' });
     expect((await s.brief((await run()).issueId))?.activeRunId).toBe(runId);
+  });
+});
+
+describe('a task moved to In progress', () => {
+  it('goes to the agent with its files, raises the pull request into the chosen branch and ends in Done once merged', async () => {
+    const s = await setup([]);
+    await connectGithub(s.ws, 'gho_test');
+    await act(member, { action: 'setProjectCode', workspaceId: s.ws, teamId: s.teamId, repoUrl: 'https://github.com/acme/web', defaultBranch: 'main' });
+    expect(await act(member, { action: 'repoBranches', workspaceId: s.ws, repoUrl: 'https://github.com/acme/web' })).toMatchObject({ branches: ['main', 'release'] });
+
+    // A short title and no description: moving it is enough, there is no checklist to fill in first.
+    const issue = await createIssue(member, s.ws, { teamId: s.teamId, title: 'Fix it', assigneeIds: [member.uid] });
+    await bucket.file(`workspaces/${s.ws}/issues/${issue.id}/attachments/a1/shot.png`).save(Buffer.from('png'));
+    await s.root.collection('issues').doc(issue.id).collection('attachments').doc('a1').set({ state: 'ready', fileName: 'shot.png' });
+
+    await act(member, { action: 'startTask', workspaceId: s.ws, issueId: issue.id, baseBranch: 'release', agent: 'claude' });
+    await beat(s.token);
+    const claim = await runner<ClaimedRun>(s.token, 'claim');
+    expect(claim.run).toMatchObject({ baseBranch: 'release', autoPr: true });
+    expect(claim.attachments).toEqual([{ name: 'shot.png', path: expect.any(String) }]);
+
+    await runner(s.token, `runs/${claim.run.id}/report`, { status: 'running', message: 'go' });
+    await runner(s.token, `runs/${claim.run.id}/report`, { status: 'review', summary: 'Fixed the redirect.' });
+    expect(gh.pr).toMatchObject({ base: 'release', head: claim.run.branch });
+    const [run] = await s.runs();
+    expect(run).toMatchObject({ status: 'review', pr: { number: 5, state: 'open' } });
+    const statusName = async () => {
+      const id = (await s.root.collection('issues').doc(issue.id).get()).get('statusId') as string;
+      return (await s.root.collection('statuses').doc(id).get()).get('name') as string;
+    };
+    expect(await statusName()).toBe('In Review');
+
+    await act(member, { action: 'mergePr', workspaceId: s.ws, runId: run!.id, method: 'squash', headSha: SHA });
+    expect(await statusName()).toBe('Done');
+    const comments = (await s.root.collection('issues').doc(issue.id).collection('comments').get()).docs.map((d) => d.get('body') as string).join('\n');
+    expect(comments).toContain('**Ready for review**');
+    expect(comments).toMatch(/\*\*Done\*\*[\s\S]*Fixed the redirect\./);
   });
 });

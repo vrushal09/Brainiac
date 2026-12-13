@@ -64,4 +64,13 @@ export interface DesktopBridge {
   send(input: DesktopSend): Promise<{ runId: string }>;
   stop(runId: string): Promise<void>;
   onEvent(listener: (event: DesktopEvent) => void): () => void;
+  /** The device this PC works as in a workspace, or null when it isn't taking tasks. */
+  agentDevice(workspaceId: string): Promise<string | null>;
+  /** Makes this PC take the workspace's tasks. Resolves after its first check-in. */
+  startAgent(workspaceId: string, deviceId: string, token: string): Promise<void>;
+  /** A folder picked on this PC and the GitHub repository it is a checkout of. */
+  pickCodeFolder(): Promise<{ folder: string; repoUrl: string } | null>;
+  /** The folder used for a repository, or null when the agent keeps its own clone. */
+  codeFolder(repoUrl: string): Promise<string | null>;
+  forgetCodeFolder(repoUrl: string): Promise<void>;
 }

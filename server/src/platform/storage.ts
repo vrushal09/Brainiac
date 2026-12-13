@@ -170,6 +170,8 @@ export class LocalFile {
   }
 
   async getMetadata(): Promise<[Metadata]> { return [await this.current()]; }
+  /** Where the bytes are on this PC, fetching them first if needed. */
+  async localPath(): Promise<string> { await this.current(); return base(this.name); }
   async exists(): Promise<[boolean]> { return [await this.current().then(() => true, () => false)]; }
 
   async download(_options?: object): Promise<[Buffer]> {

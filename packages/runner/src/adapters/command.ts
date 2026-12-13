@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { basename, join, resolve, sep } from 'node:path';
 import type { AgentKind, ClaimedRun } from '@yg/domain';
 import type { Adapter, AdapterContext, TrackedRun } from './types.js';
 
@@ -38,9 +38,9 @@ export function defaultCommand(agent: AgentKind, model: string | null, effort: s
 }
 
 /** Claude Code with its events on stdout, continuing `sessionId` when there is one. */
-export function chatCommand(model: string | null, effort: string | null, sessionId?: string): string[] {
+export function chatCommand(model: string | null, effort: string | null, sessionId?: string, readDir?: string): string[] {
   const [file, print, ...rest] = defaultCommand('claude', model, effort);
-  return [file!, print!, '--output-format', 'stream-json', '--verbose', ...(sessionId ? ['--resume', sessionId] : []), ...rest];
+  return [file!, print!, '--output-format', 'stream-json', '--verbose', ...(sessionId ? ['--resume', sessionId] : []), ...(readDir ? ['--add-dir', readDir] : []), ...rest];
 }
 
 /** Variables the agent process gets. YG_MANAGED: the runner decides when the run is done, after pushing. */
@@ -51,7 +51,7 @@ function agentEnv(env: NodeJS.ProcessEnv, run: { id: string; identifier: string;
 /** Sends a reply to the run's agent session, in its worktree. */
 export async function resumeAgent(run: TrackedRun, text: string, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>) {
   if (!run.worktree || !run.logFile || !run.sessionId || !existsSync(run.worktree)) throw new Error('This PC no longer has the run’s session. Start the agent again');
-  const [file, ...args] = chatCommand(run.model ?? null, run.effort ?? null, run.sessionId);
+  const [file, ...args] = chatCommand(run.model ?? null, run.effort ?? null, run.sessionId, join(ctx.homeDir, '.yg-runner', 'runs', run.runId));
   return ctx.spawn(file!, args, {
     cwd: run.worktree, logFile: run.logFile, input: text,
     env: agentEnv(ctx.env, { id: run.runId, identifier: run.identifier, branch: run.branch, baseBranch: run.baseBranch }, join(ctx.homeDir, '.yg-runner', 'runs', run.runId, 'prompt.md')),
@@ -92,7 +92,7 @@ async function releaseBranch(ctx: AdapterContext, repo: string, branch: string, 
  */
 export const commandAdapter: Adapter = {
   async start(claim: ClaimedRun, ctx) {
-    const { run, prompt } = claim;
+    const { run } = claim;
     const repo = await checkout(claim, ctx);
     const runDir = join(ctx.homeDir, '.yg-runner', 'runs', run.id);
     await mkdir(runDir, { recursive: true, mode: 0o700 });
@@ -108,11 +108,12 @@ export const commandAdapter: Adapter = {
     if (ctx.identity?.gitEmail) await git(ctx, ['-C', worktree, 'config', 'user.email', ctx.identity.gitEmail]);
 
     const promptFile = join(runDir, 'prompt.md');
+    const prompt = await withAttachments(claim, runDir);
     await writeFile(promptFile, prompt, { mode: 0o600 });
     const logFile = join(runDir, 'agent.log');
     // Live chat needs Claude Code's event stream; Codex and custom commands only leave a log.
     const chat = !ctx.config.command?.length && run.agent === 'claude';
-    const template = ctx.config.command?.length ? ctx.config.command : chat ? chatCommand(run.model, run.effort) : defaultCommand(run.agent, run.model, run.effort);
+    const template = ctx.config.command?.length ? ctx.config.command : chat ? chatCommand(run.model, run.effort, undefined, runDir) : defaultCommand(run.agent, run.model, run.effort);
     // A command without {prompt} or {promptFile} reads it from stdin.
     const stdin = !template.some((a) => a.includes('{prompt}') || a.includes('{promptFile}'));
     const [file, ...args] = expandCommand(template, {
@@ -124,11 +125,37 @@ export const commandAdapter: Adapter = {
       env: agentEnv(ctx.env, run, promptFile),
     });
     return {
-      worktree, logFile, ...(child.pid ? { pid: child.pid } : {}), exited: child.exited,
+      worktree, repoDir: repo, logFile, ...(child.pid ? { pid: child.pid } : {}), exited: child.exited,
       message: `Started ${file} in ${worktree}`, ...(chat ? { chat } : {}),
     };
   },
 };
+
+/** Removes a finished run's worktree. Its work is committed and pushed by then. */
+export async function removeWorktree(run: { repoDir?: string; worktree?: string }, ctx: Pick<AdapterContext, 'exec' | 'env'>) {
+  if (run.repoDir && run.worktree && existsSync(run.worktree)) await git(ctx, ['-C', run.repoDir, 'worktree', 'remove', '--force', run.worktree]);
+}
+
+/** Puts it back from the pushed branch, to carry on a chat. */
+export async function restoreWorktree(run: { repoDir?: string; worktree?: string; branch: string }, ctx: Pick<AdapterContext, 'exec' | 'env'>) {
+  if (!run.repoDir || !run.worktree || existsSync(run.worktree)) return;
+  await git(ctx, ['-C', run.repoDir, 'fetch', 'origin']);
+  await git(ctx, ['-C', run.repoDir, 'worktree', 'add', '-B', run.branch, run.worktree, `origin/${run.branch}`]);
+}
+
+/** Copies the task's files next to the prompt and lists them in it. */
+async function withAttachments(claim: ClaimedRun, runDir: string) {
+  if (!claim.attachments?.length) return claim.prompt;
+  const dir = join(runDir, 'attachments');
+  await mkdir(dir, { recursive: true });
+  const paths: string[] = [];
+  for (const [i, file] of claim.attachments.entries()) {
+    const to = join(dir, `${i + 1}-${basename(file.name)}`);
+    await copyFile(file.path, to);
+    paths.push(`- ${to}`);
+  }
+  return `${claim.prompt}\n## Files attached to the task\nRead these before you start:\n${paths.join('\n')}\n`;
+}
 
 export class NoChange extends Error {
   constructor() { super('The agent finished without making any change'); }

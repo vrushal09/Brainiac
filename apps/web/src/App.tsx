@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, matchPath, Navigate, Route, Routes, useLocation, type Location } from 'react-router';
 import { Toaster } from 'sonner';
 import { googleSignIn, loadSession } from '@/lib/local';
 import { SignInPage } from '@/pages/SignIn';
@@ -13,7 +13,7 @@ import { WorkspaceRoute } from '@/pages/Workspace';
 import { ProjectLayout } from '@/layout/ProjectLayout';
 import { TeamIssuesPage } from '@/pages/IssuesPages';
 import { InboxPage } from '@/pages/Inbox';
-import { IssuePage } from '@/pages/IssuePage';
+import { IssuePanelContext } from '@/lib/issue-panel';
 
 // Less-frequent screens are code-split.
 const ProjectsPage = lazy(() => import('@/pages/Projects').then((m) => ({ default: m.ProjectsPage })));
@@ -38,6 +38,61 @@ function WorkspaceIndex() {
 
 const Center = () => <div className="flex h-full items-center justify-center"><Spinner /></div>;
 
+/** An issue opens in a side panel over the page you were on (a direct link: over the workspace's issues). */
+function AppRoutes() {
+  const location = useLocation();
+  const issue = matchPath('/:workspaceId/issue/:identifier', location.pathname);
+  const [behind, setBehind] = useState<Location | null>(null);
+  if (!issue && behind !== location) setBehind(location); // state adjusted during render, not in an effect
+  let shown = location;
+  if (issue) {
+    const home = `/${issue.params.workspaceId}`;
+    shown = behind?.pathname.startsWith(`${home}/`) ? behind : { ...location, pathname: `${home}/issues`, search: '', hash: '', state: null };
+  }
+  return (
+    <IssuePanelContext.Provider value={issue ? { identifier: issue.params.identifier!, backTo: shown.pathname + shown.search } : null}>
+      {/* `location` is always passed, so opening a panel never remounts the page behind it. */}
+      <Routes location={shown}>
+        <Route element={<HomeShell />}>
+          <Route path="/" element={<Onboarding />} />
+          <Route path="/onboarding" element={<Onboarding />} />
+        </Route>
+        <Route path="/connect" element={<ConnectPage />} />
+        <Route path="/:workspaceId" element={<WorkspaceRoute />}>
+          <Route index element={<WorkspaceIndex />} />
+          <Route path="issues" element={<WorkspaceIssuesPage />} />
+          <Route path="roadmap" element={<RoadmapPage />} />
+          <Route path="everything" element={<EverythingPage />} />
+          <Route path="inbox" element={<InboxPage />} />
+          <Route path="my-issues" element={<WorkspaceIndex />} />
+          <Route path="team/:teamId" element={<ProjectLayout />}>
+            <Route index element={<TeamIssuesPage />} />
+            <Route path="roadmap" element={<RoadmapPage />} />
+            <Route path="views" element={<ViewsPage />} />
+            <Route path="view/:viewId" element={<ViewPage />} />
+            <Route path="docs" element={<DocsPage />} />
+            <Route path="docs/:docId" element={<DocsPage />} />
+            <Route path="automations" element={<AutomationsPage />} />
+            <Route path="people" element={<ProjectPeoplePage />} />
+            <Route path="settings" element={<ProjectSettingsPage />} />
+          </Route>
+          <Route path="views" element={<ViewsPage />} />
+          <Route path="view/:viewId" element={<ViewPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="agents" element={<AgentsPage />} />
+          <Route path="ai" element={<AiPage />} />
+          <Route path="project/*" element={<Navigate to="../projects" replace />} />
+          <Route path="automations" element={<AutomationsPage />} />
+          <Route path="docs" element={<DocsPage />} />
+          <Route path="docs/:docId" element={<DocsPage />} />
+          <Route path="settings/*" element={<SettingsPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </IssuePanelContext.Provider>
+  );
+}
+
 export function App() {
   const { user, authReady, setUser } = useSession();
   const [error, setError] = useState<string | null>(null);
@@ -55,44 +110,7 @@ export function App() {
       {error ? <p role="alert" className="p-6 text-danger">{error}. Is the vBot server running?</p> : !authReady ? <Center /> : !user ? <SignInPage problem={problem} onSignedIn={setUser} /> : (
         <BrowserRouter>
           <Suspense fallback={<Center />}>
-            <Routes>
-              <Route element={<HomeShell />}>
-                <Route path="/" element={<Onboarding />} />
-                <Route path="/onboarding" element={<Onboarding />} />
-              </Route>
-              <Route path="/connect" element={<ConnectPage />} />
-              <Route path="/:workspaceId" element={<WorkspaceRoute />}>
-                <Route index element={<WorkspaceIndex />} />
-                <Route path="issues" element={<WorkspaceIssuesPage />} />
-                <Route path="roadmap" element={<RoadmapPage />} />
-                <Route path="everything" element={<EverythingPage />} />
-                <Route path="inbox" element={<InboxPage />} />
-                <Route path="my-issues" element={<WorkspaceIndex />} />
-                <Route path="team/:teamId" element={<ProjectLayout />}>
-                  <Route index element={<TeamIssuesPage />} />
-                  <Route path="roadmap" element={<RoadmapPage />} />
-                  <Route path="views" element={<ViewsPage />} />
-                  <Route path="view/:viewId" element={<ViewPage />} />
-                  <Route path="docs" element={<DocsPage />} />
-                  <Route path="docs/:docId" element={<DocsPage />} />
-                  <Route path="automations" element={<AutomationsPage />} />
-                  <Route path="people" element={<ProjectPeoplePage />} />
-                  <Route path="settings" element={<ProjectSettingsPage />} />
-                </Route>
-                <Route path="views" element={<ViewsPage />} />
-                <Route path="view/:viewId" element={<ViewPage />} />
-                <Route path="issue/:identifier" element={<IssuePage />} />
-                <Route path="projects" element={<ProjectsPage />} />
-                <Route path="agents" element={<AgentsPage />} />
-                <Route path="ai" element={<AiPage />} />
-                <Route path="project/*" element={<Navigate to="../projects" replace />} />
-                <Route path="automations" element={<AutomationsPage />} />
-                <Route path="docs" element={<DocsPage />} />
-                <Route path="docs/:docId" element={<DocsPage />} />
-                <Route path="settings/*" element={<SettingsPage />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <AppRoutes />
           </Suspense>
         </BrowserRouter>
       )}

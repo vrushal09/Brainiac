@@ -13,6 +13,16 @@ YG is where the team writes a task, and where that task is sent to a coding agen
                  issue → "In Review", comment + PR/preview links, inbox notification
 ```
 
+## Moving a task to In progress (desktop app)
+
+1. Moving your own (or an unassigned) task to In progress opens **Start the agent on this task?**
+2. Pick the project's code once: a GitHub repository, or a folder on this PC that is a checkout of one. It can be changed there or in the project's Settings.
+3. Pick **Merge into**: the agent starts from that branch and the pull request goes back into it.
+4. The desktop app runs the runner itself (no terminal). The agent gets the task and its files, and works in a new worktree from the branch on GitHub; uncommitted edits in your folder are not touched or included.
+5. When it finishes, vBot pushes the branch, raises the pull request, removes the worktree and moves the task to In Review. **Merge** is on the task; merging moves it to Done.
+
+A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree.
+
 ## Concepts
 
 | Thing | Where | What |

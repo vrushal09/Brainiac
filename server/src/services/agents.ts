@@ -29,6 +29,8 @@ import { audit } from '../core/audit.js';
 import { assertCanSeeTeam, authorize, canSeeTeam, loadWorkspaceContext, require as requirePermission, type Actor, type ServerMember, type WorkspaceContext, isWorkspacePaused } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';
 import { publicHookBase } from '../platform/public-url.js';
+import { bucket } from '../platform/storage.js';
+import { listRepoBranches, setProjectCode, startTask } from './task-start.js';
 import { pickRequests, setAutoStart } from './auto-start.js';
 import { sendMessage } from './run-chat.js';
 import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
@@ -282,6 +284,10 @@ export interface DispatchOptions {
   skipWithoutBrief?: boolean;
   /** A second pass over an earlier run's branch: same repository, developer and pull request. */
   followUp?: { kind: FollowUpKind; previous: AgentRun; baseBranch: string };
+  /** vBot raises the pull request itself when the agent finishes. */
+  autoPr?: boolean;
+  /** A brief being written in this same transaction. A task someone moved to In progress needs no checklist. */
+  brief?: DocumentData;
 }
 
 /**
@@ -297,16 +303,16 @@ export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, is
   const teamPrivate = issue.teamPrivate !== false;
   const briefRef = briefsCol(ws).doc(issue.id);
   const briefSnap = await tx.get(briefRef);
-  if (!briefSnap.exists) {
+  if (!briefSnap.exists && !opts.brief) {
     if (opts.skipWithoutBrief) return null;
     throw new AppError('failed-precondition', 'Write the agent brief first');
   }
-  const brief = briefFields(briefSnap.data());
+  const brief = briefFields(opts.brief ?? briefSnap.data());
   const readiness = briefReadiness(brief, issue);
-  if (!readiness.ready) {
+  if (!readiness.ready && !opts.brief) {
     throw new AppError('failed-precondition', `The agent brief is not ready: ${readiness.checks.filter((c) => c.required && !c.ok).map((c) => c.label).join('; ')}`);
   }
-  const activeRunId = briefSnap.get('activeRunId') as string | null | undefined;
+  const activeRunId = briefSnap.get?.('activeRunId') as string | null | undefined;
   if (activeRunId) {
     const active = (await tx.get(runsCol(ws).doc(activeRunId))).data() as AgentRun | undefined;
     if (active && isActiveRunStatus(active.status)) throw new AppError('already-exists', 'An agent is already working on this issue');
@@ -353,7 +359,7 @@ export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, is
     requestedBy: opts.requestedBy, runAsUserId, runAsEmail: runAs.email ?? null, agent: brief.agent, model: brief.model, effort: brief.effort,
     branch, baseBranch, status: 'queued', attempt: 1, prUrl: previous?.prUrl ?? null, previewUrl: null, summary: null, error: null,
     externalId: null, externalUrl: null, via: opts.via, createdAt: t, updatedAt: t, claimedAt: null, startedAt: null,
-    finishedAt: null, leaseExpiresAt: null, cancelRequestedAt: null,
+    finishedAt: null, leaseExpiresAt: null, cancelRequestedAt: null, autoPr: opts.autoPr ?? previous?.autoPr ?? false,
   };
   const target = pinned ? candidates[0]!.name : candidates.length === 1 ? candidates[0]!.name : `the first free of ${candidates.length} devices`;
   return {
@@ -492,6 +498,9 @@ export async function agentAction(actor: Actor, raw: unknown) {
     case 'followUpRun': return followUpRun(actor, ws, input);
     case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text);
     case 'setAutoStart': return setAutoStart(actor, ws, input.mode, input.agent);
+    case 'setProjectCode': return setProjectCode(actor, ws, input);
+    case 'repoBranches': return listRepoBranches(actor, ws, input.repoUrl);
+    case 'startTask': return startTask(actor, ws, input);
   }
 }
 
@@ -588,19 +597,56 @@ export async function claim(d: DeviceActor): Promise<ClaimedRun | null> {
         run: {
           id: run.id, issueId: run.issueId, identifier: run.identifier, issueTitle: run.issueTitle, branch: run.branch, baseBranch: run.baseBranch,
           agent: run.agent, model: run.model, effort: run.effort, runAsEmail: run.runAsEmail, attempt: run.attempt, repoId: run.repoId, repoName: run.repoName,
-          followUp: run.followUp ?? null, own: run.runAsUserId === device.createdBy,
+          followUp: run.followUp ?? null, own: run.runAsUserId === device.createdBy, autoPr: run.autoPr ?? false,
         },
+        attachments: [],
         prompt, repo: { repoUrl: repo.repoUrl, setupCommand: repo.setupCommand, testCommand: repo.testCommand }, mapping,
         issueUrl: base ? `${base}/${ws}/issue/${run.identifier}` : null,
       } satisfies ClaimedRun;
     });
-    if (result !== 'retry') return result;
+    if (result !== 'retry') return result && { ...result, attachments: await taskFiles(ws, result.run.issueId) };
   }
   return null;
 }
 
+/** The task's uploaded files. The runner is on this PC (the server only listens locally), so it gets their paths. */
+async function taskFiles(ws: string, issueId: string) {
+  const issue = `${wsPath(ws)}/issues/${issueId}`;
+  const snap = await db.collection(`${issue}/attachments`).where('state', '==', 'ready').limit(20).get();
+  const files: { name: string; path: string }[] = [];
+  for (const d of snap.docs) {
+    const name = d.get('fileName') as string;
+    // A file that can't be fetched (offline, not shared yet) is left out rather than failing the run.
+    const path = await bucket.file(`${issue}/attachments/${d.id}/${name}`).localPath().catch(() => null);
+    if (path) files.push({ name, path });
+  }
+  return files;
+}
+
 /** Progress from the device or its agent (`yg-runner report`). */
 export async function report(d: DeviceActor, runId: string, raw: unknown) {
+  const result = await record(d, runId, raw);
+  if (result.status === 'review' && !result.ignored) await openPullRequest(d.workspaceId, runId);
+  return result;
+}
+
+/** For a run started from In progress. If GitHub refuses, the task says why and Raise PR stays available. */
+async function openPullRequest(ws: string, runId: string) {
+  const run = (await runsCol(ws).doc(runId).get()).data() as AgentRun | undefined;
+  if (!run?.autoPr || run.pr?.state === 'open') return;
+  try {
+    await raisePr({ uid: run.runAsUserId, email: null, via: 'web' }, ws, {
+      runId, base: run.baseBranch, title: `${run.identifier}: ${run.issueTitle}`.slice(0, 200), body: run.summary ?? '',
+    });
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    await db.runTransaction(async (tx) => {
+      agentComment(tx, ws, run.issueId, `**The pull request was not opened.** ${why}\nThe branch \`${run.branch}\` is pushed: press **Raise PR** on the task to try again.`, now());
+    });
+  }
+}
+
+async function record(d: DeviceActor, runId: string, raw: unknown): Promise<{ status: AgentRunStatus; ignored?: boolean }> {
   const input = parse(runnerReportSchema, raw);
   const ws = d.workspaceId;
   const ref = runsCol(ws).doc(runId);
@@ -648,7 +694,7 @@ export async function report(d: DeviceActor, runId: string, raw: unknown) {
     if (next === 'review' && run.status !== 'review') {
       patch.finishedAt = t;
       const summary = input.summary ?? run.summary;
-      agentComment(tx, ws, run.issueId, [`Agent run is ready for review.`, prUrl ? `PR: ${prUrl}` : 'Raise the pull request from the agent panel on this issue.', (patch.previewUrl ?? run.previewUrl) ? `Preview: ${patch.previewUrl ?? run.previewUrl}` : '', summary ? `\n${summary}` : ''].filter(Boolean).join('\n'), t);
+      agentComment(tx, ws, run.issueId, [`**Ready for review** · branch \`${run.branch}\` into \`${run.baseBranch}\``, prUrl ? `Pull request: ${prUrl}` : run.autoPr ? '' : 'Raise the pull request from the agent panel on this task.', (patch.previewUrl ?? run.previewUrl) ? `Preview: ${patch.previewUrl ?? run.previewUrl}` : '', summary ? `\n${summary}` : ''].filter(Boolean).join('\n'), t);
       notify(tx, ws, [run.requestedBy, run.runAsUserId], run, prUrl ? `PR ready for review on ${run.identifier}` : `${run.identifier} is ready: raise the pull request`, t);
       const brief = briefsCol(ws).doc(run.issueId);
       tx.set(brief, { activeRunId: null }, { merge: true });

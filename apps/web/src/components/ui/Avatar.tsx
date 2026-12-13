@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMemberAgents } from '@/stores/member-agents';
 import { cn, hue, initials } from '@/lib/utils';
 import { ClaudeLogo, OpenAiLogo } from './BrandIcons';
@@ -5,8 +6,9 @@ import { ClaudeLogo, OpenAiLogo } from './BrandIcons';
 export function Avatar({ name, photoURL, id, size = 18, className }: { name: string; photoURL?: string | null; id: string; size?: number; className?: string }) {
   const agent = useMemberAgents((s) => s.byId.get(id));
   const style = { width: size, height: size, fontSize: Math.max(8, size * 0.42) };
-  const face = photoURL ? (
-    <img src={photoURL} alt="" referrerPolicy="no-referrer" style={style} className={cn('shrink-0 rounded-full object-cover', className)} />
+  const [broken, setBroken] = useState<string | null>(null); // a blocked or dead picture falls back to initials
+  const face = photoURL && broken !== photoURL ? (
+    <img src={photoURL} onError={() => setBroken(photoURL)} alt="" referrerPolicy="no-referrer" style={style} className={cn('shrink-0 rounded-full object-cover', className)} />
   ) : (
     <span
       aria-hidden

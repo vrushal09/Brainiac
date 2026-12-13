@@ -142,7 +142,11 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
     if (!changed) return;
     const word = state.state === 'open' ? `opened into \`${state.base}\`` : state.state === 'merged' ? `merged into \`${state.base}\`` : 'closed without merging';
     addEvent(tx, ref, { kind: 'pr', message: `Pull request #${state.number} ${word}` }, t);
-    agentComment(tx, ws, run.issueId, `Pull request ${word}: ${state.url}`, t);
+    const headline = state.state === 'open' ? `**In review** · pull request #${state.number} ${word}`
+      : state.state === 'merged' ? `**Done** · pull request #${state.number} ${word}`
+      : `Pull request #${state.number} ${word}`;
+    const changes = state.state === 'merged' && run.summary ? `\n\n**What changed**\n${run.summary.slice(0, 3000)}` : '';
+    agentComment(tx, ws, run.issueId, `${headline}\n${state.url}${changes}`, t);
     notify(tx, ws, [run.requestedBy, run.runAsUserId].filter((u) => u !== actorUid), run, `Pull request ${state.state === 'open' ? 'opened' : state.state} on ${run.identifier}`, t);
     if (done && issue) {
       tx.update(issueRef, { statusId: done.id, ...statusTransitionPatch(issue, done.category, t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });

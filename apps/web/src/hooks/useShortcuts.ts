@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
  * dialog or popover is open, so pickers keep their own keyboard handling.
  */
 type Handler = (e: KeyboardEvent) => void;
-interface Binding { keys: string[]; handler: { current: Handler }; global: boolean }
+interface Binding { keys: string[]; handler: { current: Handler }; global: boolean; top: boolean }
 const bindings = new Set<Binding>();
 let pending: string | null = null;
 let pendingTimer: number | undefined;
@@ -36,7 +36,10 @@ function onKey(e: KeyboardEvent) {
   const typing = isTyping(e.target);
   if (typing && !isMod && combo !== 'Escape') return;
   const blocked = overlayOpen() && !isMod;
-  const candidates = [...bindings].reverse(); // last registered wins
+  // Last registered wins, but the side panel's keys (`top`) beat the page behind it.
+  const candidates = [...bindings].reverse().sort((a, b) => Number(b.top) - Number(a.top));
+  // Enter on a button or link inside the panel presses it; it doesn't open a row behind.
+  if (combo === 'Enter' && (e.target as HTMLElement | null)?.closest?.('[data-panel] :is(button, a, [role="button"])')) return;
   if (pending) {
     const seq = `${pending} ${combo}`;
     pending = null;
@@ -55,7 +58,7 @@ function onKey(e: KeyboardEvent) {
 
 if (typeof window !== 'undefined') window.addEventListener('keydown', onKey);
 
-export function useShortcut(keys: string | string[], handler: Handler, opts: { enabled?: boolean; global?: boolean } = {}) {
+export function useShortcut(keys: string | string[], handler: Handler, opts: { enabled?: boolean; global?: boolean; top?: boolean } = {}) {
   const ref = useRef(handler);
   ref.current = handler;
   const list = Array.isArray(keys) ? keys : [keys];
@@ -63,10 +66,10 @@ export function useShortcut(keys: string | string[], handler: Handler, opts: { e
   const enabled = opts.enabled ?? true;
   useEffect(() => {
     if (!enabled) return;
-    const b: Binding = { keys: keyStr.split('|'), handler: ref, global: !!opts.global };
+    const b: Binding = { keys: keyStr.split('|'), handler: ref, global: !!opts.global, top: !!opts.top };
     bindings.add(b);
     return () => void bindings.delete(b);
-  }, [keyStr, enabled, opts.global]);
+  }, [keyStr, enabled, opts.global, opts.top]);
 }
 
 export const SHORTCUTS: { group: string; items: [string, string][] }[] = [

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
 import { findAccounts } from './accounts.js';
 import type { HeartbeatResult, RunnerApi } from './api.js';
-import { commandAdapter, NoChange, publishBranch, resumeAgent } from './adapters/command.js';
+import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent } from './adapters/command.js';
 import { paradevAdapter } from './adapters/paradev.js';
 import type { Adapter, TrackedRun } from './adapters/types.js';
 import { STATE_FILE, writePrivateJson, type RunnerConfig } from './config.js';
@@ -26,6 +26,8 @@ export interface RunnerDeps {
   log?: (message: string) => void;
   statePath?: string | null;
   now?: () => number;
+  /** A checkout on this PC to work from for a repository, instead of the runner's own clone. */
+  checkoutPath?: (repoUrl: string) => Promise<string | null>;
 }
 
 const tail = (text: string, max = 1500) => (text.length > max ? `…${text.slice(-max)}` : text);
@@ -161,6 +163,7 @@ export class Runner {
     if (!text) return;
     try {
       if (!run) throw new Error('This PC no longer has the run’s session. Start the agent again');
+      await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
       const child = await resumeAgent(run, text, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
       // A reviewed run is working again.
       if (!current) await this.deps.api.report(runId, { status: 'running' });
@@ -215,13 +218,15 @@ export class Runner {
     this.log(`${run.identifier}: claimed (${adapterName}, for ${email || 'unknown developer'})`);
     try {
       if (!identity && !this.deps.config.allowAnyUser && !run.own) throw new Error(`This device has no identity for ${email || 'this developer'} (identities in ~/.yg-runner/config.json)`);
-      const started = await this.adapters[adapterName].start(claim, {
+      const path = await this.deps.checkoutPath?.(claim.repo.repoUrl);
+      const started = await this.adapters[adapterName].start(path ? { ...claim, mapping: { ...claim.mapping, path } } : claim, {
         exec: this.deps.exec, spawn: this.deps.spawn, config: this.deps.config, identity, homeDir: this.deps.homeDir, env: this.env,
       });
       const tracked: TrackedRun = {
         runId: run.id, identifier: run.identifier, adapter: adapterName, branch: run.branch, baseBranch: run.baseBranch, startedAt: this.now(),
         ...(started.externalId ? { externalId: started.externalId } : {}), ...(started.externalUrl ? { externalUrl: started.externalUrl } : {}),
-        ...(started.worktree ? { worktree: started.worktree } : {}), ...(started.pid ? { pid: started.pid } : {}),
+        ...(started.worktree ? { worktree: started.worktree } : {}), ...(started.repoDir ? { repoDir: started.repoDir } : {}),
+        ...(run.autoPr ? { removeWorktree: true } : {}), ...(started.pid ? { pid: started.pid } : {}),
         ...(started.logFile ? { logFile: started.logFile } : {}), ...(run.followUp === 'rebase' ? { rebase: true } : {}),
         ...(started.chat ? { chat: true, agent: run.agent, model: run.model, effort: run.effort } : {}),
       };
@@ -278,6 +283,8 @@ export class Runner {
       if (run.chat && !why) this.keepSession(run);
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
       else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
+      // A failed run keeps its worktree, so the work in it can be looked at.
+      if (!why && run.removeWorktree) await removeWorktree(run, { exec: this.deps.exec, env: this.env }).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
       this.log(`${run.identifier}: agent process ended (${run.exitCode})`);
     }
   }

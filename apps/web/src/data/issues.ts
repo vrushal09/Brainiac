@@ -24,6 +24,8 @@ import {
   type WorkflowStatus,
 } from '@yg/domain';
 import { db, auth } from '@/lib/local';
+import { desktop } from '@/lib/desktop';
+import { useStartTask } from '@/stores/start-task';
 import { useLiveQuery } from '@/hooks/useLive';
 import type { WorkspaceData } from './workspace';
 
@@ -194,13 +196,18 @@ export async function updateIssue(ws: WorkspaceData, issue: Issue, patch: IssueP
   const uid = auth.currentUser!.uid;
   const t = Date.now();
   const data: Record<string, unknown> = { ...patch, updatedAt: t, lastActorId: uid, lastVia: 'web' };
+  let started = false;
   if (patch.statusId && patch.statusId !== issue.statusId) {
     const s = ws.statusById.get(patch.statusId);
     if (s) Object.assign(data, statusTransitionPatch(issue, s.category, t));
+    // Into In progress from not started yet (In review is "started" too, so moving back from it doesn't count).
+    started = s?.category === 'started' && issue.statusCategory !== 'started';
   }
   if (patch.title !== undefined) data.searchTokens = buildSearchTokens(patch.title, issue.identifier);
   if (patch.assigneeIds) data.subscriberIds = [...new Set([...issue.subscriberIds, ...patch.assigneeIds])].slice(0, 100);
   await updateDoc(doc(db, `workspaces/${ws.workspace.id}/issues/${issue.id}`), data);
+  // Only the desktop app can run an agent, and only for the person's own (or nobody's) task.
+  if (started && desktop && ws.can('agents.run') && (!issue.assigneeIds.length || issue.assigneeIds.includes(uid))) useStartTask.getState().offer(issue.id);
 }
 
 export async function addComment(ws: WorkspaceData, issue: Issue, body: string): Promise<void> {

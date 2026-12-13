@@ -141,22 +141,24 @@ export function LabelPicker({ issue, open, onOpenChange, compact }: { issue: Iss
   );
 }
 
-export function DueDatePicker({ issue, withLabel }: { issue: Issue; withLabel?: boolean }) {
+export function DueDatePicker({ issue, withLabel, field = 'dueDate' }: { issue: Issue; withLabel?: boolean; field?: 'startDate' | 'dueDate' }) {
+  const name = field === 'dueDate' ? 'Due date' : 'Start date';
+  const value = issue[field];
   const patch = usePatchIssue();
   const [editing, setEditing] = useState(false);
-  const overdue = issue.dueDate && issue.dueDate < today() && issue.statusCategory !== 'completed' && issue.statusCategory !== 'canceled';
+  const overdue = field === 'dueDate' && value && value < today() && issue.statusCategory !== 'completed' && issue.statusCategory !== 'canceled';
   if (editing) {
     return (
       <input
         type="date"
         autoFocus
-        defaultValue={issue.dueDate ?? ''}
-        aria-label="Due date"
+        defaultValue={value ?? ''}
+        aria-label={name}
         className="h-6 rounded-md border border-border bg-bg px-1 text-sm"
         onBlur={(e) => {
           setEditing(false);
           const v = e.target.value || null;
-          if (v !== issue.dueDate) patch(issue, { dueDate: v });
+          if (v !== value) patch(issue, { [field]: v });
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -165,11 +167,11 @@ export function DueDatePicker({ issue, withLabel }: { issue: Issue; withLabel?: 
       />
     );
   }
-  if (!issue.dueDate && !withLabel) return null;
+  if (!value && !withLabel) return null;
   return (
-    <button className={cn(chip, overdue && 'text-danger hover:text-danger')} onClick={(e) => { e.stopPropagation(); setEditing(true); }} aria-label={issue.dueDate ? `Due date: ${formatDate(issue.dueDate)}` : 'Set due date'}>
+    <button className={cn(chip, overdue && 'text-danger hover:text-danger')} onClick={(e) => { e.stopPropagation(); setEditing(true); }} aria-label={value ? `${name}: ${formatDate(value)}` : `Set ${name.toLowerCase()}`}>
       <CalendarDays size={14} />
-      <span>{issue.dueDate ? formatDate(issue.dueDate) : 'Set due date'}</span>
+      <span>{value ? formatDate(value) : name}</span>
     </button>
   );
 }

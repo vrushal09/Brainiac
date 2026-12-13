@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AgentKind, DesktopAccount, DesktopProviders, DesktopSend } from '@yg/domain';
 import { findAccounts } from '../../../packages/runner/src/accounts.js';
@@ -16,6 +16,7 @@ import { childEnv, claudeArgs, findClaude, runTurn, type Turn } from './claude.j
 import { allProviders, connectProvider } from './providers.js';
 import { findSession, listSessions, readTranscript } from './sessions.js';
 import { startServer, type YgServer } from '@yg/server';
+import { agentDevice, codeFolder, forgetCodeFolder, pickCodeFolder, resumeAgents, startAgent, stopAgents } from './agent-runner.js';
 import { currentUpdate, installUpdate, watchForUpdates } from './updates.js';
 
 const PORT = Number(process.env.YG_PORT) || 47100;
@@ -146,6 +147,14 @@ function register() {
     if (folder && !current.folders.includes(folder)) await save({ ...current, folders: [folder, ...current.folders].slice(0, 30) });
     return folder;
   });
+  handle('agentDevice', (workspaceId: string) => agentDevice(workspaceId));
+  handle('startAgent', (workspaceId: string, deviceId: string, token: string) => startAgent(server.origin, workspaceId, deviceId, token));
+  handle('pickCodeFolder', async () => {
+    const folder = await chooseFolder('Choose the folder with this project’s code');
+    return folder ? pickCodeFolder(folder) : null;
+  });
+  handle('codeFolder', (repoUrl: string) => codeFolder(repoUrl));
+  handle('forgetCodeFolder', (repoUrl: string) => forgetCodeFolder(repoUrl));
   handle('send', send);
   handle('stop', (runId: string) => turns.get(runId)?.stop());
 }
@@ -173,7 +182,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (window) { window.restore(); window.focus(); } });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => { turns.forEach((t) => t.stop()); server?.close(); });
+  app.on('before-quit', () => { turns.forEach((t) => t.stop()); stopAgents(); server?.close(); });
   void app.whenReady().then(async () => {
     const webDir = join(repo, 'apps', 'web', 'dist');
     try {
@@ -184,8 +193,12 @@ else {
       app.quit();
       return;
     }
+    // The runner and the agent it starts must find Claude Code, even when it isn't on the PATH.
+    const claude = findClaude();
+    if (claude) process.env.PATH = [process.env.PATH, dirname(claude)].filter(Boolean).join(delimiter);
     register();
     createWindow();
+    void resumeAgents(server.origin);
     watchForUpdates((update) => { if (window && !window.isDestroyed()) window.webContents.send('yg:update', update); });
   });
 }

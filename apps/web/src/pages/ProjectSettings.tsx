@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { doc, updateDoc } from '@yg/localdb/client';
 import { toast } from 'sonner';
-import { type AgentRepo, type Team } from '@yg/domain';
-import { ProjectRepos, saveRepoProjects } from '@/components/agents/ProjectRepos';
-import { useAgentRepos } from '@/data/agents';
+import { type Team } from '@yg/domain';
+import { CodeSource } from '@/components/agents/CodeSource';
 import { useWorkspace } from '@/data/workspace';
 import { LogoField } from '@/components/ui/LogoField';
 import { db } from '@/lib/local';
@@ -17,29 +16,6 @@ export function ProjectSettingsPage() {
   const { teamId = '' } = useParams();
   const project = ws.teamById.get(teamId);
   return project ? <Settings key={project.id} project={project} /> : null;
-}
-
-/** Which connected repositories coding agents use for this project. */
-function Repositories({ project }: { project: Team }) {
-  const ws = useWorkspace();
-  const repos = useAgentRepos(ws);
-  const [busy, setBusy] = useState(false);
-  const toggle = (repo: AgentRepo) => {
-    const has = repo.teamIds.includes(project.id);
-    setBusy(true);
-    saveRepoProjects(ws.workspace.id, repo, has ? repo.teamIds.filter((id) => id !== project.id) : [...repo.teamIds, project.id])
-      .catch((e: unknown) => toast.error(errorMessage(e)))
-      .finally(() => setBusy(false));
-  };
-  return (
-    <section className="space-y-2">
-      <h2 className="font-semibold">Repositories</h2>
-      <p className="text-sm text-fg-muted">
-        Ticked repositories belong to this project. One marked “Every project” isn’t tied to any project and can be used by all of them.
-      </p>
-      {!repos.loading && <ProjectRepos repos={repos.data} disabled={busy} checked={(r) => r.teamIds.includes(project.id)} onToggle={toggle} />}
-    </section>
-  );
 }
 
 /** The project's name, description and deletion. */
@@ -74,7 +50,13 @@ function Settings({ project }: { project: Team }) {
             <Field label="Description"><textarea maxLength={500} disabled={!manage} className={`${inputCls} h-24 py-2`} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
             {manage && <div className="flex justify-end"><Button type="submit" variant="primary" disabled={!name.trim() || unchanged}>Save</Button></div>}
           </form>
-          {ws.can('agents.manage') && <Repositories project={project} />}
+          {ws.can('agents.run') && (
+            <section className="space-y-2">
+              <h2 className="font-semibold">Code</h2>
+              <p className="text-sm text-fg-muted">Where the agent works when a task of this project moves to In progress.</p>
+              <CodeSource teamId={project.id} />
+            </section>
+          )}
           {manage && (
             <section className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
               <p className="text-sm text-fg-muted">

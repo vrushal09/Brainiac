@@ -217,4 +217,23 @@ describe('two people, each with their own app', () => {
     expect(olive.refused).toEqual([]);
     expect(olive.engine.get(`workspaces/${workspaceId}/teams/${teamId}`)?.data.name).toBe('camlab');
   });
+
+  it('accepts what the agent writes on a member’s PC: its comment, the status move and the notification', async () => {
+    const olive = app('olive', getDatabase().engine);
+    await olive.sync();
+    const { workspaceId, teamId } = await createWorkspace(olivia, { name: 'Agents', slug: 'agents-ws', kind: 'organization', teamName: 'Project', teamKey: 'AGT' });
+    await olive.sync();
+    const issue = await createIssue(olivia, workspaceId, { teamId, title: 'Let the agent do it', assigneeIds: ['olive'] });
+    await olive.sync();
+    const statuses = (await getDatabase().collection(`workspaces/${workspaceId}/statuses`).get()).docs;
+    const done = statuses.find((s) => s.get('name') === 'Done')!;
+    const at = Date.now();
+    olive.engine.commit([
+      set(`workspaces/${workspaceId}/issues/${issue.id}/comments/c1`, { id: 'c1', issueId: issue.id, authorId: 'yg-agent', authorName: 'vBot Agent', via: 'agent', body: 'Ready', mentions: [], reactions: {}, createdAt: at, updatedAt: at, editedAt: null, deletedAt: null }, false),
+      set(`users/olive/notifications/n1`, { id: 'n1', workspaceId, kind: 'agent_run', issueId: issue.id, issueIdentifier: issue.identifier, title: 'PR ready', actorId: 'yg-agent', createdAt: at, readAt: null, archivedAt: null }, false),
+      set(`workspaces/${workspaceId}/issues/${issue.id}`, { statusId: done.id, statusCategory: 'completed', completedAt: at, updatedAt: at, lastActorId: 'yg-agent', lastVia: 'agent' }),
+    ]);
+    await olive.sync();
+    expect(olive.refused).toEqual([]);
+  });
 });
