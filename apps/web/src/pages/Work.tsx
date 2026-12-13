@@ -11,6 +11,7 @@ import { restJson } from '@/lib/rest';
 import { cn, timeAgo } from '@/lib/utils';
 import { EmptyState, inputCls, ListSkeleton } from '@/components/ui/misc';
 import { RunStatusBadge } from '@/components/agents/AgentBits';
+import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { RunChat } from '@/components/agents/RunChat';
 import { Approvals } from '@/components/agents/Approvals';
 import { AutomationRules } from './SettingsAutomations';
@@ -56,6 +57,7 @@ export function AutomationsPage() {
   const days = Number(params.get('days') ?? 0) || 0;
   const only = project?.id ?? params.get('project') ?? '';
   const [search, setSearch] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const repos = useAgentRepos(ws);
   const set = (key: string, value: string) => setParams((p) => {
     const next = new URLSearchParams(p);
@@ -75,8 +77,11 @@ export function AutomationsPage() {
   // Only a run in the list can be opened: someone not on the task cannot reach it through a link either.
   const selected = list.find((i) => i.run?.id === params.get('run'))?.run ?? list.find((i) => i.run)?.run;
   const issueById = useMemo(() => new Map(issues.data.map((i) => [i.id, i])), [issues.data]);
+  const teamById = useMemo(() => new Map(ws.teams.map((t) => [t.id, t])), [ws.teams]);
   const name = (uid: string) => (uid === ws.me.userId ? 'You' : ws.memberById.get(uid)?.displayName ?? 'Someone');
   const chip = (active: boolean) => cn('inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm', active ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover');
+  const activeFilters = [person, priority, labelId, days ? 'days' : '', project ? '' : only].filter(Boolean).length;
+  const open = showFilters || activeFilters > 0;
   const current = TABS.find((t) => t.id === tab) ?? TABS[0]!;
   // What stops an agent from starting, said before someone finds out the hard way.
   const unset = (project ? [project] : ws.teams).filter((t) => !t.archivedAt && !projectRepo(repos.data, t.id));
@@ -91,12 +96,12 @@ export function AutomationsPage() {
         <Workflow size={15} className="text-fg-muted" /><h1 className="mr-2 text-sm font-medium">Automations</h1>
         <div className="mr-auto flex flex-wrap gap-1" role="group" aria-label="Show">
           {TABS.map((t) => (
-            <button key={t.id} type="button" aria-pressed={tab === t.id} className={chip(tab === t.id)} onClick={() => set('tab', t.id)}>
-              <t.icon size={13} />{t.label}
+            <button key={t.id} type="button" aria-pressed={tab === t.id} aria-label={t.label} title={t.label} className={chip(tab === t.id)} onClick={() => set('tab', t.id)}>
+              <t.icon size={14} />{tab === t.id && t.label}
               {all[t.id].length > 0 && <span className="min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg">{all[t.id].length}</span>}
             </button>
           ))}
-          {hasRules && <button type="button" aria-pressed={tab === 'rules'} className={chip(tab === 'rules')} onClick={() => set('tab', 'rules')}><SlidersHorizontal size={13} />Rules</button>}
+          {hasRules && <button type="button" aria-pressed={tab === 'rules'} aria-label="Rules" title="Rules" className={chip(tab === 'rules')} onClick={() => set('tab', 'rules')}><SlidersHorizontal size={14} />{tab === 'rules' && 'Rules'}</button>}
         </div>
       </header>
 
@@ -106,8 +111,15 @@ export function AutomationsPage() {
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <div className="max-h-[45%] shrink-0 overflow-y-auto border-b border-border md:max-h-none md:w-80 md:border-r md:border-b-0">
             <div className="space-y-2 border-b border-border p-2">
-              <Filter icon={Search}><input aria-label="Search tasks" placeholder="Search" className={cn(inputCls, 'h-7 text-sm')} value={search} onChange={(e) => setSearch(e.target.value)} /></Filter>
-              <div className="flex gap-2">
+              <div className="flex gap-1.5">
+                <Filter icon={Search}><input aria-label="Search tasks" placeholder="Search" className={cn(inputCls, 'h-7 text-sm')} value={search} onChange={(e) => setSearch(e.target.value)} /></Filter>
+                <button type="button" aria-label="Filters" title="Filters" aria-expanded={open} onClick={() => setShowFilters((v) => !v)}
+                  className={cn('relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border hover:bg-hover', open && 'bg-active')}>
+                  <SlidersHorizontal size={13} />
+                  {activeFilters > 0 && <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-accent" aria-hidden />}
+                </button>
+              </div>
+              {open && <><div className="flex gap-2">
                 <Filter icon={Users}>
                   <select aria-label="Person" className={cn(inputCls, 'h-7 text-sm')} value={person} onChange={(e) => set('user', e.target.value)}>
                     <option value="">Everyone</option>
@@ -146,7 +158,7 @@ export function AutomationsPage() {
                   <option value="30">Last 30 days</option>
                   <option value="90">Last 90 days</option>
                 </select>
-              </Filter>
+              </Filter></>}
             </div>
             {warnings.map((w) => (
               <div key={w.text} className="flex items-center gap-2 border-b border-border bg-warning/10 px-3 py-2 text-xs text-warning">
@@ -160,15 +172,17 @@ export function AutomationsPage() {
             ) : (
               <ul className="divide-y divide-border">
                 {list.map((item) => {
+                  const team = teamById.get(item.teamId);
                   const body = (
                     <>
                       <span className="flex items-center gap-2">
+                        {team && <span title={team.name} className="flex shrink-0"><ProjectIcon project={team} size={14} /><span className="sr-only">{team.name}</span></span>}
                         <span className="font-mono text-xs text-fg-subtle">{item.identifier}</span>
                         <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
                       </span>
                       <span className="mt-1 flex items-center gap-2 text-xs text-fg-muted">
-                        {item.run?.waiting ? <span className="rounded bg-warning/15 px-1.5 font-medium text-warning">Needs answer</span>
-                          : item.run ? <RunStatusBadge status={item.run.status} /> : <span>No agent</span>}
+                        {item.run?.waiting ? <span className="inline-flex h-5 items-center rounded bg-warning/15 px-1.5 text-warning" title="Needs answer"><TriangleAlert size={12} aria-hidden /><span className="sr-only">Needs answer</span></span>
+                          : item.run ? <RunStatusBadge status={item.run.status} /> : <span title="No agent"><Bot size={13} className="text-fg-subtle" aria-label="No agent" /></span>}
                         <span className="min-w-0 flex-1 truncate">{item.userIds.map(name).join(', ') || 'Unassigned'}</span>
                         <span className="shrink-0 text-fg-subtle">{timeAgo(item.at)}</span>
                       </span>

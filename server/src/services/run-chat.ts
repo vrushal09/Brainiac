@@ -10,12 +10,12 @@ import {
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, type Actor } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';
-import { addEvent, briefsCol, notify, runsCol, type DeviceActor } from './agents.js';
+import { addEvent, briefsCol, notify, runsCol, taskFiles, type DeviceActor } from './agents.js';
 
 const messagesCol = (ws: string, runId: string) => runsCol(ws).doc(runId).collection('messages');
 
 /** Only the developer the run works for, or an admin: a reply steers an agent on someone's PC. */
-export async function sendMessage(actor: Actor, ws: string, runId: string, text: string) {
+export async function sendMessage(actor: Actor, ws: string, runId: string, text: string, attachmentIds: string[] = []) {
   if (actor.token) throw new AppError('permission-denied', 'This needs a signed-in vBot session');
   const ctx = await authorize(actor, ws, 'agents.run');
   const ref = runsCol(ws).doc(runId);
@@ -53,8 +53,15 @@ export async function sendMessage(actor: Actor, ws: string, runId: string, text:
           .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
       }
     }
+    // Only files of this task, uploaded and checked, can be sent along.
+    const files: { id: string; name: string }[] = [];
+    for (const id of new Set(attachmentIds)) {
+      const a = await tx.get(db.doc(`workspaces/${ws}/issues/${run.issueId}/attachments/${id}`));
+      if (!a.exists || a.get('state') !== 'ready') throw new AppError('failed-precondition', 'An attached file is not ready yet');
+      files.push({ id, name: String(a.get('name')) });
+    }
     const message = messagesCol(ws, runId).doc();
-    tx.create(message, { id: message.id, at: t, role: 'user', text, authorId: actor.uid, pending: true } satisfies RunMessage);
+    tx.create(message, { id: message.id, at: t, role: 'user', text, authorId: actor.uid, pending: true, ...(files.length ? { attachments: files } : {}) } satisfies RunMessage);
     tx.update(ref, {
       pendingInput: true, waiting: false, messageCount: (run.messageCount ?? 0) + 1, updatedAt: t,
       ...(retry ? { status: 'running', retry: true, error: null, finishedAt: null } : {}),
@@ -107,7 +114,13 @@ export async function takeInput(device: DeviceActor, runId: string) {
     const run = await ownRun(tx, device, runId);
     if (run.status !== 'running' && run.status !== 'review') return { text: null };
     const pending = await tx.get(messagesCol(ws, runId).where('pending', '==', true).limit(20));
-    const texts = pending.docs.map((d) => d.data() as RunMessage).sort((a, b) => a.at - b.at).map((m) => m.text);
+    const sorted = pending.docs.map((d) => d.data() as RunMessage).sort((a, b) => a.at - b.at);
+    const texts: string[] = [];
+    for (const m of sorted) {
+      // The runner is on this PC: files go to the agent as paths it can read.
+      const files = m.attachments?.length ? await taskFiles(ws, run.issueId, m.attachments.map((a) => a.id)) : [];
+      texts.push(files.length ? `${m.text}\n\nFiles attached:\n${files.map((f) => `- ${f.path}`).join('\n')}` : m.text);
+    }
     for (const d of pending.docs) tx.update(d.ref, { pending: false });
     tx.update(runsCol(ws).doc(runId), { pendingInput: false, waiting: false, updatedAt: now() });
     const preview = texts.length === 1 && texts[0] === PREVIEW_REQUEST;
