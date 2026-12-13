@@ -52,7 +52,7 @@ export function teamInvites(rest: Rest, me: Me) {
         await rest.join(`${base}/projects/${id}`, 'memberIds', me.uid).catch((e: unknown) => console.error('Not added to an invited project', id, e));
       }
       // Tells the others' apps that there is someone new.
-      await rest.commit([], [{ path: `${base}/changes/join-${me.uid}-${member.joinedAt}`, data: { by: me.uid, paths: [`${base}/members/${me.uid}`] } }]);
+      await rest.commit([], [{ path: `${base}/changes/join-${me.uid}-${member.joinedAt}`, data: { by: me.uid, paths: [`${base}/members/${me.uid}`, invitePath(ids)] } }]);
       return { workspaceId, alreadyMember: false };
     },
 

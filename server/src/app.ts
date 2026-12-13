@@ -2,11 +2,13 @@
  * The vBot server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
  * It listens on the loopback address only and refuses requests from other web pages.
  */
+// First: it chooses the database file, before any other import opens one.
+import './cloud/database.js';
 import express, { type NextFunction } from 'express';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { dataDir, DbError, getDatabase, type DocumentData } from '@yg/localdb/admin';
+import { DbError, getDatabase, type DocumentData } from '@yg/localdb/admin';
 import type { Write } from '@yg/localdb/engine';
 import { allowedOrigins } from './api/auth.js';
 import { cloudConfig } from './cloud/config.js';
@@ -45,9 +47,6 @@ const internal = (path: string) => path.startsWith('_');
 export async function startServer(options: ServerOptions = {}): Promise<YgServer> {
   const port = options.port ?? (Number(process.env.YG_PORT) || 47100);
   const { firebase } = cloudConfig();
-  // With Firebase, people share workspaces (team mode). It has its own database file, so what was here is never touched.
-  const shared = !!firebase;
-  if (shared) process.env.YG_DB_FILE ??= join(dataDir(), 'team.db');
   const db = getDatabase();
   const team = firebase ? teamMode(firebase, db) : null;
   const stopTriggers = startTriggers(exported, db);

@@ -81,7 +81,9 @@ export async function migrate({ rest, owner, docs, files }: MigrateInput) {
 export async function moveLocalData(rest: Rest, owner: MigrateInput['owner']) {
   const database = join(dataDir(), 'yg.db');
   const done = join(dataDir(), 'moved-to-team.json');
-  if (existsSync(done) || !existsSync(database)) return;
+  // A run that found nothing does not count: the data may be put back later.
+  const before = existsSync(done) ? (JSON.parse(await readFile(done, 'utf8')) as { documents?: number }) : null;
+  if (before?.documents || !existsSync(database)) return;
   backupDatabase(database);
   const folder = join(dataDir(), 'files');
   const files: MigrateInput['files'] = [];

@@ -1,3 +1,6 @@
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { dataDir } from '@yg/localdb/admin';
 import { HttpsError } from '../platform/https.js';
 import type { ZodError, ZodType } from 'zod';
 
@@ -47,5 +50,10 @@ export function toHttpsError(e: unknown): HttpsError {
   if (e instanceof HttpsError) return e;
   if (e instanceof AppError) return new HttpsError(e.code, e.message, e.details);
   console.error('Unhandled error', e);
+  // The desktop app has no console to read, so the reason is kept on this PC too.
+  try {
+    mkdirSync(dataDir(), { recursive: true });
+    appendFileSync(join(dataDir(), 'errors.log'), `${new Date().toISOString()} ${e instanceof Error ? e.stack : String(e)}\n`);
+  } catch { /* logging must not replace the error */ }
   return new HttpsError('internal', 'Internal error');
 }
