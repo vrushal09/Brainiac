@@ -28,6 +28,7 @@ import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { Group } from './IssueList';
 import { AiBadge } from '../agents/AiBadge';
+import { ProjectIcon } from '../ui/ProjectIcon';
 import { AssigneePicker, DueDatePicker, LabelPicker, PriorityPicker } from './properties';
 
 const VISIBLE = 300;
@@ -222,6 +223,7 @@ function SortableCard({ issue }: { issue: Issue }) {
 function Card({ issue, overlay, handle }: { issue: Issue; overlay?: boolean; handle?: React.ReactNode }) {
   const ws = useWorkspace();
   const navigate = useNavigate();
+  const team = ws.teamById.get(issue.teamId);
   return (
     <article
       onClick={() => navigate(`/${ws.workspace.id}/issue/${issue.identifier}`)}
@@ -231,7 +233,9 @@ function Card({ issue, overlay, handle }: { issue: Issue; overlay?: boolean; han
       )}
     >
       <div className="mb-1 flex items-center justify-between">
-        <span className="flex items-center gap-0.5 font-mono text-xs text-fg-subtle">{handle}{issue.identifier}<AiBadge issueId={issue.id} size={12} /></span>
+        <span className="flex items-center gap-0.5 font-mono text-xs text-fg-subtle">{handle}{team && !ws.singleTeam && (
+            <span className="mr-1 flex shrink-0" title={team.name}><ProjectIcon project={team} size={14} /><span className="sr-only">{team.name}</span></span>
+          )}{issue.identifier}<AiBadge issueId={issue.id} size={12} /></span>
         <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
           <AssigneePicker issue={issue} />
         </div>
