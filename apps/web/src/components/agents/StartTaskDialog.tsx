@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { AGENT_LABEL, projectRepo, type Device, type Issue } from '@yg/domain';
+import { AGENT_KINDS, AGENT_LABEL, projectRepo, type AgentKind, type Device, type Issue } from '@yg/domain';
 import { collection, doc, getDocs, limit, query } from '@yg/localdb/client';
 import { agentCall, useAgentRepos } from '@/data/agents';
 import { updateIssue } from '@/data/issues';
@@ -10,6 +10,7 @@ import { useWorkspace } from '@/data/workspace';
 import { errorMessage } from '@/lib/api';
 import { desktop } from '@/lib/desktop';
 import { db } from '@/lib/local';
+import { useProviders } from '@/stores/providers';
 import { useStartTask } from '@/stores/start-task';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -40,9 +41,14 @@ function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: strin
   const issue = useLiveDoc<Issue>(doc(db, `workspaces/${ws.workspace.id}/issues/${issueId}`), (id, d) => ({ ...(d as unknown as Issue), id }), [ws.workspace.id, issueId]);
   const repos = useAgentRepos(ws);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<AgentKind | null>(null);
+  const selected = useProviders((s) => s.data?.selected ?? null);
+  const loadProviders = useProviders((s) => s.load);
+  useEffect(() => { void loadProviders(); }, [loadProviders]);
   const workspaceId = ws.workspace.id;
   const repo = issue.data ? projectRepo(repos.data, issue.data.teamId) : null;
   const loading = !issue.data || repos.loading;
+  const agent = picked ?? selected ?? repo?.agent ?? 'claude';
 
   /** Saying no puts the task back where it was. */
   const cancel = () => {
@@ -58,7 +64,7 @@ function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: strin
     setBusy(true);
     try {
       await connectThisPc(workspaceId, ws.me.userId);
-      await agentCall({ action: 'startTask', workspaceId, issueId, fromStatusId });
+      await agentCall({ action: 'startTask', workspaceId, issueId, fromStatusId, agent });
       toast.success('The agent is on it');
       close();
     } catch (e) {
@@ -75,10 +81,15 @@ function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: strin
             <div className="space-y-1">
               <p className="line-clamp-2 text-sm">{issue.data!.title}</p>
               <p className="text-xs text-fg-subtle">
-                {repo ? `${repo.repoUrl.replace('https://github.com/', '')} → ${repo.defaultBranch} · ${AGENT_LABEL[repo.agent ?? 'claude']}` : 'Set up the agent for this project first.'}
+                {repo ? `${repo.repoUrl.replace('https://github.com/', '')} → ${repo.defaultBranch}` : 'Set up the agent for this project first.'}
               </p>
             </div>
             <div className="flex justify-end gap-2">
+              {repo && (
+                <select aria-label="Agent" className="mr-auto h-8 rounded-md border border-border bg-bg px-2 text-sm" value={agent} disabled={busy} onChange={(e) => setPicked(e.target.value as AgentKind)}>
+                  {AGENT_KINDS.map((a) => <option key={a} value={a}>{AGENT_LABEL[a]}</option>)}
+                </select>
+              )}
               <Button variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
               {repo
                 ? <Button variant="primary" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : 'Start'}</Button>

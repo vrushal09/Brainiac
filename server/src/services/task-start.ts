@@ -55,7 +55,7 @@ export async function listRepoBranches(actor: Actor, ws: string, repoUrl: string
 }
 
 /** Starts the project's agent on the caller's PC. When it finishes, Brainiac raises the pull request. */
-export async function startTask(actor: Actor, ws: string, input: { issueId: string; fromStatusId?: string | null }) {
+export async function startTask(actor: Actor, ws: string, input: { issueId: string; fromStatusId?: string | null; agent?: AgentKind | undefined }) {
   const ctx = await authorize(actor, ws, 'agents.run');
   const mine = (await devicesCol(ws).where('createdBy', '==', actor.uid).limit(10).get()).docs.find((d) => d.get('adapter') === 'command');
   if (!mine) throw new AppError('failed-precondition', 'Connect this PC first: open the task in the Brainiac desktop app');
@@ -75,7 +75,7 @@ export async function startTask(actor: Actor, ws: string, input: { issueId: stri
       issueId: issue.id, teamId: issue.teamId, teamPrivate: issue.teamPrivate !== false,
       goal: (old.goal as string | undefined)?.trim() || draft.goal || issue.title,
       acceptanceCriteria: (old.acceptanceCriteria as string[] | undefined)?.length ? (old.acceptanceCriteria as string[]) : draft.acceptanceCriteria,
-      repoId: repo.id, repoQuestion: null, agent: repo.agent ?? 'claude', baseBranch: repo.defaultBranch, runAsUserId: actor.uid,
+      repoId: repo.id, repoQuestion: null, agent: input.agent ?? repo.agent ?? 'claude', baseBranch: repo.defaultBranch, runAsUserId: actor.uid,
       updatedAt: now(), updatedBy: actor.uid,
     };
     const plan = await prepareDispatch(tx, ctx, issue, { via: 'web', requestedBy: actor.uid, deviceId: mine.id, autoPr: true, fromStatusId: input.fromStatusId ?? null, brief: { ...old, ...brief } });

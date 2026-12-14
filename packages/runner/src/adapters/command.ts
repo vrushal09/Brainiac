@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import type { AgentKind, ClaimedRun } from '@yg/domain';
 import type { Adapter, AdapterContext, TrackedRun } from './types.js';
@@ -61,6 +61,29 @@ export async function resumeAgent(run: TrackedRun, text: string, ctx: Pick<Adapt
   });
 }
 
+const HAND_OVER = 'Another coding agent started this task in this folder and stopped before it was done. Check the state of the work (git status, git log) and finish the task from there. Do not start over. Do not push.';
+
+/** Starts `agent` on a run another agent began, in the same worktree and with the same task. */
+export async function startOtherAgent(run: TrackedRun, agent: AgentKind, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>) {
+  if (!run.worktree || !existsSync(run.worktree)) throw new Error('This PC no longer has the run’s folder. Start the agent again');
+  const runDir = join(ctx.homeDir, '.yg-runner', 'runs', run.runId);
+  const promptFile = join(runDir, 'prompt.md');
+  const task = await readFile(promptFile, 'utf8');
+  const chat = agent === 'claude';
+  // Its own log: a chat log is read as Claude Code's event stream, which Codex does not write.
+  const logFile = join(runDir, `agent-${agent}-${Date.now()}.log`);
+  const lastMessageFile = chat ? undefined : join(runDir, 'last-message.md');
+  if (lastMessageFile) await rm(lastMessageFile, { force: true });
+  const base = chat ? chatCommand(null, null, undefined, runDir) : defaultCommand(agent, null, null);
+  // Codex reads the prompt from stdin, so its `-` stays last.
+  const [file, ...args] = lastMessageFile ? [...base.slice(0, -1), '--output-last-message', lastMessageFile, '-'] : base;
+  const child = await ctx.spawn(file!, args, {
+    cwd: run.worktree, logFile, input: `${HAND_OVER}\n\n${task}`,
+    env: agentEnv(ctx.env, { id: run.runId, identifier: run.identifier, branch: run.branch, baseBranch: run.baseBranch }, promptFile),
+  });
+  return { child, chat, logFile, lastMessageFile };
+}
+
 export function cloneDirName(repoUrl: string) {
   return worktreeDirName(repoUrl.replace(/^https:\/\//, '').replace(/\.git\/?$|\/$/, ''));
 }
@@ -85,15 +108,35 @@ async function checkout(claim: ClaimedRun, ctx: AdapterContext): Promise<string>
   return dir;
 }
 
-/** Git keeps one worktree per branch, so an earlier attempt's worktree (only ever one of ours) is removed. */
+/**
+ * Git keeps one worktree per branch, so an earlier attempt's worktree (only ever one of ours) is removed, after
+ * committing what it left uncommitted. True when there was one: its work may not have been pushed.
+ */
 async function releaseBranch(ctx: AdapterContext, repo: string, branch: string, root: string) {
   await git(ctx, ['-C', repo, 'worktree', 'prune']);
   const list = await git(ctx, ['-C', repo, 'worktree', 'list', '--porcelain']);
+  let released = false;
   for (const block of list.split(/\r?\n\r?\n/)) {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     if (!path || !new RegExp(`^branch refs/heads/${branch.replace(/[.]/g, '\\.')}$`, 'm').test(block)) continue;
-    if (resolve(path).startsWith(resolve(root) + sep)) await git(ctx, ['-C', repo, 'worktree', 'remove', '--force', path]);
+    if (!resolve(path).startsWith(resolve(root) + sep)) continue;
+    if ((await git(ctx, ['-C', path, 'status', '--porcelain'])).trim()) {
+      await git(ctx, ['-C', path, 'add', '-A']);
+      if ((await ctx.exec('git', ['-C', path, 'diff', '--cached', '--quiet'], { env: ctx.env })).code !== 0) {
+        await git(ctx, ['-C', path, 'commit', '-m', 'Unfinished work from an earlier attempt']);
+      }
+    }
+    await git(ctx, ['-C', repo, 'worktree', 'remove', '--force', path]);
+    released = true;
   }
+  return released;
+}
+
+/** The local branch holds commits that `start` does not, and nothing on GitHub has moved past it. */
+async function hasUnpushedWork(ctx: AdapterContext, repo: string, branch: string, start: string, pushed: boolean) {
+  const ahead = await ctx.exec('git', ['-C', repo, 'rev-list', '--count', `${start}..refs/heads/${branch}`], { env: ctx.env });
+  if (ahead.code !== 0 || !Number(ahead.stdout.trim())) return false;
+  return !pushed || (await ctx.exec('git', ['-C', repo, 'merge-base', '--is-ancestor', start, `refs/heads/${branch}`], { env: ctx.env })).code === 0;
 }
 
 /**
@@ -111,9 +154,11 @@ export const commandAdapter: Adapter = {
 
     await git(ctx, ['-C', repo, 'fetch', '--prune', 'origin']);
     const remoteBranch = (await ctx.exec('git', ['-C', repo, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${run.branch}`], { env: ctx.env })).code === 0;
-    await releaseBranch(ctx, repo, run.branch, root);
-    // A retry or a follow-up continues from what was already pushed.
-    await git(ctx, ['-C', repo, 'worktree', 'add', '-B', run.branch, worktree, remoteBranch ? `origin/${run.branch}` : `origin/${run.baseBranch}`]);
+    const released = await releaseBranch(ctx, repo, run.branch, root);
+    const from = remoteBranch ? `origin/${run.branch}` : `origin/${run.baseBranch}`;
+    // A retry or a follow-up continues from what was already pushed, or from an attempt that never got that far.
+    const keep = released && await hasUnpushedWork(ctx, repo, run.branch, from, remoteBranch);
+    await git(ctx, ['-C', repo, 'worktree', 'add', ...(keep ? [worktree, run.branch] : ['-B', run.branch, worktree, from])]);
     if (ctx.identity?.gitName) await git(ctx, ['-C', worktree, 'config', 'user.name', ctx.identity.gitName]);
     if (ctx.identity?.gitEmail) await git(ctx, ['-C', worktree, 'config', 'user.email', ctx.identity.gitEmail]);
 

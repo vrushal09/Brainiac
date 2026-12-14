@@ -30,7 +30,7 @@ function activity(block: Block, root: string) {
  * "5-hour limit reached ∙ resets 3pm"). `resetAt` (epoch ms) is set when the message says when it resets.
  */
 export function detectLimit(text: string, now: number): { resetAt?: number } | null {
-  if (!/(usage|rate|session|weekly|5-hour|\d+-hour)?\s*limit (reached|hit)|hit your (usage )?limit|out of (usage|credits)|rate_limit|quota exceeded|too many requests/i.test(text)) return null;
+  if (!/(usage|rate|session|weekly|5-hour|\d+-hour)?\s*limit (reached|hit)|hit your ([\w-]+ )?(usage )?limit|out of (usage|credits)|rate_limit|quota exceeded|too many requests/i.test(text)) return null;
   const epoch = /limit reached\s*\|\s*(\d{10,13})/i.exec(text)?.[1];
   if (epoch) {
     const n = Number(epoch);

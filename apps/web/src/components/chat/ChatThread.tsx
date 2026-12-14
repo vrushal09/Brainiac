@@ -15,7 +15,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { ListSkeleton } from '@/components/ui/misc';
 
-const FILE_TYPES = '.png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json';
+const FILE_TYPES = '.png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.mp4,.m4v,.mov,.webm';
 
 const safeName = (name: string) => {
   const ext = /\.[A-Za-z0-9]{1,16}$/.exec(name)?.[0] ?? '';
@@ -95,7 +95,7 @@ export function ChatThread({ chatId, title, subtitle, people, onBack }: {
   const choose = async (f: File | undefined) => {
     if (!f) return;
     if (!f.size || f.size > MAX_CHAT_FILE_BYTES) return void toast.error('Files must be under 10 MB');
-    if (!sniffAttachment(new Uint8Array(await f.arrayBuffer()), f.name)) return void toast.error('That file type is not allowed. Use images, PDF, Office, text, CSV or JSON.');
+    if (!sniffAttachment(new Uint8Array(await f.arrayBuffer()), f.name)) return void toast.error('That file type is not allowed. Use images, videos, PDF, Office, text, CSV or JSON.');
     setFile(f);
   };
 

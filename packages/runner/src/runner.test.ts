@@ -18,6 +18,7 @@ describe('detectLimit', () => {
     const at = detectLimit('5-hour limit reached ∙ resets 3pm', new Date(2026, 0, 1, 10).getTime());
     expect(new Date(at!.resetAt!).getHours()).toBe(15);
     expect(detectLimit("You've hit your limit", 0)).toEqual({});
+    expect(detectLimit("You've hit your 5-hour limit · resets 1:10am (Asia/Kolkata)", 0)?.resetAt).toBeGreaterThan(0);
     expect(detectLimit('Error: ECONNRESET', 0)).toBeNull();
   });
 });
@@ -256,6 +257,28 @@ describe('runner cycle', () => {
       expect(runner.tracked.get('a')?.resumes ?? 0).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('hands a run to the other agent once when the first is out of usage', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'yg-handover-'));
+    try {
+      mkdirSync(join(home, '.yg-runner', 'runs', 'a'), { recursive: true });
+      appendFileSync(join(home, '.yg-runner', 'runs', 'a', 'prompt.md'), 'Fix the login');
+      const api = fakeApi([]);
+      const spawn = vi.fn(async () => ({ pid: 9, exited: new Promise<number>(() => undefined) }));
+      const exec = fakeExec((file, args) => (file === 'where.exe' || file === '/usr/bin/env' ? { code: 0 } : args[0] === 'login' ? { code: 0, stdout: 'Logged in using ChatGPT' } : { code: 0 }));
+      const runner = new Runner({ api, exec, spawn: spawn as never, config: config(), homeDir: home, env: {}, log: () => undefined, statePath: null });
+      runner.tracked.set('a', {
+        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
+        worktree: home, logFile: join(home, 'agent.log'), sessionId: 's1', exitCode: 1, result: { ok: false, text: "You've hit your 5-hour limit · resets 1:10am" },
+      });
+      await runner.tick();
+      expect(spawn).toHaveBeenCalledWith('codex', expect.arrayContaining(['exec', '--output-last-message']), expect.objectContaining({ input: expect.stringContaining('Fix the login') }));
+      expect(runner.tracked.get('a')).toMatchObject({ agent: 'codex', handedOver: true, chat: false });
+      expect(api.report).not.toHaveBeenCalledWith('a', expect.objectContaining({ status: 'failed' }));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
     }
   });
 

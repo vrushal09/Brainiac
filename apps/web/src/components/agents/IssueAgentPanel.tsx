@@ -9,6 +9,7 @@ import {
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAgentRepos, useBrief, useDevices, useIssueRuns } from '@/data/agents';
 import { errorMessage } from '@/lib/api';
+import { useProviders } from '@/stores/providers';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Field, inputCls } from '@/components/ui/misc';
@@ -37,6 +38,10 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
   const [form, setForm] = useState<AgentBriefFields>(emptyBrief());
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<null | 'save' | 'start' | 'cancel'>(null);
+  const [picked, setPicked] = useState<AgentBriefFields['agent'] | null>(null);
+  const selected = useProviders((s) => s.data?.selected ?? null);
+  const loadProviders = useProviders((s) => s.load);
+  useEffect(() => { void loadProviders(); }, [loadProviders]);
 
   useEffect(() => { if (!dirty) setForm(pick(stored.data)); }, [stored.data, dirty]);
   const readiness = useMemo(() => briefReadiness(form, issue), [form, issue]);
@@ -56,10 +61,12 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
   }
 
   const set = <K extends keyof AgentBriefFields>(key: K, value: AgentBriefFields[K]) => { setForm((f) => ({ ...f, [key]: value })); setDirty(true); };
-  const save = async () => {
+  // The agent the next run uses: chosen here, else the one in use on this PC, else the brief's.
+  const agent = picked ?? selected ?? form.agent;
+  const save = async (brief: AgentBriefFields = form) => {
     setBusy('save');
     try {
-      await agentCall({ action: 'saveBrief', workspaceId: ws.workspace.id, issueId: issue.id, brief: form });
+      await agentCall({ action: 'saveBrief', workspaceId: ws.workspace.id, issueId: issue.id, brief });
       setDirty(false);
       toast.success('Agent brief saved');
       return true;
@@ -71,7 +78,7 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
     }
   };
   const start = async () => {
-    if (dirty && !(await save())) return;
+    if ((dirty || (canEdit && agent !== form.agent)) && !(await save({ ...form, agent }))) return;
     setBusy('start');
     try {
       await agentCall({ action: 'startRun', workspaceId: ws.workspace.id, issueId: issue.id });
@@ -136,6 +143,12 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
         {active && <RunStatusBadge status={active.status} />}
         <div className="ml-auto flex items-center gap-1">
           {active && canRun && <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => cancel(active)}><Square size={12} />Cancel run</Button>}
+          {!active && canRun && canEdit && (
+            <select aria-label="Agent for this run" className="h-7 rounded-md border border-border bg-bg px-1.5 text-xs" value={agent} disabled={busy !== null}
+              onChange={(e) => { const next = e.target.value as AgentBriefFields['agent']; setPicked(next); if (dirty) set('agent', next); }}>
+              {AGENT_KINDS.map((k) => <option key={k} value={k}>{AGENT_LABEL[k]}</option>)}
+            </select>
+          )}
           {!active && canRun && (
             <Button size="sm" variant="primary" disabled={!readiness.ready || busy !== null} onClick={start} title={readiness.ready ? 'Start a coding agent on a device' : 'Complete the brief first'}>
               <Play size={12} />{busy === 'start' ? 'Starting…' : runs.data.length ? 'Run again' : 'Start agent'}
@@ -253,7 +266,7 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
                 </select>
               </Field>
               <Field label="Agent">
-                <select className={inputCls} value={form.agent} onChange={(e) => set('agent', e.target.value as AgentBriefFields['agent'])}>
+                <select className={inputCls} value={form.agent} onChange={(e) => { setPicked(e.target.value as AgentBriefFields['agent']); set('agent', e.target.value as AgentBriefFields['agent']); }}>
                   {AGENT_KINDS.map((k) => <option key={k} value={k}>{AGENT_LABEL[k]}</option>)}
                 </select>
               </Field>
@@ -282,7 +295,7 @@ export function IssueAgentPanel({ issue, canEdit, onChat }: { issue: Issue; canE
           {canEdit && (
             <div className="flex justify-end gap-2">
               {dirty && <Button variant="ghost" onClick={() => { setForm(pick(stored.data)); setDirty(false); }}>Discard</Button>}
-              <Button variant="primary" disabled={!dirty || busy !== null} onClick={save}>{busy === 'save' ? 'Saving…' : 'Save brief'}</Button>
+              <Button variant="primary" disabled={!dirty || busy !== null} onClick={() => void save()}>{busy === 'save' ? 'Saving…' : 'Save brief'}</Button>
             </div>
           )}
         </div>

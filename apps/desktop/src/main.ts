@@ -13,7 +13,7 @@ import type { AgentKind, DesktopAccount, DesktopProviders, DesktopSend } from '@
 import { findAccounts } from '../../../packages/runner/src/accounts.js';
 import { exec } from '../../../packages/runner/src/exec.js';
 import { childEnv, claudeArgs, findClaude, runTurn, type Turn } from './claude.js';
-import { allProviders, completeWithCodex, connectProvider } from './providers.js';
+import { allProviders, completeWithCodex, connectProvider, findCodex } from './providers.js';
 import { readUsage } from './usage.js';
 import { findSession, listSessions, readTranscript } from './sessions.js';
 import { startServer, type YgServer } from '@yg/server';
@@ -224,9 +224,10 @@ else {
       app.quit();
       return;
     }
-    // The runner and the agent it starts must find Claude Code, even when it isn't on the PATH.
-    const claude = findClaude();
-    if (claude) process.env.PATH = [process.env.PATH, dirname(claude)].filter(Boolean).join(delimiter);
+    // The runner and the agents it starts must find Claude Code and Codex, even when they aren't on the PATH.
+    for (const cli of [findClaude(), findCodex()]) {
+      if (cli) process.env.PATH = [process.env.PATH, dirname(cli)].filter(Boolean).join(delimiter);
+    }
     register();
     createWindow();
     void resumeAgents(server.origin);

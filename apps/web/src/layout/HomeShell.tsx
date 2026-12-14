@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Outlet, useLocation, useOutletContext } from 'react-router';
 import { LayoutGrid, Menu } from 'lucide-react';
+import { BuildInfo } from '@/components/ui/BuildInfo';
 import { useSession } from '@/stores/session';
 import { NavItem, ThemeSwitch } from './Sidebar';
 
@@ -27,6 +28,7 @@ export function HomeShell() {
         <img src="/favicon.svg" alt="" className="h-5 w-5" />
         <span className="font-semibold">Brainiac</span>
       </div>
+      <div className="-mt-1 mb-1.5"><BuildInfo /></div>
       <div className="space-y-px">
         <NavItem to="/" end icon={<LayoutGrid size={15} />} label="Workspaces" />
       </div>

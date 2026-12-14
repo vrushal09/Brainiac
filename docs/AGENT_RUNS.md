@@ -73,6 +73,8 @@ Permission `agents.merge`: the developer the run worked for, or an admin. YG mer
 
 Each agent run has a chat: what the agent says, the files and commands it used (never tool output), and your replies. When it needs an answer it ends its turn with `QUESTION:` (or finishes without changes); the run waits, you are notified, and your reply resumes the same session on that PC. After review you can keep talking and it pushes more commits. Only the developer the run works for, or an admin, can reply. Waiting runs don't count against the PC's run limit.
 
+When an agent hits its usage limit and the other one (Claude Code or Codex) is signed in on that PC, the other takes over once, in the same folder. Otherwise the run waits for the reset. Running a failed task again keeps the work its last attempt never pushed.
+
 If the agent stops on its own (the app or runner restarted, the connection dropped, a crash), the runner continues the same session ("continue where you stopped") instead of failing the run: up to 6 tries, 30 s apart doubling to 5 min. A failed push is retried the same way, and a finished run stays tracked until Brainiac has been told. Only after the tries are used up is the run reported failed. This needs the chat (built-in Claude Code) command, which keeps a session to continue.
 
 Chat needs the runner's built-in Claude Code command. Codex, Paradev and custom `command` runs have no live chat.

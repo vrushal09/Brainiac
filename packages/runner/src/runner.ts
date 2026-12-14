@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parsePreview, PREVIEW_REQUEST, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
+import { AGENT_LABEL, parsePreview, PREVIEW_REQUEST, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
 import { findAccounts } from './accounts.js';
 import type { HeartbeatResult, RunnerApi } from './api.js';
-import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent } from './adapters/command.js';
+import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent, startOtherAgent } from './adapters/command.js';
 import { paradevAdapter } from './adapters/paradev.js';
 import type { Adapter, TrackedRun } from './adapters/types.js';
 import { STATE_FILE, writePrivateJson, type RunnerConfig } from './config.js';
@@ -318,7 +318,8 @@ export class Runner {
         ...(started.worktree ? { worktree: started.worktree } : {}), ...(started.repoDir ? { repoDir: started.repoDir } : {}),
         removeWorktree: true, ...(started.pid ? { pid: started.pid } : {}),
         ...(started.logFile ? { logFile: started.logFile } : {}), ...(run.followUp === 'rebase' ? { rebase: true } : {}),
-        ...(started.chat ? { chat: true, agent: run.agent, model: run.model, effort: run.effort } : {}),
+        agent: run.agent,
+        ...(started.chat ? { chat: true, model: run.model, effort: run.effort } : {}),
       };
       this.tracked.set(run.id, tracked);
       started.exited?.then((code) => { tracked.exitCode = code; });
@@ -363,7 +364,7 @@ export class Runner {
     // The agent stopped (app restarted, no internet, a crash): carry on in the same session instead of giving up.
     if (run.exitCode !== undefined && run.exitCode !== 0 && await this.tryResume(run)) return;
     if (run.exitCode !== undefined) {
-      const log = run.chat ? run.result?.text.trim() ?? '' : run.logFile ? (await readFile(run.logFile, 'utf8').catch(() => '')).trim() : '';
+      const log = run.chat ? run.result?.text.trim() ?? '' : await this.plainLog(run);
       let why = run.exitCode === -1 ? 'The agent process stopped while the runner was not watching' : run.exitCode === 0 ? '' : `The agent exited with code ${run.exitCode}`;
       const gaveUp = run.chat && !why ? run.result?.text.split('\n').map((l) => l.replace(/^[\s*_#>]+/, '')).find((l) => l.startsWith(FAILED_PREFIX)) : undefined;
       if (gaveUp) why = `The agent could not do the task: ${gaveUp.slice(FAILED_PREFIX.length).replace(/^[\s*_]+|[\s*_.]+$/g, '')}`;
@@ -382,6 +383,7 @@ export class Runner {
       // Report first: if Brainiac can't be reached the run stays tracked and is reported on the next check-in.
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
       else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
+      if (run.handedOver && !run.chat && log) await this.deps.api.messages(run.runId, { messages: [{ role: 'agent', text: tail(log, 4000) }] }).catch(() => undefined);
       this.tracked.delete(run.runId);
       // A failed run's session is kept too, so its chat can carry on.
       if (run.chat) this.keepSession(run);
@@ -402,11 +404,63 @@ export class Runner {
     return true;
   }
 
+  /** What a run without a chat printed: the agent's last message when it wrote one to a file, else its log. */
+  private async plainLog(run: TrackedRun) {
+    const read = async (file?: string) => (file ? (await readFile(file, 'utf8').catch(() => '')).trim() : '');
+    return (await read(run.lastMessageFile)) || read(run.logFile);
+  }
+
+  /** The other agent CLI, when this PC has it signed in. */
+  private async otherAgent(agent: AgentKind): Promise<AgentKind | null> {
+    const other = agent === 'claude' ? 'codex' : 'claude';
+    return (await this.signedInAccounts()).some((a) => a.agent === other) ? other : null;
+  }
+
+  /** Carries the task on with `agent` in the same folder, when the first one is out of usage. */
+  private async handOver(run: TrackedRun, agent: AgentKind, note: string): Promise<boolean> {
+    try {
+      await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
+      const started = await startOtherAgent(run, agent, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+      Object.assign(run, { agent, handedOver: true, pid: started.child.pid, logFile: started.logFile, logOffset: 0, chat: started.chat, model: null, effort: null });
+      if (started.lastMessageFile) run.lastMessageFile = started.lastMessageFile;
+      else delete run.lastMessageFile;
+      delete run.sessionId;
+      delete run.exitCode;
+      delete run.result;
+      delete run.retryAt;
+      delete run.limited;
+      void started.child.exited.then((code) => { run.exitCode = code; });
+      this.log(`${run.identifier}: ${note}`);
+      await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: note }] }).catch(() => undefined);
+      return true;
+    } catch (e) {
+      this.log(`${run.identifier}: could not hand over to ${AGENT_LABEL[agent]} (${errorText(e)})`);
+      return false;
+    }
+  }
+
   /** Starts a stopped agent's session again. True when the run is handled (resumed, or waiting for the next try). */
   private async tryResume(run: TrackedRun): Promise<boolean> {
-    if (!run.chat || !run.sessionId || !run.worktree || (!run.repoDir && !existsSync(run.worktree))) return false;
+    if (!run.worktree || (!run.repoDir && !existsSync(run.worktree))) return false;
     if (run.retryAt !== undefined && this.now() < run.retryAt) return true;
-    const limit = detectLimit(run.result?.text ?? '', this.now());
+    const output = run.chat ? run.result?.text ?? '' : tail(await this.plainLog(run), 2000);
+    const limit = detectLimit(output, this.now());
+    // Out of usage: the other agent takes over, once, so two limited agents don't pass it back and forth.
+    if (limit && !run.handedOver) {
+      const current = run.agent ?? 'claude';
+      const other = await this.otherAgent(current);
+      if (other && await this.handOver(run, other, `${AGENT_LABEL[current]} hit its usage limit. ${AGENT_LABEL[other]} is continuing in the same folder.`)) return true;
+    }
+    // Codex has no session to resume: after a hand-over it waits, then starts again in the folder.
+    if (limit && !run.chat && run.handedOver) {
+      if (!run.limited) {
+        run.limited = true;
+        run.retryAt = Math.max(this.now() + 60_000, Math.min(limit.resetAt ?? Infinity, this.now() + LIMIT_RECHECK));
+        return true;
+      }
+      return this.handOver(run, run.agent ?? 'codex', 'The agent limit may be lifted. Continuing where it left off.');
+    }
+    if (!run.chat || !run.sessionId) return false;
     if (limit) {
       // A usage limit is not a failure: wait for the reset (checking again at least every 10 minutes, since the
       // person may have signed in with another account or provider) and continue the same session.

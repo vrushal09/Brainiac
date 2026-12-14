@@ -33,6 +33,10 @@ export interface TrackedRun {
   model?: string | null;
   effort?: string | null;
   sessionId?: string;
+  /** The first agent ran out of usage and the other one took over. */
+  handedOver?: boolean;
+  /** Where an agent without a chat writes its closing message. */
+  lastMessageFile?: string;
   /** How many times the stopped agent (or a failed push) was tried again, and when the next try may be. */
   resumes?: number;
   retryAt?: number;

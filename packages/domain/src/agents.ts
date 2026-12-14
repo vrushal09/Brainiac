@@ -614,7 +614,7 @@ export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('setWorkers'), workspaceId: idSchema, maxParallel: z.number().int().min(1).max(MAX_USER_PARALLEL) }),
   z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName, agent: z.enum(AGENT_KINDS).default('claude') }),
   z.strictObject({ action: z.literal('repoBranches'), workspaceId: idSchema, repoUrl: httpsUrl }),
-  z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, fromStatusId: idSchema.nullable().optional() }),
+  z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, fromStatusId: idSchema.nullable().optional(), agent: z.enum(AGENT_KINDS).optional() }),
 ]);
 
 /** The repository a project's tasks use: the one chosen for it last, else one that is for every project. */
