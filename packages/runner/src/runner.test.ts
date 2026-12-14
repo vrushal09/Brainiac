@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -122,6 +122,25 @@ describe('runner cycle', () => {
     await runner.tick();
     expect(runner.tracked.size).toBe(0);
     expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'failed', error: expect.stringContaining('no identity for stranger@example.com') }));
+  });
+
+  it('clones again when an earlier clone was cut off, keeping the old folder', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'yg-clone-'));
+    try {
+      const repos = join(home, '.yg-runner', 'repos');
+      mkdirSync(join(repos, 'github.com-acme-web', '.git'), { recursive: true });
+      const api = fakeApi([claim()], { ...heartbeat(), device: { ...heartbeat().device, adapter: 'command' } });
+      const exec = fakeExec((_file, args) => {
+        if (args.includes('remote.origin.url')) return { code: 1 };
+        if (args[0] === 'clone') { mkdirSync(args[3]!, { recursive: true }); return { code: 0 }; }
+        return { code: 2, stderr: 'stop here' };
+      });
+      await new Runner({ api, exec, spawn: vi.fn() as never, config: config(), homeDir: home, env: {}, log: () => undefined, statePath: null }).tick();
+      expect(exec).toHaveBeenCalledWith('git', ['clone', '--', 'https://github.com/acme/web', join(repos, 'github.com-acme-web.partial')], expect.objectContaining({ timeoutMs: 3_600_000 }));
+      expect(readdirSync(repos).sort()).toEqual(['github.com-acme-web', expect.stringMatching(/^github\.com-acme-web\.broken-\d+$/)]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it('reports adapter failures instead of crashing', async () => {

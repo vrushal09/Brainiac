@@ -11,6 +11,7 @@ const OFFICE_ATTACHMENT_TYPES = [
 ] as const;
 const attachmentTypes = [
   ...RASTER_ATTACHMENT_TYPES, ...OFFICE_ATTACHMENT_TYPES,
+  'video/mp4', 'video/quicktime', 'video/webm',
   'application/pdf', 'text/plain', 'text/csv', 'text/markdown', 'application/json',
 ] as const;
 
@@ -84,6 +85,9 @@ export function sniffAttachment(bytes: Uint8Array, name: string): AttachmentCont
   if (starts(bytes, [255, 216, 255])) return 'image/jpeg';
   if (['GIF87a', 'GIF89a'].includes(ascii(bytes, 0, 6))) return 'image/gif';
   if (ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') return 'image/webp';
+  // Video containers are matched by both extension and signature: `ftyp` alone also starts HEIC and AVIF.
+  if ((ext === 'mp4' || ext === 'm4v' || ext === 'mov') && ascii(bytes, 4, 4) === 'ftyp') return ext === 'mov' ? 'video/quicktime' : 'video/mp4';
+  if (ext === 'webm' && starts(bytes, [0x1a, 0x45, 0xdf, 0xa3])) return 'video/webm';
   if (ascii(bytes, 0, 5) === '%PDF-') return 'application/pdf';
   if (starts(bytes, [80, 75, 3, 4])) return officeType(bytes);
   if (bytes.includes(0)) return null;

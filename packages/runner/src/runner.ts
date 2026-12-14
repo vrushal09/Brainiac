@@ -45,6 +45,8 @@ export class Runner {
   /** Turns that only prepare a preview: the run itself stays as it is in Brainiac. */
   readonly previewing = new Map<string, TrackedRun>();
   private preview: Preview | null = null;
+  private launching: string | null = null;
+  private cleanups: string[] = [];
   private agents: AgentKind[] | null = null;
   private projects: { at: number; list: LocalProject[] } | null = null;
   private accounts: { at: number; list: DeviceAccount[] } | null = null;
@@ -144,8 +146,15 @@ export class Runner {
       accounts: await this.signedInAccounts(),
       runAsEmails: Object.keys(this.deps.config.identities).filter((e) => e.includes('@')),
       allowAnyUser: this.deps.config.allowAnyUser,
-      activeRunIds: [...this.tracked.keys()],
+      activeRunIds: [...this.tracked.keys(), ...(this.launching ? [this.launching] : [])],
     };
+  }
+
+  /** Checks in while a run is being started, so a long first clone doesn't lose its claim or show the device offline. */
+  private async keepClaim() {
+    const hb = await this.deps.api.heartbeat(await this.describe());
+    // Merged runs are only reported once: the next tick removes their worktrees.
+    this.cleanups.push(...(hb.cleanup ?? []));
   }
 
   /** One cycle: check in, stop what Brainiac ended, watch running work, then claim new work while there is capacity. */
@@ -160,7 +169,7 @@ export class Runner {
         ? `${run.identifier}: canceled in Brainiac. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
         : `${run.identifier}: ${stop.status} in Brainiac, no longer tracking`);
     }
-    for (const id of hb.cleanup ?? []) await this.mergedCleanup(id).catch((e: unknown) => this.log(`${id}: ${errorText(e)}`));
+    for (const id of [...this.cleanups.splice(0), ...(hb.cleanup ?? [])]) await this.mergedCleanup(id).catch((e: unknown) => this.log(`${id}: ${errorText(e)}`));
     for (const run of [...this.tracked.values()]) await this.watch(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const run of [...this.previewing.values()]) await this.watchPreview(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const pick of hb.picks ?? []) await this.answerPick(pick).catch((e: unknown) => this.log(`repository question: ${errorText(e)}`));
@@ -295,6 +304,8 @@ export class Runner {
     const email = run.runAsEmail?.toLowerCase() ?? '';
     const identity = this.deps.config.identities[email] ?? null;
     this.log(`${run.identifier}: claimed (${adapterName}, for ${email || 'unknown developer'})`);
+    this.launching = run.id;
+    const beat = setInterval(() => void this.keepClaim().catch((e: unknown) => this.log(`check-in: ${errorText(e)}`)), 60_000);
     try {
       if (!identity && !this.deps.config.allowAnyUser && !run.own) throw new Error(`This device has no identity for ${email || 'this developer'} (identities in ~/.yg-runner/config.json)`);
       const path = await this.deps.checkoutPath?.(claim.repo.repoUrl);
@@ -321,6 +332,9 @@ export class Runner {
       this.tracked.delete(run.id);
       this.log(`${run.identifier}: could not start: ${errorText(e)}`);
       await this.deps.api.report(run.id, { status: 'failed', error: tail(errorText(e), 1900) }).catch((r: unknown) => this.log(`report failed: ${errorText(r)}`));
+    } finally {
+      clearInterval(beat);
+      this.launching = null;
     }
   }
 

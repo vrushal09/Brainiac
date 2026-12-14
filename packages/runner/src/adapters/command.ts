@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import type { AgentKind, ClaimedRun } from '@yg/domain';
 import type { Adapter, AdapterContext, TrackedRun } from './types.js';
@@ -17,8 +17,11 @@ export function worktreeDirName(branch: string) {
   return branch.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'run';
 }
 
-async function git(ctx: Pick<AdapterContext, 'exec' | 'env'>, args: string[], cwd?: string) {
-  const result = await ctx.exec('git', args, { ...(cwd ? { cwd } : {}), env: ctx.env, timeoutMs: 300_000 });
+/** A first clone of a large repository takes far longer than any other git command. */
+const CLONE_TIMEOUT_MS = 60 * 60_000;
+
+async function git(ctx: Pick<AdapterContext, 'exec' | 'env'>, args: string[], timeoutMs = 300_000) {
+  const result = await ctx.exec('git', args, { env: ctx.env, timeoutMs });
   if (result.code !== 0) throw new Error(`git ${args[0] === '-C' ? args[2] : args[0]} failed: ${(result.stderr || result.stdout).trim().slice(0, 1000)}`);
   return result.stdout;
 }
@@ -68,10 +71,17 @@ async function checkout(claim: ClaimedRun, ctx: AdapterContext): Promise<string>
   const url = claim.repo.repoUrl;
   if (!/^https:\/\//i.test(url)) throw new Error('Only https:// repositories can be cloned');
   const dir = join(ctx.homeDir, '.yg-runner', 'repos', cloneDirName(url));
-  if (!existsSync(join(dir, '.git'))) {
-    await mkdir(join(ctx.homeDir, '.yg-runner', 'repos'), { recursive: true, mode: 0o700 });
-    await git(ctx, ['clone', '--', url, dir]);
+  if (existsSync(dir)) {
+    if ((await ctx.exec('git', ['--git-dir', join(dir, '.git'), 'config', '--get', 'remote.origin.url'], { env: ctx.env })).code === 0) return dir;
+    // A clone that was cut off. It is set aside rather than deleted.
+    await rename(dir, `${dir}.broken-${Date.now()}`);
   }
+  await mkdir(join(ctx.homeDir, '.yg-runner', 'repos'), { recursive: true, mode: 0o700 });
+  // Cloned under another name, so that a cut-off clone is never taken for a finished one.
+  const partial = `${dir}.partial`;
+  await rm(partial, { recursive: true, force: true });
+  await git(ctx, ['clone', '--', url, partial], CLONE_TIMEOUT_MS);
+  await rename(partial, dir);
   return dir;
 }
 
