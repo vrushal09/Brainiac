@@ -11,7 +11,7 @@ Workspace settings hold workspace things only; sign-ins, preferences, API tokens
 - Import & export and webhooks: no settings pages. The server routes remain, and webhooks created earlier still deliver.
 - Device settings (as before).
 
-Not verified yet: none of the new screens was opened in the running app; Claude slash commands, model/effort and plan mode in a live run; Windows voice typing; the Claude plan limits (undocumented Anthropic endpoint). Not done: the workspace-wide issue lists do not apply the read-only rule, and voice input is missing in the Inbox chat.
+Checked in a test copy (2026-12-14, local mode): new-issue drafts, settings, status, audit log, profile pages, Automations badge and chat composer. Not verified yet: the read-only banner, Google pictures and invitations (need sign-in), the usage ring (desktop); Claude slash commands, model/effort and plan mode in a live run; Windows voice typing; the Claude plan limits (undocumented Anthropic endpoint). Not done: the workspace-wide issue lists do not apply the read-only rule, and voice input is missing in the Inbox chat.
 
 ## Agent automation (branch `feat/agent-automation`, 2026-12-12, not deployed)
 
