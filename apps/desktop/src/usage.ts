@@ -1,7 +1,7 @@
 /**
- * Usage of the agent CLIs on this PC, read from their own local logs (read only, nothing is sent anywhere):
+ * Usage of the agent CLIs on this PC, read from their own local logs (read only; only the Claude plan limits are asked of Anthropic, see claude-quota.ts):
  * Claude Code's session files under <config dir>/projects and Codex's rollout files under <codex home>/sessions.
- * "By vBot" is every session that ran inside a yg-runner worktree or run folder.
+ * "By Brainiac" is every session that ran inside a yg-runner worktree or run folder.
  */
 import { createReadStream } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AgentKind, DesktopAgentUsage, DesktopUsage, DesktopUsageWindow } from '@yg/domain';
+import { claudeQuota } from './claude-quota.js';
 
 const HOUR = 3_600_000;
 const WEEK = 7 * 24 * HOUR;
@@ -67,7 +68,7 @@ export async function scanClaude(configDirs: string[], now: number): Promise<Sca
       });
     }
   }
-  // Claude Code keeps no quota locally, so there is no percentage to show.
+  // The logs carry no quota; readUsage asks for it.
   return { samples, limits: { fiveHour: null, week: null } };
 }
 
@@ -106,10 +107,12 @@ export async function scanCodex(codexHome: string, now: number): Promise<Scan> {
   return { samples, limits };
 }
 
-function windowOf(samples: Sample[], since: number, limit: Limit | null, now: number): DesktopUsageWindow {
-  const inside = samples.filter((s) => s.at >= since);
+function windowOf(samples: Sample[], length: number, limit: Limit | null, now: number): DesktopUsageWindow {
   // A limit whose reset time has passed describes a window that is over.
   const live = limit && (limit.resetsAt === null || limit.resetsAt > now) ? limit : null;
+  // The provider's window starts a fixed time before it resets; without one, the last `length` is counted.
+  const since = live?.resetsAt ? live.resetsAt - length : now - length;
+  const inside = samples.filter((s) => s.at >= since);
   return {
     tokens: inside.reduce((n, s) => n + s.tokens, 0),
     vbotTokens: inside.filter((s) => s.vbot).reduce((n, s) => n + s.tokens, 0),
@@ -124,8 +127,8 @@ export function summarize(agent: AgentKind, scan: Scan, now: number): DesktopAge
   for (const s of week) if (s.model) models.set(s.model, (models.get(s.model) ?? 0) + s.tokens);
   return {
     agent,
-    fiveHour: windowOf(scan.samples, now - 5 * HOUR, scan.limits.fiveHour, now),
-    week: windowOf(scan.samples, now - WEEK, scan.limits.week, now),
+    fiveHour: windowOf(scan.samples, 5 * HOUR, scan.limits.fiveHour, now),
+    week: windowOf(scan.samples, WEEK, scan.limits.week, now),
     sessions: new Set(week.map((s) => s.session)).size,
     vbotSessions: new Set(week.filter((s) => s.vbot).map((s) => s.session)).size,
     topModels: [...models].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([model, tokens]) => ({ model, tokens })),
@@ -135,7 +138,10 @@ export function summarize(agent: AgentKind, scan: Scan, now: number): DesktopAge
 export async function readUsage(extraClaudeDirs: string[], now = Date.now(), env: NodeJS.ProcessEnv = process.env, home = homedir()): Promise<DesktopUsage> {
   const claudeDirs = [...new Set([env.CLAUDE_CONFIG_DIR || join(home, '.claude'), ...extraClaudeDirs])];
   const [claude, codex] = await Promise.all([
-    scanClaude(claudeDirs, now).catch(() => null),
+    // The limits are those of the sign-in in the first folder, the one Claude Code itself uses.
+    Promise.all([scanClaude(claudeDirs, now), claudeQuota(claudeDirs[0]!, now)])
+      .then(([scan, limits]) => ({ ...scan, limits }))
+      .catch(() => null),
     scanCodex(env.CODEX_HOME || join(home, '.codex'), now).catch(() => null),
   ]);
   return { at: now, list: [claude && summarize('claude', claude, now), codex && summarize('codex', codex, now)].filter((u) => u !== null) };

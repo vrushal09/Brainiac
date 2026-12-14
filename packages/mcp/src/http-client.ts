@@ -6,7 +6,7 @@ export function createHttpClient(baseUrl: string, token: string, request: typeof
   if (base.username || base.password || base.search || base.hash || !(
     base.protocol === 'https:' || (base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname))
   )) throw new Error('YG_API_URL must use HTTPS or loopback HTTP');
-  if (!/^ygp_[A-Za-z0-9_.-]+$/.test(token)) throw new Error('YG_API_TOKEN must contain a vBot personal access token');
+  if (!/^ygp_[A-Za-z0-9_.-]+$/.test(token)) throw new Error('YG_API_TOKEN must contain a Brainiac personal access token');
   const prefix = base.href.replace(/\/$/, '');
   return Object.fromEntries(operationEntries().map(([name, route]) => [name, async (input: Record<string, unknown>) => {
     const path = route.path.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(input[key])));
@@ -22,7 +22,7 @@ export function createHttpClient(baseUrl: string, token: string, request: typeof
     });
     const envelope = await response.json().catch(() => null) as (Result & { error?: { code: string; message: string } }) | null;
     if (!response.ok || !envelope || !('data' in envelope)) {
-      throw new YgError(envelope?.error?.code ?? 'http-error', envelope?.error?.message ?? `vBot API returned HTTP ${response.status}`);
+      throw new YgError(envelope?.error?.code ?? 'http-error', envelope?.error?.message ?? `Brainiac API returned HTTP ${response.status}`);
     }
     return envelope;
   }])) as unknown as YgClient;

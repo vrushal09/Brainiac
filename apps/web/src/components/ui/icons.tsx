@@ -4,11 +4,12 @@ import type { Priority, StatusCategory } from '@yg/domain';
 export function StatusIcon({ category, color, size = 14 }: { category: StatusCategory; color: string; size?: number }) {
   const r = 5.5;
   const c = 2 * Math.PI * 2.75;
-  const fill = { triage: 0, backlog: 0, unstarted: 0, started: 0.5, completed: 1, canceled: 1 }[category];
+  const fill = { triage: 0, backlog: 0, unstarted: 0, started: 0.5, blocked: 0, completed: 1, canceled: 1 }[category];
   return (
     <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden className="shrink-0">
       <circle cx="7" cy="7" r={r} fill="none" stroke={color} strokeWidth="1.5" strokeDasharray={category === 'backlog' ? '2 1.6' : undefined} />
       {category === 'triage' && <path d="M5 7h4M7 5v4" stroke={color} strokeWidth="1.4" strokeLinecap="round" />}
+      {category === 'blocked' && <path d="M4.5 7h5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />}
       {category === 'started' && (
         <circle cx="7" cy="7" r="2.75" fill="none" stroke={color} strokeWidth="5.5" strokeDasharray={`${c * fill} ${c}`} transform="rotate(-90 7 7)" />
       )}

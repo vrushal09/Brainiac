@@ -1,128 +1,62 @@
 import { useEffect, useState } from 'react';
 import { FolderGit2, Unplug } from 'lucide-react';
 import { toast } from 'sonner';
-import { agentRepoInputSchema, PREVIEW_TOKENS, type AgentRepo, type AgentRepoInput } from '@yg/domain';
+import { Link } from 'react-router';
+import { agentRepoInputSchema, PREVIEW_TOKENS, type AgentRepo, type AgentRepoInput, type RepoAccess } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAgentRepos } from '@/data/agents';
 import { api, errorMessage } from '@/lib/api';
-import { githubAccessToken, googleSignIn } from '@/lib/local';
+import { useRepoAccess } from '@/data/repo-access';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, inputCls, Spinner } from '@/components/ui/misc';
 import { GitLogo } from '@/components/ui/BrandIcons';
 
 interface GithubRepo { fullName: string; url: string; defaultBranch: string; private: boolean }
-/** Settings → Integrations: the GitHub connection and the repositories coding agents work on. Devices map them to checkouts. */
+const ACCESS: Record<RepoAccess, string | null> = { push: 'You can push', read: 'Read only for you', none: 'You have no access', unknown: null };
+
+/** Settings → Repositories: what the workspace's projects are connected to. Everyone sees them; sign-ins are personal. */
 export function RepositorySettings() {
   const ws = useWorkspace();
-  const workspaceId = ws.workspace.id;
   const repos = useAgentRepos(ws);
+  const manage = ws.can('agents.manage');
   const [editingRepo, setEditingRepo] = useState<AgentRepo | 'new' | null>(null);
-  /** undefined = still checking. */
-  const [login, setLogin] = useState<string | null | undefined>(undefined);
-  const [connecting, setConnecting] = useState(false);
-  const [signIn, setSignIn] = useState<{ code: string; url: string } | null>(null);
   const [picking, setPicking] = useState(false);
+  const { login, of } = useRepoAccess(ws.workspace.id, repos.data.map((r) => r.repoUrl));
 
-  useEffect(() => {
-    api.github({ action: 'status', workspaceId }).then((s) => setLogin((s as { login: string | null }).login)).catch(() => setLogin(null));
-  }, [workspaceId]);
-
-  const done = (name: string) => {
-    setSignIn(null);
-    setLogin(name);
-    toast.success(`Connected to GitHub as ${name}`);
-    setPicking(true);
-  };
-
-  // While the sign-in is open in the browser.
-  useEffect(() => {
-    if (!signIn) return;
-    const timer = setInterval(() => {
-      api.github({ action: 'status', workspaceId }).then((s) => { const name = (s as { login: string | null }).login; if (name) done(name); }).catch(() => undefined);
-    }, 3000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signIn]);
-
-  const connect = async () => {
-    setConnecting(true);
-    try {
-      type Result = { login: string } | { login: null; code: string; url: string };
-      // The GitHub CLI's sign-in on this PC first. Without the CLI, GitHub is approved on the sign-in page instead.
-      const r = await (api.github({ action: 'connect', workspaceId }) as Promise<Result>).catch(async (e: unknown) => {
-        if (!googleSignIn) throw e;
-        return await api.github({ action: 'connect', workspaceId, token: await githubAccessToken() }) as Result;
-      });
-      if (r.login !== null) { done(r.login); return; }
-      // Signed out: GitHub asks for this code in the browser.
-      void navigator.clipboard.writeText(r.code).catch(() => undefined);
-      window.open(r.url, '_blank', 'noopener');
-      setSignIn(r);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setConnecting(false);
-    }
-  };
-
-  const signOut = async () => {
-    if (!confirm('Disconnect GitHub? Pull requests stop working until you connect again.')) return;
-    try {
-      await api.github({ action: 'disconnect', workspaceId });
-      setLogin(null);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
-
-  const disconnect = async (r: AgentRepo) => {
+  const remove = async (r: AgentRepo) => {
     if (!confirm(`Remove ${r.name}? Devices forget its mapping; briefs that use it must pick another repository.`)) return;
     try { await agentCall({ action: 'deleteRepo', workspaceId: ws.workspace.id, repoId: r.id }); toast.success(`Removed ${r.name}`); } catch (e) { toast.error(errorMessage(e)); }
   };
 
   return (
     <>
-      <section aria-labelledby="git-integration" className="mt-4 rounded-lg border border-border bg-elevated">
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <h2 id="git-integration" className="mr-auto font-medium">Git integration</h2>
-          {login ? (
-            <>
-              <span className="text-sm text-fg-muted">Signed in as <b className="font-medium text-fg">{login}</b></span>
-              <Button size="sm" onClick={() => setPicking(true)}><GitLogo />Add repositories</Button>
-              <Button size="sm" variant="ghost" onClick={() => void signOut()}><Unplug size={14} />Disconnect</Button>
-            </>
-          ) : (
-            <Button disabled={login === undefined || connecting} onClick={() => void connect()}>{login === undefined || connecting ? <Spinner /> : <GitLogo />}Connect with GitHub</Button>
-          )}
+      <div className="mb-6">
+        <h1 className="text-xl font-semibold">Repositories</h1>
+        <p className="mt-1 text-sm text-fg-muted">
+          Shared with everyone in this workspace. Each person signs in to GitHub in <Link to="/profile/integrations" className="underline">their profile</Link>; without push access a project is read only for them.
+        </p>
+      </div>
+      {manage && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <Button size="sm" disabled={!login} title={login ? undefined : 'Connect GitHub in your profile first'} onClick={() => setPicking(true)}><GitLogo />Add repositories</Button>
+          <button type="button" className="text-xs text-fg-subtle underline hover:text-fg" onClick={() => setEditingRepo('new')}>Add a repository by URL</button>
         </div>
-        {repos.data.length > 0 && (
-          <ul aria-label="Repositories" className="divide-y divide-border border-t border-border">
-            {repos.data.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 px-4 py-2">
-                <FolderGit2 size={16} className="shrink-0 text-fg-subtle" />
-                <button type="button" className="min-w-0 flex-1 text-left" title="Edit" onClick={() => setEditingRepo(r)}>
-                  <p className="truncate text-sm font-medium">{r.name}</p>
-                  <p className="truncate text-xs text-fg-muted">from {r.defaultBranch}</p>
-                </button>
-                <Button size="sm" variant="ghost" aria-label={`Remove ${r.name}`} onClick={() => void disconnect(r)}><Unplug size={14} />Remove</Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <button type="button" className="mt-1.5 block text-xs text-fg-subtle underline hover:text-fg" onClick={() => setEditingRepo('new')}>Add a repository by URL</button>
-
-      {signIn && (
-        <Dialog open onOpenChange={(o) => !o && setSignIn(null)} title="Sign in to GitHub">
-          <div className="space-y-3 p-4 text-sm">
-            <p>Paste this code on the GitHub page that just opened (it is already copied):</p>
-            <p className="select-all text-center font-mono text-2xl font-semibold tracking-widest">{signIn.code}</p>
-            <p className="text-center"><a className="underline" href={signIn.url} target="_blank" rel="noopener noreferrer">{signIn.url}</a></p>
-            <p className="flex items-center gap-2 text-fg-muted"><Spinner />Waiting for you to approve it…</p>
-          </div>
-        </Dialog>
       )}
+      <ul aria-label="Repositories" className="divide-y divide-border rounded-lg border border-border bg-elevated">
+        {repos.data.length === 0 && <li className="p-4 text-sm text-fg-subtle">No repositories yet.</li>}
+        {repos.data.map((r) => (
+          <li key={r.id} className="flex items-center gap-3 px-4 py-2">
+            <FolderGit2 size={16} className="shrink-0 text-fg-subtle" />
+            <button type="button" className="min-w-0 flex-1 text-left" disabled={!manage} title={manage ? 'Edit' : undefined} onClick={() => setEditingRepo(r)}>
+              <p className="truncate text-sm font-medium">{r.name}</p>
+              <p className="truncate text-xs text-fg-muted">from {r.defaultBranch}</p>
+            </button>
+            {ACCESS[of(r.repoUrl)] && <span className="text-xs text-fg-subtle">{ACCESS[of(r.repoUrl)]}</span>}
+            {manage && <Button size="sm" variant="ghost" aria-label={`Remove ${r.name}`} onClick={() => void remove(r)}><Unplug size={14} />Remove</Button>}
+          </li>
+        ))}
+      </ul>
       {picking && <RepoPicker known={repos.data.map((r) => r.repoUrl)} onClose={() => setPicking(false)} />}
       {editingRepo && <RepoDialog repo={editingRepo === 'new' ? null : editingRepo} onClose={() => setEditingRepo(null)} />}
     </>

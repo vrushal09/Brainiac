@@ -3,20 +3,22 @@ import { collection, limit, orderBy, query } from '@yg/localdb/client';
 import { Link } from 'react-router';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowUp, Bot, ChevronRight, ExternalLink, FilePen, FileText, GitBranch, Loader2, Paperclip, Play, Search, Square, SquareTerminal, TriangleAlert, Wrench, X } from 'lucide-react';
+import { ArrowDown, Bot, ChevronRight, ExternalLink, FilePen, FileText, GitBranch, Loader2, Paperclip, Play, Search, SquareTerminal, TriangleAlert, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { isActiveRunStatus, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_ATTACHMENTS, PREVIEW_REQUEST, type AgentRun, type Attachment, type Issue, type RunMessage } from '@yg/domain';
+import { isActiveRunStatus, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_ATTACHMENTS, PREVIEW_REQUEST, type AgentRun, type Attachment, type Issue, type ReplyOptions, type RunMessage } from '@yg/domain';
 import { useLiveQuery } from '@/hooks/useLive';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
 import { agentCall } from '@/data/agents';
 import { db, uploadFile } from '@/lib/local';
 import { api, errorMessage } from '@/lib/api';
-import { cn, pastedFiles } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { RunStatusBadge } from './AgentBits';
 import { PullRequestPanel } from './PullRequestPanel';
+import { RunComposer } from './RunComposer';
+import { MessageActions } from '@/components/chat/MessageActions';
 
 /** The newest messages of a run, oldest first. */
 function useRunMessages(runId: string) {
@@ -79,16 +81,27 @@ function Steps({ steps, open: startOpen }: { steps: RunMessage[]; open: boolean 
   );
 }
 
+/** The agent is busy: how long it has been since it last said something. */
+function Working({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  const seconds = Math.max(0, Math.round((now - since) / 1000));
+  return (
+    <p role="status" className="flex items-center gap-2 text-sm text-fg-muted">
+      <Loader2 size={14} className="animate-spin text-accent" />Working…
+      <span className="text-xs text-fg-subtle tabular-nums">{seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`}</span>
+    </p>
+  );
+}
+
 /** One agent run as a conversation: what it says and does, and replies to it. */
 export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefined }) {
   const ws = useWorkspace();
   const { base } = useProjectScope();
   const messages = useRunMessages(run.id);
-  const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<{ id: string; name: string }[]>([]);
   const [uploading, setUploading] = useState(0);
-  const picker = useRef<HTMLInputElement>(null);
   const project = ws.teams.find((t) => t.id === run.teamId);
   // The upload is checked by the server before the file counts as ready.
   const stored = useLiveQuery<Attachment>(
@@ -103,7 +116,11 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
   const mayReply = ws.can('agents.run') && (run.runAsUserId === ws.me.userId || ws.can('members.manage'));
   const blocker = replyBlocker(run, mayReply, owner);
   const last = messages.data.at(-1)?.id;
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [last, run.status]);
+  /** Whether the end is in view: new messages then scroll to it, and reading back is left alone. */
+  const [atEnd, setAtEnd] = useState(true);
+  const follow = useRef(true);
+  useEffect(() => { if (follow.current) end.current?.scrollIntoView({ block: 'end' }); }, [last, run.status]);
+  const working = run.status === 'starting' || (run.status === 'running' && !run.waiting);
   const previewUrl = messages.data.map((m) => PREVIEW_READY.exec(m.text)?.[1]).filter(Boolean).at(-1);
   // A finished task can be previewed even after its pull request is merged.
   const canPreview = mayReply && !!run.chat && run.status === 'review';
@@ -120,12 +137,16 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
       setBusy(false);
     }
   };
-  const say = (value: string, attachmentIds?: string[]) => call(() => agentCall({ action: 'sendMessage', workspaceId: ws.workspace.id, runId: run.id, text: value, ...(attachmentIds?.length ? { attachmentIds } : {}) }));
-  const send = async () => {
-    const value = text.trim();
-    if (!value || busy || blocker || checking || uploading) return;
-    if (await say(value, files.filter((f) => !rejected(f.id)).map((f) => f.id))) { setText(''); setFiles([]); }
+  const say = (value: string, attachmentIds?: string[], options: ReplyOptions = {}) => call(() => agentCall({ action: 'sendMessage', workspaceId: ws.workspace.id, runId: run.id, text: value, ...options, ...(attachmentIds?.length ? { attachmentIds } : {}) }));
+  const send = async (value: string, options: ReplyOptions) => {
+    follow.current = true;
+    const sent = await say(value, files.filter((f) => !rejected(f.id)).map((f) => f.id), options);
+    if (sent) setFiles([]);
+    return sent;
   };
+  const stop = isActiveRunStatus(run.status) && ws.can('agents.run')
+    ? () => { if (confirm(`Stop the agent on ${run.identifier}?`)) void call(() => agentCall({ action: 'cancelRun', workspaceId: ws.workspace.id, runId: run.id })); }
+    : null;
   const attach = async (picked: File[]) => {
     for (const file of picked.slice(0, Math.max(0, MAX_MESSAGE_ATTACHMENTS - files.length))) {
       if (file.size === 0 || file.size > MAX_ATTACHMENT_BYTES) { toast.error(`${file.name}: files must be under 25 MB`); continue; }
@@ -160,15 +181,11 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
           </a>
         )}
         {canPreview && <Button size="icon" variant="primary" aria-label="Preview" title="Preview" disabled={busy} onClick={() => void say(PREVIEW_REQUEST)}><Play size={13} /></Button>}
-        {isActiveRunStatus(run.status) && ws.can('agents.run') && (
-          <Button size="icon" variant="ghost" aria-label="Stop the agent" title="Stop the agent" disabled={busy}
-            onClick={() => confirm(`Stop the agent on ${run.identifier}?`) && void call(() => agentCall({ action: 'cancelRun', workspaceId: ws.workspace.id, runId: run.id }))}>
-            <Square size={12} />
-          </Button>
-        )}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" aria-live="polite">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4" role="log" aria-live="polite"
+        onScroll={(e) => { const el = e.currentTarget; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 60; follow.current = near; setAtEnd(near); }}>
         <div className="mx-auto max-w-3xl space-y-3">
           {!messages.loading && !messages.data.length && (
             <p className="flex items-center gap-2 text-sm text-fg-muted">
@@ -207,10 +224,13 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
               );
             }
             return (
-              <div key={m.id} className="flex gap-2.5">
+              <div key={m.id} className="group flex gap-2.5">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text"><Bot size={14} /></span>
-                <div className="prose-yg min-w-0 flex-1 text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
-                  <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown>
+                <div className="min-w-0 flex-1">
+                  <div className="prose-yg text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+                    <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown>
+                  </div>
+                  <MessageActions text={m.text} />
                 </div>
               </div>
             );
@@ -221,16 +241,27 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
               {run.error && <p className="mt-1 max-h-48 overflow-y-auto text-xs break-words whitespace-pre-wrap text-fg-muted">{run.error}</p>}
             </div>
           )}
+          {working && <Working since={messages.data.at(-1)?.at ?? run.updatedAt} />}
           <div ref={end} />
         </div>
       </div>
+      {!atEnd && (
+        <button type="button" aria-label="Scroll to the latest" title="Scroll to the latest" onClick={() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })}
+          className="absolute bottom-2 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-elevated shadow-pop"><ArrowDown size={14} /></button>
+      )}
+      </div>
 
       {issue && run.status === 'review' && <PullRequestPanel key={run.id} issue={issue} run={run} />}
-      <form className="border-t border-border p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        {(files.length > 0 || uploading > 0) && (
-          <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-1.5">
+      <RunComposer
+        key={run.id} runId={run.id} claude={run.agent === 'claude'} blocker={blocker}
+        placeholder={blocker ?? (run.waiting ? 'Answer the agent…' : run.status === 'failed' ? 'Tell the agent what to try…' : run.agent === 'claude' ? 'Reply to Claude…  / for commands' : 'Message the agent…')}
+        history={messages.data.filter((m) => m.role === 'user' && m.text !== PREVIEW_REQUEST).map((m) => m.text)}
+        canSend={!blocker && !busy && !checking && !uploading} attachFull={files.length >= MAX_MESSAGE_ATTACHMENTS}
+        onAttach={(picked) => void attach(picked)} onSend={send} onStop={stop}
+        files={(files.length > 0 || uploading > 0) && (
+          <div className="mb-2 flex flex-wrap gap-1.5 px-1">
             {files.map((f) => (
-              <span key={f.id} className={cn('inline-flex max-w-56 items-center gap-1 rounded-md border border-border bg-elevated py-0.5 pr-0.5 pl-1.5 text-xs', rejected(f.id) && 'border-danger/50 text-danger')} title={rejected(f.id) ? 'File not accepted' : f.name}>
+              <span key={f.id} className={cn('inline-flex max-w-56 items-center gap-1 rounded-md border border-border bg-bg py-0.5 pr-0.5 pl-1.5 text-xs', rejected(f.id) && 'border-danger/50 text-danger')} title={rejected(f.id) ? 'File not accepted' : f.name}>
                 {stateOf(f.id) === 'pending' ? <Loader2 size={11} className="shrink-0 animate-spin" /> : rejected(f.id) ? <TriangleAlert size={11} className="shrink-0" /> : <Paperclip size={11} className="shrink-0" />}
                 <span className="truncate">{f.name}</span>
                 <button type="button" aria-label={`Remove ${f.name}`} className="rounded p-0.5 hover:bg-hover" onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}><X size={11} /></button>
@@ -239,20 +270,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
             {uploading > 0 && <span className="inline-flex items-center px-1.5 text-fg-subtle"><Loader2 size={12} className="animate-spin" aria-label="Uploading" /></span>}
           </div>
         )}
-        <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-border bg-elevated p-2 focus-within:border-accent">
-          <Button type="button" size="icon" variant="ghost" aria-label="Attach files" title="Attach files" disabled={!!blocker || files.length >= MAX_MESSAGE_ATTACHMENTS} onClick={() => picker.current?.click()}><Paperclip size={14} /></Button>
-          <input ref={picker} type="file" multiple hidden aria-label="Attach files" onChange={(e) => { void attach([...(e.target.files ?? [])]); e.target.value = ''; }} />
-          <textarea
-            aria-label="Reply to the agent" rows={1} maxLength={8000} value={text} disabled={!!blocker}
-            placeholder={blocker ?? (run.waiting ? 'Answer the agent…' : run.status === 'failed' ? 'Tell the agent what to try…' : 'Message the agent…')}
-            className="min-h-8 flex-1 resize-none self-center bg-transparent px-1 text-sm outline-none [field-sizing:content] placeholder:text-fg-subtle"
-            onChange={(e) => setText(e.target.value)}
-            onPaste={(e) => { const pasted = pastedFiles(e.clipboardData); if (pasted.length) { e.preventDefault(); void attach(pasted); } }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
-          />
-          <Button type="submit" size="icon" variant="primary" aria-label="Send" disabled={!!blocker || busy || checking || uploading > 0 || !text.trim()}><ArrowUp size={14} /></Button>
-        </div>
-      </form>
+      />
     </section>
   );
 }

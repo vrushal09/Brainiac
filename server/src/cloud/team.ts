@@ -81,6 +81,21 @@ export function teamMode(config: Firebase, db: LocalDatabase) {
     return sync;
   }
 
+  /** Keeps the person's Google name and picture on their record in every workspace, where everyone else reads them. */
+  async function showProfile(user: { uid: string; displayName?: string | null; photoURL?: string | null }) {
+    const memberships = await db.collection(`users/${user.uid}/memberships`).limit(50).get();
+    for (const m of memberships.docs) {
+      const ref = db.doc(`workspaces/${m.id}/members/${user.uid}`);
+      const snap = await ref.get();
+      if (!snap.exists) continue;
+      const patch = {
+        ...(user.photoURL && snap.get('photoURL') !== user.photoURL ? { photoURL: user.photoURL } : {}),
+        ...(user.displayName && snap.get('displayName') !== user.displayName ? { displayName: user.displayName } : {}),
+      };
+      if (Object.keys(patch).length) await ref.update(patch);
+    }
+  }
+
   /** Brings the data already on this PC along. A failure does not stop the sign-in. */
   async function move(owner: { uid: string; email?: string; displayName?: string }) {
     await moveLocalData(firestoreRest(config.web.projectId, idToken), { uid: owner.uid, email: owner.email!, displayName: owner.displayName ?? owner.email! })
@@ -91,7 +106,11 @@ export function teamMode(config: Firebase, db: LocalDatabase) {
     /** Picks up the sign-in from last time. */
     resume() {
       const session = kept();
-      if (session) void auth.getUser(session.uid).then(move).then(() => start(session.uid).sync()).then(shareFiles);
+      if (session) void auth.getUser(session.uid).then(async (user) => {
+        await move(user);
+        await start(session.uid).sync();
+        await showProfile(user);
+      }).then(shareFiles).catch((e: unknown) => console.error('Sync did not start', e));
     },
 
     async signIn(value: string, refreshToken: string) {
@@ -108,12 +127,13 @@ export function teamMode(config: Firebase, db: LocalDatabase) {
       const fields = { id: user.uid, displayName: user.displayName, email: user.email, photoURL: user.photoURL, updatedAt: Date.now() };
       if ((await profile.get()).exists) await profile.update({ displayName: fields.displayName, photoURL: fields.photoURL, updatedAt: fields.updatedAt });
       else await profile.set({ ...fields, createdAt: Date.now(), defaultWorkspaceId: null });
+      await showProfile(user);
       return { ...user, token: await auth.createToken(user.uid) };
     },
 
     /** Throws unless the token is the signed-in person's own. */
     async confirm(value: string) {
-      if ((await who(value)).uid !== kept()?.uid) throw new SignInError('That is a different account from the one signed in to vBot.');
+      if ((await who(value)).uid !== kept()?.uid) throw new SignInError('That is a different account from the one signed in to Brainiac.');
     },
 
     /** The invitee's own actions, answered from Firestore; null when this PC should handle the action itself. */

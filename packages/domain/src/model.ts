@@ -20,7 +20,7 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
   4: 'Low',
 };
 
-export const STATUS_CATEGORIES = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'] as const;
+export const STATUS_CATEGORIES = ['triage', 'backlog', 'unstarted', 'started', 'blocked', 'completed', 'canceled'] as const;
 /** The categories work can be moved into. `triage` only still exists on issues filed before Triage was removed. */
 export const ACTIVE_STATUS_CATEGORIES = STATUS_CATEGORIES.filter((c) => c !== 'triage');
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number];

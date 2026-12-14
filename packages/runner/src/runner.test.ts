@@ -1,4 +1,4 @@
-import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ describe('detectLimit', () => {
     const at = detectLimit('5-hour limit reached ∙ resets 3pm', new Date(2026, 0, 1, 10).getTime());
     expect(new Date(at!.resetAt!).getHours()).toBe(15);
     expect(detectLimit("You've hit your limit", 0)).toEqual({});
+    expect(detectLimit("You've hit your 5-hour limit · resets 1:10am (Asia/Kolkata)", 0)?.resetAt).toBeGreaterThan(0);
     expect(detectLimit('Error: ECONNRESET', 0)).toBeNull();
   });
 });
@@ -124,6 +125,25 @@ describe('runner cycle', () => {
     expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'failed', error: expect.stringContaining('no identity for stranger@example.com') }));
   });
 
+  it('clones again when an earlier clone was cut off, keeping the old folder', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'yg-clone-'));
+    try {
+      const repos = join(home, '.yg-runner', 'repos');
+      mkdirSync(join(repos, 'github.com-acme-web', '.git'), { recursive: true });
+      const api = fakeApi([claim()], { ...heartbeat(), device: { ...heartbeat().device, adapter: 'command' } });
+      const exec = fakeExec((_file, args) => {
+        if (args.includes('remote.origin.url')) return { code: 1 };
+        if (args[0] === 'clone') { mkdirSync(args[3]!, { recursive: true }); return { code: 0 }; }
+        return { code: 2, stderr: 'stop here' };
+      });
+      await new Runner({ api, exec, spawn: vi.fn() as never, config: config(), homeDir: home, env: {}, log: () => undefined, statePath: null }).tick();
+      expect(exec).toHaveBeenCalledWith('git', ['clone', '--', 'https://github.com/acme/web', join(repos, 'github.com-acme-web.partial')], expect.objectContaining({ timeoutMs: 3_600_000 }));
+      expect(readdirSync(repos).sort()).toEqual(['github.com-acme-web', expect.stringMatching(/^github\.com-acme-web\.broken-\d+$/)]);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it('reports adapter failures instead of crashing', async () => {
     const api = fakeApi([claim()]);
     const runner = makeRunner(api, fakeExec(() => ({ code: 2, stderr: 'project not found' })));
@@ -131,7 +151,7 @@ describe('runner cycle', () => {
     expect(api.report).toHaveBeenCalledWith('run1', expect.objectContaining({ status: 'failed', error: expect.stringContaining('project not found') }));
   });
 
-  it('finds the pull request in the workspace and stops tracking runs vBot ended', async () => {
+  it('finds the pull request in the workspace and stops tracking runs Brainiac ended', async () => {
     const api = fakeApi([claim()]);
     const exec = fakeExec((file, args) => {
       if (file === 'paradev' && args[1] === 'create') return { code: 0, stdout: '{"id":"w1"}' };
@@ -240,7 +260,29 @@ describe('runner cycle', () => {
     }
   });
 
-  it('keeps a finished run tracked when vBot cannot be reached, and reports it on the next check-in', async () => {
+  it('hands a run to the other agent once when the first is out of usage', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'yg-handover-'));
+    try {
+      mkdirSync(join(home, '.yg-runner', 'runs', 'a'), { recursive: true });
+      appendFileSync(join(home, '.yg-runner', 'runs', 'a', 'prompt.md'), 'Fix the login');
+      const api = fakeApi([]);
+      const spawn = vi.fn(async () => ({ pid: 9, exited: new Promise<number>(() => undefined) }));
+      const exec = fakeExec((file, args) => (file === 'where.exe' || file === '/usr/bin/env' ? { code: 0 } : args[0] === 'login' ? { code: 0, stdout: 'Logged in using ChatGPT' } : { code: 0 }));
+      const runner = new Runner({ api, exec, spawn: spawn as never, config: config(), homeDir: home, env: {}, log: () => undefined, statePath: null });
+      runner.tracked.set('a', {
+        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
+        worktree: home, logFile: join(home, 'agent.log'), sessionId: 's1', exitCode: 1, result: { ok: false, text: "You've hit your 5-hour limit · resets 1:10am" },
+      });
+      await runner.tick();
+      expect(spawn).toHaveBeenCalledWith('codex', expect.arrayContaining(['exec', '--output-last-message']), expect.objectContaining({ input: expect.stringContaining('Fix the login') }));
+      expect(runner.tracked.get('a')).toMatchObject({ agent: 'codex', handedOver: true, chat: false });
+      expect(api.report).not.toHaveBeenCalledWith('a', expect.objectContaining({ status: 'failed' }));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps a finished run tracked when Brainiac cannot be reached, and reports it on the next check-in', async () => {
     const api = fakeApi([]);
     api.report.mockRejectedValueOnce(new Error('offline'));
     const exec = fakeExec((file, args) => (file === 'gh' ? { code: 0, stdout: '[]' } : { code: 0, stdout: args.includes('rev-list') ? '1\n' : '' }));

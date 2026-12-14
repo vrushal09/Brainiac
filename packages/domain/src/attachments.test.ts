@@ -87,6 +87,15 @@ describe('attachment content detection', () => {
     expect(sniffAttachment(text(value), name)).toBeNull();
   });
 
+  it('accepts videos only when the extension and the container agree', () => {
+    const mp4 = new Uint8Array([0, 0, 0, 24, ...text('ftypmp42'), 0, 0, 0, 0]);
+    expect(sniffAttachment(mp4, 'ref.mp4')).toBe('video/mp4');
+    expect(sniffAttachment(mp4, 'ref.MOV')).toBe('video/quicktime');
+    expect(sniffAttachment(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0]), 'ref.webm')).toBe('video/webm');
+    expect(sniffAttachment(mp4, 'photo.heic')).toBeNull();
+    expect(sniffAttachment(new Uint8Array([0, 1, 2, 3, 0, 0, 0, 0]), 'ref.mp4')).toBeNull();
+  });
+
   it('rejects invalid UTF-8', () => {
     expect(sniffAttachment(Uint8Array.of(0xc3, 0x28), 'text.txt')).toBeNull();
   });

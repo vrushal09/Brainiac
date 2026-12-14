@@ -27,6 +27,10 @@ const ViewsPage = lazy(() => import('@/pages/Views').then((m) => ({ default: m.V
 const EverythingPage = lazy(() => import('@/pages/Everything').then((m) => ({ default: m.EverythingPage })));
 const AgentsPage = lazy(() => import('@/pages/Agents').then((m) => ({ default: m.AgentsPage })));
 const AutomationsPage = lazy(() => import('@/pages/Work').then((m) => ({ default: m.AutomationsPage })));
+const ProfilePage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.ProfilePage })));
+const ProfileIntegrationsPage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.ProfileIntegrationsPage })));
+const ProfileTokensPage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.ProfileTokensPage })));
+const InvitationsPage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.InvitationsPage })));
 const AiPage = lazy(() => import('@/pages/Ai').then((m) => ({ default: m.AiPage })));
 const ViewPage = lazy(() => import('@/pages/Views').then((m) => ({ default: m.ViewPage })));
 
@@ -56,6 +60,10 @@ function AppRoutes() {
         <Route element={<HomeShell />}>
           <Route path="/" element={<Onboarding />} />
           <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/integrations" element={<ProfileIntegrationsPage />} />
+          <Route path="/profile/tokens" element={<ProfileTokensPage />} />
+          <Route path="/invitations" element={<InvitationsPage />} />
         </Route>
         <Route path="/connect" element={<ConnectPage />} />
         <Route path="/:workspaceId" element={<WorkspaceRoute />}>
@@ -99,7 +107,7 @@ export function App() {
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     loadSession().then(setUser, (e: unknown) => {
-      const message = e instanceof Error ? e.message : 'Cannot reach the vBot server';
+      const message = e instanceof Error ? e.message : 'Cannot reach the Brainiac server';
       // With Google sign-in on, a refused sign-in belongs on the sign-in screen.
       if (googleSignIn) { setProblem(message); setUser(null); } else setError(message);
     });
@@ -107,7 +115,7 @@ export function App() {
   return (
     <>
       <Toaster position="bottom-right" toastOptions={{ className: '!bg-elevated !text-fg !border-border !text-sm', actionButtonStyle: { background: 'var(--yg-accent)', color: 'var(--yg-accent-fg)' }, descriptionClassName: '!text-fg-muted' }} />
-      {error ? <p role="alert" className="p-6 text-danger">{error}. Is the vBot server running?</p> : !authReady ? <Center /> : !user ? <SignInPage problem={problem} onSignedIn={setUser} /> : (
+      {error ? <p role="alert" className="p-6 text-danger">{error}. Is the Brainiac server running?</p> : !authReady ? <Center /> : !user ? <SignInPage problem={problem} onSignedIn={setUser} /> : (
         <BrowserRouter>
           <Suspense fallback={<Center />}>
             <AppRoutes />

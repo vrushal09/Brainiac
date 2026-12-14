@@ -21,7 +21,7 @@ export function ProjectRepos({ repos, checked, onToggle, disabled }: {
   if (!repos.length) {
     return (
       <p className="text-sm text-fg-muted">
-        No repositories connected yet. Connect one in <Link className="underline" to={`/${ws.workspace.id}/settings/integrations`}>Settings → Integrations</Link>.
+        No repositories connected yet. Connect one in <Link className="underline" to={`/${ws.workspace.id}/settings/integrations`}>Settings → Repositories</Link>.
       </p>
     );
   }

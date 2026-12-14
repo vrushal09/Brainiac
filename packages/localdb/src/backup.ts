@@ -1,7 +1,7 @@
 /**
  * Daily copies of the database in `backups/` beside it, so a change to the app or a damaged file cannot take
  * the only copy of what the user added. Uploaded files are copied to `backups/files` and never removed there.
- * To restore: close vBot, copy a backup over `yg.db`, and delete
+ * To restore: close Brainiac, copy a backup over `yg.db`, and delete
  * `yg.db-wal` and `yg.db-shm`.
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';

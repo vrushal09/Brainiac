@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "vBot device runner: connects a machine to vBot, claims agent runs and starts them through Paradev or a configured command.",
+  "description": "Brainiac device runner: connects a machine to Brainiac, claims agent runs and starts them through Paradev or a configured command.",
   "bin": {
     "yg-runner": "bin/yg-runner.js"
   },

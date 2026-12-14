@@ -90,7 +90,7 @@ export const onIssueWritten = onDocumentWritten(
     const issueRef = db.doc(`workspaces/${ws}/issues/${issueId}`);
     for (const e of entries.slice(0, 20)) {
       const ref = issueRef.collection('activity').doc();
-      batch.set(ref, { id: ref.id, issueId, actorId, via, ...(origin ? { actorName: origin.name, automationRunId: origin.runId } : via === 'agent' ? { actorName: 'vBot Agent' } : {}), ...e, createdAt: t });
+      batch.set(ref, { id: ref.id, issueId, actorId, via, ...(origin ? { actorName: origin.name, automationRunId: origin.runId } : via === 'agent' ? { actorName: 'Brainiac Agent' } : {}), ...e, createdAt: t });
     }
 
     // 2) Project counters
@@ -172,7 +172,7 @@ export const onCommentCreated = onDocumentCreated(
     const batch = db.batch();
     batch.create(marker, { at: t, expireAt: new Date(t + 7 * 86_400_000) });
     const actRef = issueRef.collection('activity').doc();
-    batch.set(actRef, { id: actRef.id, issueId, actorId: c.authorId, via: c.via ?? 'web', ...(origin ? { actorName: origin.name, automationRunId: origin.runId } : c.via === 'agent' ? { actorName: 'vBot Agent' } : {}), kind: 'commented', field: null, from: null, to: c.id, createdAt: t });
+    batch.set(actRef, { id: actRef.id, issueId, actorId: c.authorId, via: c.via ?? 'web', ...(origin ? { actorName: origin.name, automationRunId: origin.runId } : c.via === 'agent' ? { actorName: 'Brainiac Agent' } : {}), kind: 'commented', field: null, from: null, to: c.id, createdAt: t });
 
     // Mentions and subscribers are untrusted ids: only active members who can see this team.
     const mentionIds: string[] = Array.isArray(c.mentions) ? c.mentions.filter((m: unknown) => typeof m === 'string').slice(0, 50) : [];

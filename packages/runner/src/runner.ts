@@ -2,10 +2,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parsePreview, PREVIEW_REQUEST, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
+import { AGENT_LABEL, parsePreview, PREVIEW_REQUEST, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
 import { findAccounts } from './accounts.js';
 import type { HeartbeatResult, RunnerApi } from './api.js';
-import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent } from './adapters/command.js';
+import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent, startOtherAgent } from './adapters/command.js';
 import { paradevAdapter } from './adapters/paradev.js';
 import type { Adapter, TrackedRun } from './adapters/types.js';
 import { STATE_FILE, writePrivateJson, type RunnerConfig } from './config.js';
@@ -42,9 +42,11 @@ const tail = (text: string, max = 1500) => (text.length > max ? `…${text.slice
 export class Runner {
   readonly tracked = new Map<string, TrackedRun>();
   readonly sessions = new Map<string, TrackedRun>();
-  /** Turns that only prepare a preview: the run itself stays as it is in vBot. */
+  /** Turns that only prepare a preview: the run itself stays as it is in Brainiac. */
   readonly previewing = new Map<string, TrackedRun>();
   private preview: Preview | null = null;
+  private launching: string | null = null;
+  private cleanups: string[] = [];
   private agents: AgentKind[] | null = null;
   private projects: { at: number; list: LocalProject[] } | null = null;
   private accounts: { at: number; list: DeviceAccount[] } | null = null;
@@ -67,7 +69,7 @@ export class Runner {
       const saved = JSON.parse(await readFile(this.deps.statePath, 'utf8')) as { runs?: TrackedRun[]; sessions?: TrackedRun[] };
       for (const run of saved.sessions ?? []) this.sessions.set(run.runId, run);
       for (const run of saved.runs ?? []) this.tracked.set(run.runId, run);
-      // Worktrees left over from before (a preview open when vBot closed): that work is pushed.
+      // Worktrees left over from before (a preview open when Brainiac closed): that work is pushed.
       for (const run of this.sessions.values()) if (run.removeWorktree && !run.failed) await this.cleanUp(run);
       if (this.tracked.size) this.log(`Resumed tracking ${this.tracked.size} run(s)`);
     } catch { /* first start */ }
@@ -110,7 +112,7 @@ export class Runner {
     return this.agents;
   }
 
-  /** Paradev projects on this machine, so admins can map repositories in vBot (refreshed every 5 minutes). */
+  /** Paradev projects on this machine, so admins can map repositories in Brainiac (refreshed every 5 minutes). */
   private async localProjects(): Promise<LocalProject[]> {
     if (this.projects && this.now() - this.projects.at < 300_000) return this.projects.list;
     let list: LocalProject[] = [];
@@ -144,11 +146,18 @@ export class Runner {
       accounts: await this.signedInAccounts(),
       runAsEmails: Object.keys(this.deps.config.identities).filter((e) => e.includes('@')),
       allowAnyUser: this.deps.config.allowAnyUser,
-      activeRunIds: [...this.tracked.keys()],
+      activeRunIds: [...this.tracked.keys(), ...(this.launching ? [this.launching] : [])],
     };
   }
 
-  /** One cycle: check in, stop what vBot ended, watch running work, then claim new work while there is capacity. */
+  /** Checks in while a run is being started, so a long first clone doesn't lose its claim or show the device offline. */
+  private async keepClaim() {
+    const hb = await this.deps.api.heartbeat(await this.describe());
+    // Merged runs are only reported once: the next tick removes their worktrees.
+    this.cleanups.push(...(hb.cleanup ?? []));
+  }
+
+  /** One cycle: check in, stop what Brainiac ended, watch running work, then claim new work while there is capacity. */
   async tick() {
     const hb = await this.deps.api.heartbeat(await this.describe());
     this.lastHeartbeat = hb;
@@ -157,10 +166,10 @@ export class Runner {
       if (!run) continue;
       this.tracked.delete(stop.runId);
       this.log(stop.cancel
-        ? `${run.identifier}: canceled in vBot. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
-        : `${run.identifier}: ${stop.status} in vBot, no longer tracking`);
+        ? `${run.identifier}: canceled in Brainiac. The ${run.adapter === 'paradev' ? 'Paradev workspace' : 'worktree'} is left as is for inspection.`
+        : `${run.identifier}: ${stop.status} in Brainiac, no longer tracking`);
     }
-    for (const id of hb.cleanup ?? []) await this.mergedCleanup(id).catch((e: unknown) => this.log(`${id}: ${errorText(e)}`));
+    for (const id of [...this.cleanups.splice(0), ...(hb.cleanup ?? [])]) await this.mergedCleanup(id).catch((e: unknown) => this.log(`${id}: ${errorText(e)}`));
     for (const run of [...this.tracked.values()]) await this.watch(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const run of [...this.previewing.values()]) await this.watchPreview(run).catch((e: unknown) => this.log(`${run.identifier}: ${errorText(e)}`));
     for (const pick of hb.picks ?? []) await this.answerPick(pick).catch((e: unknown) => this.log(`repository question: ${errorText(e)}`));
@@ -188,18 +197,21 @@ export class Runner {
     return this.previewing.size > 0 || [...this.tracked.values()].some((r) => r.chat);
   }
 
-  /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in vBot. */
+  /** Hands a person's reply to the run's agent. While the agent is still busy, the reply waits in Brainiac. */
   private async reply(runId: string) {
     const current = this.tracked.get(runId);
     if (this.previewing.has(runId) || (current && !current.waiting)) return;
     const run = current ?? this.sessions.get(runId);
-    const { text, preview, retry } = await this.deps.api.input(runId);
+    const { text, preview, retry, options } = await this.deps.api.input(runId);
     if (!text) return;
     try {
       if (!run) throw new Error('This PC no longer has the run’s session. Start the agent again');
       await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
       if (preview && !current) return await this.askForPreview(run);
-      const child = await resumeAgent(run, text, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+      // A model or effort picked in the chat stays for the rest of the run; plan mode is for this reply only.
+      if (options?.model) run.model = options.model;
+      if (options?.effort) run.effort = options.effort;
+      const child = await resumeAgent(run, text, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir }, options?.plan);
       // A reviewed run is working again.
       if (!current) await this.deps.api.report(runId, { status: 'running' });
       const next: TrackedRun = { ...run, waiting: false, pid: child.pid };
@@ -295,6 +307,8 @@ export class Runner {
     const email = run.runAsEmail?.toLowerCase() ?? '';
     const identity = this.deps.config.identities[email] ?? null;
     this.log(`${run.identifier}: claimed (${adapterName}, for ${email || 'unknown developer'})`);
+    this.launching = run.id;
+    const beat = setInterval(() => void this.keepClaim().catch((e: unknown) => this.log(`check-in: ${errorText(e)}`)), 60_000);
     try {
       if (!identity && !this.deps.config.allowAnyUser && !run.own) throw new Error(`This device has no identity for ${email || 'this developer'} (identities in ~/.yg-runner/config.json)`);
       const path = await this.deps.checkoutPath?.(claim.repo.repoUrl);
@@ -307,7 +321,8 @@ export class Runner {
         ...(started.worktree ? { worktree: started.worktree } : {}), ...(started.repoDir ? { repoDir: started.repoDir } : {}),
         removeWorktree: true, ...(started.pid ? { pid: started.pid } : {}),
         ...(started.logFile ? { logFile: started.logFile } : {}), ...(run.followUp === 'rebase' ? { rebase: true } : {}),
-        ...(started.chat ? { chat: true, agent: run.agent, model: run.model, effort: run.effort } : {}),
+        agent: run.agent,
+        ...(started.chat ? { chat: true, model: run.model, effort: run.effort } : {}),
       };
       this.tracked.set(run.id, tracked);
       started.exited?.then((code) => { tracked.exitCode = code; });
@@ -321,6 +336,9 @@ export class Runner {
       this.tracked.delete(run.id);
       this.log(`${run.identifier}: could not start: ${errorText(e)}`);
       await this.deps.api.report(run.id, { status: 'failed', error: tail(errorText(e), 1900) }).catch((r: unknown) => this.log(`report failed: ${errorText(r)}`));
+    } finally {
+      clearInterval(beat);
+      this.launching = null;
     }
   }
 
@@ -349,7 +367,7 @@ export class Runner {
     // The agent stopped (app restarted, no internet, a crash): carry on in the same session instead of giving up.
     if (run.exitCode !== undefined && run.exitCode !== 0 && await this.tryResume(run)) return;
     if (run.exitCode !== undefined) {
-      const log = run.chat ? run.result?.text.trim() ?? '' : run.logFile ? (await readFile(run.logFile, 'utf8').catch(() => '')).trim() : '';
+      const log = run.chat ? run.result?.text.trim() ?? '' : await this.plainLog(run);
       let why = run.exitCode === -1 ? 'The agent process stopped while the runner was not watching' : run.exitCode === 0 ? '' : `The agent exited with code ${run.exitCode}`;
       const gaveUp = run.chat && !why ? run.result?.text.split('\n').map((l) => l.replace(/^[\s*_#>]+/, '')).find((l) => l.startsWith(FAILED_PREFIX)) : undefined;
       if (gaveUp) why = `The agent could not do the task: ${gaveUp.slice(FAILED_PREFIX.length).replace(/^[\s*_]+|[\s*_.]+$/g, '')}`;
@@ -365,9 +383,10 @@ export class Runner {
           why = errorText(e);
         }
       }
-      // Report first: if vBot can't be reached the run stays tracked and is reported on the next check-in.
+      // Report first: if Brainiac can't be reached the run stays tracked and is reported on the next check-in.
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
       else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
+      if (run.handedOver && !run.chat && log) await this.deps.api.messages(run.runId, { messages: [{ role: 'agent', text: tail(log, 4000) }] }).catch(() => undefined);
       this.tracked.delete(run.runId);
       // A failed run's session is kept too, so its chat can carry on.
       if (run.chat) this.keepSession(run);
@@ -388,11 +407,63 @@ export class Runner {
     return true;
   }
 
+  /** What a run without a chat printed: the agent's last message when it wrote one to a file, else its log. */
+  private async plainLog(run: TrackedRun) {
+    const read = async (file?: string) => (file ? (await readFile(file, 'utf8').catch(() => '')).trim() : '');
+    return (await read(run.lastMessageFile)) || read(run.logFile);
+  }
+
+  /** The other agent CLI, when this PC has it signed in. */
+  private async otherAgent(agent: AgentKind): Promise<AgentKind | null> {
+    const other = agent === 'claude' ? 'codex' : 'claude';
+    return (await this.signedInAccounts()).some((a) => a.agent === other) ? other : null;
+  }
+
+  /** Carries the task on with `agent` in the same folder, when the first one is out of usage. */
+  private async handOver(run: TrackedRun, agent: AgentKind, note: string): Promise<boolean> {
+    try {
+      await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
+      const started = await startOtherAgent(run, agent, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+      Object.assign(run, { agent, handedOver: true, pid: started.child.pid, logFile: started.logFile, logOffset: 0, chat: started.chat, model: null, effort: null });
+      if (started.lastMessageFile) run.lastMessageFile = started.lastMessageFile;
+      else delete run.lastMessageFile;
+      delete run.sessionId;
+      delete run.exitCode;
+      delete run.result;
+      delete run.retryAt;
+      delete run.limited;
+      void started.child.exited.then((code) => { run.exitCode = code; });
+      this.log(`${run.identifier}: ${note}`);
+      await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: note }] }).catch(() => undefined);
+      return true;
+    } catch (e) {
+      this.log(`${run.identifier}: could not hand over to ${AGENT_LABEL[agent]} (${errorText(e)})`);
+      return false;
+    }
+  }
+
   /** Starts a stopped agent's session again. True when the run is handled (resumed, or waiting for the next try). */
   private async tryResume(run: TrackedRun): Promise<boolean> {
-    if (!run.chat || !run.sessionId || !run.worktree || (!run.repoDir && !existsSync(run.worktree))) return false;
+    if (!run.worktree || (!run.repoDir && !existsSync(run.worktree))) return false;
     if (run.retryAt !== undefined && this.now() < run.retryAt) return true;
-    const limit = detectLimit(run.result?.text ?? '', this.now());
+    const output = run.chat ? run.result?.text ?? '' : tail(await this.plainLog(run), 2000);
+    const limit = detectLimit(output, this.now());
+    // Out of usage: the other agent takes over, once, so two limited agents don't pass it back and forth.
+    if (limit && !run.handedOver) {
+      const current = run.agent ?? 'claude';
+      const other = await this.otherAgent(current);
+      if (other && await this.handOver(run, other, `${AGENT_LABEL[current]} hit its usage limit. ${AGENT_LABEL[other]} is continuing in the same folder.`)) return true;
+    }
+    // Codex has no session to resume: after a hand-over it waits, then starts again in the folder.
+    if (limit && !run.chat && run.handedOver) {
+      if (!run.limited) {
+        run.limited = true;
+        run.retryAt = Math.max(this.now() + 60_000, Math.min(limit.resetAt ?? Infinity, this.now() + LIMIT_RECHECK));
+        return true;
+      }
+      return this.handOver(run, run.agent ?? 'codex', 'The agent limit may be lifted. Continuing where it left off.');
+    }
+    if (!run.chat || !run.sessionId) return false;
     if (limit) {
       // A usage limit is not a failure: wait for the reset (checking again at least every 10 minutes, since the
       // person may have signed in with another account or provider) and continue the same session.
@@ -400,7 +471,7 @@ export class Runner {
         run.limited = true;
         run.retryAt = Math.max(this.now() + 60_000, Math.min(limit.resetAt ?? Infinity, this.now() + LIMIT_RECHECK));
         this.log(`${run.identifier}: agent limit reached, waiting`);
-        await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: `The agent hit its usage limit${limit.resetAt ? ` (resets ${new Date(limit.resetAt).toLocaleString()})` : ''}. vBot will continue this work automatically once it resets or you sign in with another account.` }] }).catch(() => undefined);
+        await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: `The agent hit its usage limit${limit.resetAt ? ` (resets ${new Date(limit.resetAt).toLocaleString()})` : ''}. Brainiac will continue this work automatically once it resets or you sign in with another account.` }] }).catch(() => undefined);
         return true;
       }
       // Time to look again. If the limit is still on, the continued session stops at once and waits again.

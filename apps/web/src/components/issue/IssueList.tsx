@@ -46,8 +46,8 @@ export function useGroups(issues: Issue[], groupBy: GroupBy, order: IssueOrder, 
         : [...ws.statuses].sort((a, b) => CATEGORY_ORDER[a.category] - CATEGORY_ORDER[b.category] || a.position - b.position);
       if (!teamId) {
         // Cross-team: group by status category.
-        const cats = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled'] as const;
-        const names = { triage: 'Triage', backlog: 'Backlog', unstarted: 'Todo', started: 'In Progress', completed: 'Done', canceled: 'Canceled' };
+        const cats = ['triage', 'backlog', 'unstarted', 'started', 'blocked', 'completed', 'canceled'] as const;
+        const names = { triage: 'Triage', backlog: 'Backlog', unstarted: 'Todo', started: 'In Progress', blocked: 'Blocked', completed: 'Done', canceled: 'Canceled' };
         return cats
           .map((c) => {
             const s = statuses.find((x) => x.category === c);
@@ -145,7 +145,7 @@ export function IssueList({ groups, onCreate }: { groups: Group[]; onCreate?: (d
   const openIssue = useCallback((identifier: string) => navigate(`/${wsId}/issue/${identifier}`), [navigate, wsId]);
 
   return (
-    <div ref={parentRef} className="relative h-full overflow-y-auto">
+    <div ref={parentRef} className="relative h-full overflow-y-auto overscroll-contain">
       <div role="grid" aria-label="Issues" aria-rowcount={issueRows.length} style={{ height: virt.getTotalSize(), position: 'relative' }}>
         {virt.getVirtualItems().map((v) => {
           const row = rows[v.index]!;

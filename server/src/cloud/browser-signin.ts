@@ -34,7 +34,7 @@ export function browserSignIn(config: NonNullable<CloudConfig['firebase']>, port
     /** What the hosted page posted. Returns a problem to show in the browser, or null. */
     async finish(body: { state?: unknown; idToken?: unknown; githubToken?: unknown; refreshToken?: unknown }): Promise<string | null> {
       const entry = live(String(body.state));
-      if (!entry || entry.result) return 'This sign-in link has expired. Start again from the vBot app.';
+      if (!entry || entry.result) return 'This sign-in link has expired. Start again from the Brainiac app.';
       try {
         // Google signs a person in; GitHub only adds to whoever is signed in already.
         const idToken = String(body.idToken);

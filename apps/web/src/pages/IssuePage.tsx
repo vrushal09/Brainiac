@@ -27,7 +27,11 @@ import { RecordRecent } from '@/data/recents';
 import { IssueAgentPanel } from '@/components/agents/IssueAgentPanel';
 import { OwnAiBadge } from '@/components/agents/AiBadge';
 import { RunChat } from '@/components/agents/RunChat';
+import { RepoGate } from '@/components/agents/RepoGate';
 import { useIssueRuns } from '@/data/agents';
+
+/** History written before the app was renamed stores the old name. */
+const currentName = (stored?: string) => stored?.replace(/^vBot\b/, 'Brainiac');
 
 export function useIssueByIdentifier(identifier: string | undefined) {
   const ws = useWorkspace();
@@ -67,7 +71,7 @@ export function IssuePanel({ identifier, backTo }: { identifier: string; backTo:
   );
   return (
     <aside data-panel aria-label="Issue details" className={cn('yg-slide absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-border bg-bg shadow-pop', !wide && 'md:w-[min(760px,75%)]')}>
-      {issue ? <IssueDetail key={issue.id} issue={issue} controls={controls} /> : (
+      {issue ? <RepoGate teamId={issue.teamId}><IssueDetail key={issue.id} issue={issue} controls={controls} /></RepoGate> : (
         <>
           <header className="flex h-11 shrink-0 items-center gap-1 px-3">{controls}</header>
           {loading
@@ -369,7 +373,7 @@ function ActivityFeed({ issue }: { issue: Issue }) {
             return (
               <li key={`a${a.id}`} className="flex items-center gap-2 pl-1 text-sm text-fg-muted">
                 <Avatar id={a.actorId} name={who?.displayName ?? '?'} photoURL={who?.photoURL} size={16} />
-                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? (a as { actorName?: string }).actorName ?? (a.via === 'agent' ? 'vBot Agent' : 'Automation') : 'Someone')}</b>{' '}
+                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? currentName((a as { actorName?: string }).actorName) ?? (a.via === 'agent' ? 'Brainiac Agent' : 'Automation') : 'Someone')}</b>{' '}
                   {a.kind === 'created' ? 'created the issue' : a.kind === 'archived' ? 'archived the issue' : a.kind === 'restored' ? 'restored the issue' : describe(a.field, a.to)}
                   {a.via !== 'web' && a.via !== 'system' && <span className="ml-1 rounded bg-hover px-1 text-xs">via {a.via}</span>}
                 </span>
@@ -385,7 +389,7 @@ function ActivityFeed({ issue }: { issue: Issue }) {
             <li key={`c${c.id}`} className="rounded-lg border border-border bg-elevated p-3">
               <div className="mb-1 flex items-center gap-2 text-sm">
                 <Avatar id={c.authorId} name={who?.displayName ?? '?'} photoURL={who?.photoURL} size={18} />
-                <span className="font-medium">{who?.displayName ?? c.authorName ?? (automated ? 'vBot Automation' : 'Former member')}</span>
+                <span className="font-medium">{who?.displayName ?? (automated ? currentName(c.authorName) : c.authorName) ?? (automated ? 'Brainiac Automation' : 'Former member')}</span>
                 {automated && <span className="rounded bg-hover px-1 text-xs text-fg-muted">automation</span>}
                 {agent && <span className="rounded bg-hover px-1 text-xs text-fg-muted">agent</span>}
                 <span className="text-fg-subtle">{timeAgo(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>

@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router';
 import { collection, doc, limit, orderBy, query, setDoc, updateDoc, deleteDoc, where } from '@yg/localdb/client';
-import { ArrowDownUp, Cable, CircleUser, Copy, GitBranch, KeyRound, ScrollText, SlidersHorizontal, Tags, TextCursorInput, Trash2, Users, UsersRound, Webhook, type LucideIcon } from 'lucide-react';
+import { CircleDot, CircleUser, GitBranch, ScrollText, Tags, Trash2, Users, UsersRound, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { canAssignRole, ROLE_LABEL, TOKEN_SCOPES, type ApiToken, type Role, type Team, type TokenScope, type AuditLog } from '@yg/domain';
+import { canAssignRole, ROLE_LABEL, type Role, type Team, type AuditLog } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useLiveQuery } from '@/hooks/useLive';
 import { api, errorMessage } from '@/lib/api';
-import { auth, db, googleSignIn } from '@/lib/local';
-import { cn, timeAgo } from '@/lib/utils';
-import { useSession, type Density, type Theme } from '@/stores/session';
+import { db, googleSignIn } from '@/lib/local';
+import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -18,10 +17,8 @@ import { Picker } from '@/components/ui/Picker';
 import { LabelDot } from '@/components/ui/icons';
 import { WorkspaceLogo } from '@/components/ui/WorkspaceLogo';
 import { toLogoDataUrl } from '@/lib/logo';
-import { DataSettings } from './SettingsData';
-import { WebhookSettings } from './SettingsWebhooks';
-import { IntegrationSettings } from './SettingsIntegrations';
-import { FieldSettings, WorkflowSettings } from './SettingsWorkflow';
+import { RepositorySettings } from './SettingsRepositories';
+import { StatusSettings } from './SettingsStatus';
 
 export function SettingsPage() {
   const ws = useWorkspace();
@@ -35,41 +32,33 @@ export function SettingsPage() {
   return (
     <div className="flex h-full">
       <nav className="w-52 shrink-0 space-y-0.5 border-r border-border p-3" aria-label="Settings">
-        <p className={heading}>Account</p>
-        {item('account', 'Preferences', SlidersHorizontal)}
-        {item('tokens', 'API tokens', KeyRound)}
-        <p className={cn(heading, 'mt-4 border-t border-border pt-4')}>Workspace</p>
+        <p className={heading}>Workspace</p>
         {item('general', 'General', CircleUser)}
         {item('members', 'Members', Users)}
         {item('teams', 'Projects', UsersRound)}
         {item('labels', 'Labels', Tags)}
-        {ws.can('workflows.manage') && item('workflow', 'Workflow', GitBranch)}
-        {ws.can('workflows.manage') && item('fields', 'Custom fields', TextCursorInput)}
-        {ws.can('issues.create') && item('data', 'Import & export', ArrowDownUp)}
-        {ws.can('integrations.manage') && item('integrations', 'Integrations', Cable)}
-        {ws.can('webhooks.manage') && item('webhooks', 'Webhooks', Webhook)}
+        {ws.can('workflows.manage') && item('status', 'Status', CircleDot)}
+        {item('integrations', 'Repositories', GitBranch)}
         {ws.can('audit.read') && item('audit', 'Audit log', ScrollText)}
       </nav>
       <div className="min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-8 py-8">
           <Routes>
-            <Route index element={<Navigate to="account" replace />} />
-            <Route path="account" element={<Account />} />
-            <Route path="tokens" element={<Tokens />} />
+            <Route index element={<Navigate to="general" replace />} />
             <Route path="general" element={<General />} />
             <Route path="members" element={<Members />} />
             <Route path="teams" element={<Teams />} />
             <Route path="labels" element={<Labels />} />
+            <Route path="status" element={<StatusSettings />} />
+            <Route path="integrations" element={<RepositorySettings />} />
             <Route path="audit" element={<Audit />} />
-            <Route path="data" element={<DataSettings />} />
-            <Route path="webhooks" element={<WebhookSettings />} />
-            <Route path="integrations" element={<IntegrationSettings />} />
-            <Route path="workflow" element={<WorkflowSettings />} />
-            <Route path="fields" element={<FieldSettings />} />
+            {/* Personal settings live on the profile. */}
+            <Route path="account" element={<Navigate to="/profile" replace />} />
+            <Route path="tokens" element={<Navigate to="/profile/tokens" replace />} />
+            <Route path="workflow" element={<Navigate to={`${base}/status`} replace />} />
             <Route path="automations" element={<Navigate to={`/${ws.workspace.id}/automations`} replace />} />
-            {/* Device settings are turned off; SettingsAgents.tsx is kept to turn them back on. */}
-            <Route path="devices" element={<Navigate to={`${base}/integrations`} replace />} />
-            <Route path="agents" element={<Navigate to={`${base}/integrations`} replace />} />
+            {/* Custom fields, import & export, webhooks and device settings are turned off; their pages are kept to turn them back on. */}
+            <Route path="*" element={<Navigate to={`${base}/general`} replace />} />
           </Routes>
         </div>
       </div>
@@ -81,31 +70,6 @@ const H = ({ children, sub }: { children: React.ReactNode; sub?: string }) => (
   <div className="mb-6"><h1 className="text-xl font-semibold">{children}</h1>{sub && <p className="mt-1 text-sm text-fg-muted">{sub}</p>}</div>
 );
 const Card = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={cn('rounded-lg border border-border bg-elevated', className)}>{children}</div>;
-
-function Account() {
-  const { theme, setTheme, density, setDensity } = useSession();
-  const user = useSession((s) => s.user);
-  const seg = (active: boolean) => cn('rounded px-3 py-1 text-sm', active ? 'bg-active text-fg' : 'text-fg-muted hover:text-fg');
-  return (
-    <>
-      <H sub="Personal preferences apply to this browser.">Preferences</H>
-      <Card className="divide-y divide-border">
-        <div className="flex items-center gap-3 p-4">
-          {user && <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={36} />}
-          <div><p className="font-medium">{user?.displayName}</p><p className="text-sm text-fg-muted">{user?.email}</p></div>
-        </div>
-        <div className="flex items-center justify-between p-4">
-          <span>Theme</span>
-          <div className="flex rounded-md border border-border p-0.5">{(['light', 'dark', 'system'] as Theme[]).map((t) => <button key={t} onClick={() => setTheme(t)} className={seg(theme === t)}>{t}</button>)}</div>
-        </div>
-        <div className="flex items-center justify-between p-4">
-          <span>Density</span>
-          <div className="flex rounded-md border border-border p-0.5">{(['compact', 'comfortable'] as Density[]).map((d) => <button key={d} onClick={() => setDensity(d)} className={seg(density === d)}>{d}</button>)}</div>
-        </div>
-      </Card>
-    </>
-  );
-}
 
 function General() {
   const ws = useWorkspace();
@@ -199,8 +163,7 @@ function DeleteWorkspace() {
       <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)} title={`Delete ${w.name}?`}>
         <form className="space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); if (typed.trim() === w.slug) void run(); }}>
           <p className="text-sm text-fg-muted">
-            Everything in this workspace is deleted for everyone, permanently. If you may need the data later, download a backup first from{' '}
-            <NavLink className="text-accent underline" to={`/${w.id}/settings/data`} onClick={() => setOpen(false)}>Import & export</NavLink>.
+            Everything in this workspace is deleted for everyone, permanently.
           </p>
           <Field label={`Type ${w.slug} to confirm`}>
             <input autoFocus className={inputCls} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Workspace URL key" autoComplete="off" />
@@ -257,7 +220,7 @@ function Invites() {
     try {
       const r = await api.createInvite({ workspaceId: ws.workspace.id, email: email.trim().toLowerCase(), role });
       if (r.emailed) toast.success('Invitation emailed');
-      else toast.warning('Invitation saved, but the email was not sent. Ask them to sign in to vBot with that address.');
+      else toast.warning('Invitation saved, but the email was not sent. Ask them to sign in to Brainiac with that address.');
       setEmail('');
     } catch (e) {
       toast.error(errorMessage(e));
@@ -301,7 +264,7 @@ function Teams() {
   };
   return (
     <>
-      <H sub="Projects hold issues and workflows. Issue IDs use the project key.">Projects</H>
+      <H sub="Projects hold issues. Issue IDs use the project key.">Projects</H>
       {ws.can('teams.create') && (
         <Card className="mb-6 p-4">
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void create(); }}>
@@ -423,107 +386,6 @@ function Labels() {
   );
 }
 
-function Tokens() {
-  const ws = useWorkspace();
-  const uid = auth.currentUser!.uid;
-  const { data } = useLiveQuery<ApiToken>(
-    query(collection(db, `workspaces/${ws.workspace.id}/apiTokens`), where('userId', '==', uid), limit(100)),
-    (id, d) => ({ ...(d as unknown as ApiToken), id }),
-    [ws.workspace.id, uid],
-  );
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [scopes, setScopes] = useState<TokenScope[]>(['read']);
-  const [days, setDays] = useState<number | null>(90);
-  const [secret, setSecret] = useState<string | null>(null);
-  const create = async () => {
-    try {
-      const r = await api.createApiToken({ workspaceId: ws.workspace.id, name: name.trim(), scopes, expiresInDays: days });
-      setSecret(r.token);
-      setName('');
-    } catch (e) { toast.error(errorMessage(e)); }
-  };
-  const active = data.filter((t) => !t.revokedAt).sort((a, b) => b.createdAt - a.createdAt);
-  return (
-    <>
-      <H sub="Personal tokens for the vBot REST API and MCP server. Tokens act as you, limited to this workspace and the chosen scopes.">API tokens</H>
-      {ws.can('tokens.create') && <Button variant="primary" className="mb-4" onClick={() => { setSecret(null); setOpen(true); }}><KeyRound size={14} />New token</Button>}
-      <Card className="divide-y divide-border">
-        {active.length === 0 && <p className="p-4 text-sm text-fg-subtle">No active tokens.</p>}
-        {active.map((t) => (
-          <div key={t.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-            <div className="min-w-0 flex-1"><p className="font-medium">{t.name}</p><p className="font-mono text-xs text-fg-subtle">{t.prefix}… · {t.scopes.join(', ')}</p></div>
-            <span className="text-fg-subtle">{t.lastUsedAt ? `used ${timeAgo(t.lastUsedAt)}` : 'never used'}</span>
-            <span className="text-fg-subtle">{t.expiresAt ? (t.expiresAt < Date.now() ? 'expired' : `expires ${timeAgo(t.expiresAt)}`) : 'no expiry'}</span>
-            <Button size="sm" variant="ghost" onClick={() => confirm('Revoke this token? Clients using it stop working immediately.') && api.revokeApiToken({ workspaceId: ws.workspace.id, tokenId: t.id }).catch((e) => toast.error(errorMessage(e)))}>Revoke</Button>
-          </div>
-        ))}
-      </Card>
-      <Dialog open={open} onOpenChange={setOpen} title={secret ? 'Copy your token' : 'New API token'}>
-        {secret ? (
-          <div className="space-y-3 p-4">
-            <p className="text-sm text-fg-muted">This is the only time the token is shown. Store it in a secret manager.</p>
-            <div className="flex gap-2"><code className="flex-1 break-all rounded-md bg-bg-subtle p-2 font-mono text-xs">{secret}</code>
-              <Button size="icon" onClick={() => navigator.clipboard.writeText(secret).then(() => toast.success('Copied'))} aria-label="Copy token"><Copy size={14} /></Button></div>
-            <div className="flex justify-end"><Button variant="primary" onClick={() => { setSecret(null); setOpen(false); }}>Done</Button></div>
-          </div>
-        ) : (
-          <form className="space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-            <Field label="Name"><input required maxLength={80} className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Claude Code on laptop" /></Field>
-            <fieldset><legend className="mb-1 text-sm font-medium text-fg-muted">Scopes</legend>
-              <div className="grid grid-cols-2 gap-1">
-                {TOKEN_SCOPES.filter((s) => s !== 'admin' || ws.isAdmin).map((s) => (
-                  <label key={s} className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[var(--yg-accent)]" checked={scopes.includes(s)} onChange={(e) => setScopes((c) => (e.target.checked ? [...c, s] : c.filter((x) => x !== s)))} />{s}</label>
-                ))}
-              </div>
-            </fieldset>
-            <Field label="Expiration">
-              <select className={inputCls} value={days ?? 0} onChange={(e) => setDays(Number(e.target.value) || null)}>
-                <option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>1 year</option><option value={0}>No expiration</option>
-              </select>
-            </Field>
-            <div className="flex justify-end"><Button type="submit" variant="primary" disabled={!name.trim() || !scopes.length}>Create token</Button></div>
-          </form>
-        )}
-      </Dialog>
-      <ConnectedApps />
-    </>
-  );
-}
-
-/** OAuth connections made from MCP clients (functions/src/oauth/server.ts). */
-function ConnectedApps() {
-  const ws = useWorkspace();
-  type Grant = Awaited<ReturnType<typeof api.listOAuthGrants>>[number];
-  const [grants, setGrants] = useState<Grant[] | null>(null);
-  const load = useCallback(() => api.listOAuthGrants({ workspaceId: ws.workspace.id }).then(setGrants, (e: unknown) => toast.error(errorMessage(e))), [ws.workspace.id]);
-  useEffect(() => { void load(); }, [load]);
-  const revoke = async (g: Grant) => {
-    if (!confirm(`Disconnect ${g.clientName}? It loses access immediately.`)) return;
-    try { await api.revokeOAuthGrant({ workspaceId: ws.workspace.id, grantId: g.id }); toast.success('Disconnected'); } catch (e) { toast.error(errorMessage(e)); }
-    void load();
-  };
-  return (
-    <section className="mt-8" aria-labelledby="connected-apps">
-      <h2 id="connected-apps" className="mb-1 font-medium">Connected apps</h2>
-      <p className="mb-3 text-sm text-fg-muted">MCP clients you allowed with “Connect to vBot”. They act as you in this workspace with the listed scopes.</p>
-      {grants === null ? <p className="text-sm text-fg-muted">Loading…</p> : grants.length === 0 ? <p className="text-sm text-fg-muted">No connected apps.</p> : (
-        <Card className="divide-y divide-border">
-          {grants.map((g) => (
-            <div key={g.id} className="flex items-center gap-3 px-4 py-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{g.clientName} <span className="text-xs font-normal text-fg-subtle">{g.clientHost}</span></p>
-                <p className="truncate text-xs text-fg-muted">{g.readOnly ? 'read-only · ' : ''}{g.scopes.join(', ')} · connected {timeAgo(g.createdAt)}{g.lastUsedAt ? ` · used ${timeAgo(g.lastUsedAt)}` : ''}</p>
-              </div>
-              <Button size="sm" variant="ghost" onClick={() => void revoke(g)}>Disconnect</Button>
-            </div>
-          ))}
-        </Card>
-      )}
-    </section>
-  );
-}
-
 function Audit() {
   const ws = useWorkspace();
   const { data } = useLiveQuery<AuditLog>(
@@ -534,17 +396,23 @@ function Audit() {
   return (
     <>
       <H sub="Security-relevant actions in this workspace (last 200).">Audit log</H>
-      <Card className="divide-y divide-border text-sm">
-        {data.map((a) => (
-          <div key={a.id} className="flex gap-3 px-4 py-2">
-            <span className="w-28 shrink-0 text-fg-subtle">{timeAgo(a.createdAt)}</span>
-            <span className="w-32 shrink-0 truncate">{ws.memberById.get(a.actorId)?.displayName ?? a.actorId}</span>
-            <span className="font-mono text-xs">{a.action}</span>
-            <span className="truncate text-fg-muted">{a.targetType}:{a.targetId}</span>
-            <span className="ml-auto text-xs text-fg-subtle">{a.via}</span>
-          </div>
-        ))}
-      </Card>
+      <div role="log" aria-label="Audit log" className="overflow-x-auto rounded-lg border border-border bg-bg-subtle p-3 font-mono text-xs leading-6">
+        {data.length === 0 && <p className="text-fg-subtle">Nothing logged yet.</p>}
+        {data.map((a) => {
+          const who = ws.memberById.get(a.actorId);
+          const name = who?.displayName ?? a.actorId;
+          return (
+            <p key={a.id} className="flex items-center gap-2 whitespace-nowrap hover:bg-hover">
+              <time className="text-fg-subtle" dateTime={new Date(a.createdAt).toISOString()}>[{new Date(a.createdAt).toLocaleString('sv-SE')}]</time>
+              <Avatar id={a.actorId} name={name} photoURL={who?.photoURL} size={14} />
+              <span>{name}</span>
+              <span className="text-accent">{a.action}</span>
+              <span className="text-fg-muted">{a.targetType}:{a.targetId}</span>
+              <span className="text-fg-subtle">via {a.via}</span>
+            </p>
+          );
+        })}
+      </div>
     </>
   );
 }

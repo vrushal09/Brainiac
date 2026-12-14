@@ -98,7 +98,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     await expect(act(member, { action: 'createRepo', workspaceId: ws, repo: { name: 'x', repoUrl: 'https://github.com/a/b' } })).rejects.toThrow(/agents.manage/);
     const { token: pat } = await createApiToken(owner, { workspaceId: ws, name: 'admin', scopes: ['admin'], expiresInDays: null });
     await expect(agentAction({ ...owner, token: { id: 't', workspaceId: ws, scopes: ['admin'], membershipGeneration: 0 } }, { action: 'createDevice', workspaceId: ws, device: { name: 'x' } }))
-      .rejects.toThrow(/signed-in vBot session/);
+      .rejects.toThrow(/signed-in Brainiac session/);
     expect(pat).toMatch(/^ygp_/);
   });
 
@@ -226,7 +226,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     expect((await runsCol(ws).doc(run.id).get()).data()).toMatchObject({ status: 'failed', error: expect.stringContaining('did not start') });
   });
 
-  it('moves a task the agent could not do to the Backlog, and takes it back on a reply', async () => {
+  it('moves a task the agent could not do to Blocked, and takes it back on a reply', async () => {
     const { ws, repoId, issue, token, status, root } = await setup();
     await heartbeat(token);
     await act(member, { action: 'saveBrief', workspaceId: ws, issueId: issue.id, brief: readyBrief(repoId) });
@@ -237,12 +237,18 @@ describe('agent runs', { timeout: 30_000 }, () => {
     const taskRef = root.collection('issues').doc(issue.id);
     await taskRef.update({ statusId: status('In Progress'), statusCategory: 'started' });
     await runner(token, `runs/${run.id}/report`, { status: 'failed', error: 'No access to the API' });
-    expect((await taskRef.get()).data()).toMatchObject({ statusId: status('Backlog'), statusCategory: 'backlog' });
+    expect((await taskRef.get()).data()).toMatchObject({ statusId: status('Blocked'), statusCategory: 'blocked' });
 
     await act(member, { action: 'sendMessage', workspaceId: ws, runId: run.id, text: 'Use the mock' });
     expect((await runsCol(ws).doc(run.id).get()).data()).toMatchObject({ status: 'running', error: null });
     expect((await taskRef.get()).get('statusCategory')).toBe('started');
     expect((await runner(token, `runs/${run.id}/input`)).body.data).toEqual({ text: 'Use the mock', retry: true });
+
+    // A question leaves it Blocked until someone answers.
+    await runner(token, `runs/${run.id}/messages`, { messages: [], waiting: true });
+    expect((await taskRef.get()).data()).toMatchObject({ statusId: status('Blocked'), statusCategory: 'blocked' });
+    await act(member, { action: 'sendMessage', workspaceId: ws, runId: run.id, text: 'Go on' });
+    expect((await taskRef.get()).get('statusCategory')).toBe('started');
   });
 
   it('starts an agent from an automation, skipping issues without a brief', async () => {

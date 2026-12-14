@@ -22,7 +22,7 @@ interface Run { id: string; at: number; issueId: string; actions: AutomationActi
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const PRIORITIES: Priority[] = [1, 2, 3, 4, 0];
 const CATEGORY_LABEL: Record<StatusCategory, string> = {
-  triage: 'Triage', backlog: 'Backlog', unstarted: 'Unstarted', started: 'Started', completed: 'Completed', canceled: 'Canceled',
+  triage: 'Triage', backlog: 'Backlog', unstarted: 'Unstarted', started: 'Started', blocked: 'Blocked', completed: 'Completed', canceled: 'Canceled',
 };
 const TRIGGERS: { value: AutomationTrigger['type']; label: string }[] = [
   { value: 'issue.created', label: 'Issue is created' },
@@ -383,7 +383,7 @@ function ActionValue({ a, index, statuses, webhooks, onChange }: {
     case 'assign_user': case 'unassign_user': return sel(a.userId, members, (v) => onChange({ ...a, userId: v }));
     case 'set_project': return sel(a.projectId ?? '', [{ value: '', label: 'No project' }, ...ws.projects.map((p) => ({ value: p.id, label: p.name }))], (v) => onChange({ ...a, projectId: v || null }));
     case 'add_comment':
-      return <textarea aria-label={label} maxLength={20000} rows={2} className={cn(inputCls, 'h-auto w-72 py-1')} value={a.body} onChange={(e) => onChange({ ...a, body: e.target.value })} placeholder="Markdown comment, posted as vBot Automation" />;
+      return <textarea aria-label={label} maxLength={20000} rows={2} className={cn(inputCls, 'h-auto w-72 py-1')} value={a.body} onChange={(e) => onChange({ ...a, body: e.target.value })} placeholder="Markdown comment, posted as Brainiac Automation" />;
     case 'notify_users': return <Multi label={label} value={a.userIds} onChange={(v) => onChange({ ...a, userIds: v })} options={members} />;
     case 'send_webhook': return sel(a.webhookId, webhooks.map((h) => ({ value: h.id, label: new URL(h.url).host })), (v) => onChange({ ...a, webhookId: v }));
     case 'start_agent_run': return <AgentDeviceSelect label={label} value={a.deviceId} onChange={(deviceId) => onChange({ ...a, deviceId })} />;

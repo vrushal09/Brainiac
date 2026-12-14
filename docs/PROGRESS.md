@@ -4,6 +4,15 @@ Last updated: 2026-12-09. Status: `done` (merged to main + verified by lead), `i
 Priorities: P0 = release-blocking, P1 = release-required, P2 = post-release.
 Test results are only recorded here when the lead re-ran them; claims by workers are marked "(worker)".
 
+## Settings, profile and chat rework (2026-12-14)
+
+Workspace settings hold workspace things only; sign-ins, preferences, API tokens and invitations moved to the profile. Statuses are one list per workspace. A project whose repository you cannot push to is read only for you (in the app; GitHub itself refuses the push). Turned off:
+- Custom fields: not shown or editable; stored values are kept.
+- Import & export and webhooks: no settings pages. The server routes remain, and webhooks created earlier still deliver.
+- Device settings (as before).
+
+Checked in a test copy (2026-12-14, local mode): new-issue drafts, settings, status, audit log, profile pages, Automations badge and chat composer. Not verified yet: the read-only banner, Google pictures and invitations (need sign-in), the usage ring (desktop); Claude slash commands, model/effort and plan mode in a live run; Windows voice typing; the Claude plan limits (undocumented Anthropic endpoint). Not done: the workspace-wide issue lists do not apply the read-only rule, and voice input is missing in the Inbox chat.
+
 ## Agent automation (branch `feat/agent-automation`, 2026-12-12, not deployed)
 
 Built: assigned task → repository pick → agent on the person's PC → Raise PR → Merge; the Automations page shows work in progress with a chat per agent run ([plan](AUTOMATION_PLAN.md), [how it works](AGENT_RUNS.md)). Open before release:
@@ -91,6 +100,6 @@ Not done:
 
 ## PRJ-1: AI usage in the sidebar (2026-12-13)
 
-- Done (desktop app only): a ring around each provider's logo at the bottom of the sidebar; click opens a popover with overall vs. by-vBot tokens for the last 5 hours and 7 days, sessions and top models. Read from the CLIs' own local logs (`apps/desktop/src/usage.ts`); "by vBot" = sessions that ran in a `.yg-runner` folder.
+- Done (desktop app only): a ring around each provider's logo at the bottom of the sidebar; click opens a popover with overall vs. by-Brainiac tokens for the last 5 hours and 7 days, sessions and top models. Read from the CLIs' own local logs (`apps/desktop/src/usage.ts`); "by Brainiac" = sessions that ran in a `.yg-runner` folder.
 - Codex shows its real quota percentage and reset time (from its logs). Claude Code keeps no quota locally, so Claude shows token counts only, with a full ring.
 - Open: not checked in the running Electron app; the browser version has no access to local logs, so it shows nothing.

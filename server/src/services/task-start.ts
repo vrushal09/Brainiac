@@ -47,18 +47,18 @@ export async function setProjectCode(actor: Actor, ws: string, input: { teamId: 
 /** The branches work can start from and be merged into. */
 export async function listRepoBranches(actor: Actor, ws: string, repoUrl: string) {
   await authorize(actor, ws, 'agents.run');
-  const api = await repositoryApi(ws, slugOf(repoUrl));
+  const api = await repositoryApi(slugOf(repoUrl));
   const [list, repo] = await Promise.all([api.call<{ name: string }[]>('/branches?per_page=100'), api.call<{ default_branch?: string }>('')]);
   if (list.status !== 200) throw githubError('GitHub didn’t list the branches', list);
   const branches = list.data.map((b) => b.name);
   return { branches, default: repo.data?.default_branch ?? branches[0] ?? 'main' };
 }
 
-/** Starts the project's agent on the caller's PC. When it finishes, vBot raises the pull request. */
-export async function startTask(actor: Actor, ws: string, input: { issueId: string; fromStatusId?: string | null }) {
+/** Starts the project's agent on the caller's PC. When it finishes, Brainiac raises the pull request. */
+export async function startTask(actor: Actor, ws: string, input: { issueId: string; fromStatusId?: string | null; agent?: AgentKind | undefined }) {
   const ctx = await authorize(actor, ws, 'agents.run');
   const mine = (await devicesCol(ws).where('createdBy', '==', actor.uid).limit(10).get()).docs.find((d) => d.get('adapter') === 'command');
-  if (!mine) throw new AppError('failed-precondition', 'Connect this PC first: open the task in the vBot desktop app');
+  if (!mine) throw new AppError('failed-precondition', 'Connect this PC first: open the task in the Brainiac desktop app');
   const list = await repos(ws);
   const run = await db.runTransaction(async (tx) => {
     const issueRef = db.doc(`workspaces/${ws}/issues/${input.issueId}`);
@@ -75,7 +75,7 @@ export async function startTask(actor: Actor, ws: string, input: { issueId: stri
       issueId: issue.id, teamId: issue.teamId, teamPrivate: issue.teamPrivate !== false,
       goal: (old.goal as string | undefined)?.trim() || draft.goal || issue.title,
       acceptanceCriteria: (old.acceptanceCriteria as string[] | undefined)?.length ? (old.acceptanceCriteria as string[]) : draft.acceptanceCriteria,
-      repoId: repo.id, repoQuestion: null, agent: repo.agent ?? 'claude', baseBranch: repo.defaultBranch, runAsUserId: actor.uid,
+      repoId: repo.id, repoQuestion: null, agent: input.agent ?? repo.agent ?? 'claude', baseBranch: repo.defaultBranch, runAsUserId: actor.uid,
       updatedAt: now(), updatedBy: actor.uid,
     };
     const plan = await prepareDispatch(tx, ctx, issue, { via: 'web', requestedBy: actor.uid, deviceId: mine.id, autoPr: true, fromStatusId: input.fromStatusId ?? null, brief: { ...old, ...brief } });

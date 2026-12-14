@@ -17,7 +17,7 @@ import type { DocumentData } from '@yg/localdb/admin';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { FieldValue, type DocumentReference, type Transaction } from '@yg/localdb/admin';
 import {
-  agentActionSchema, agentBranchName, atLeast, agentBriefInputSchema, briefReadiness, canTransitionRun,
+  agentActionSchema, agentBranchName, blockedStatus, atLeast, agentBriefInputSchema, briefReadiness, canTransitionRun,
   DEVICE_TOKEN_PREFIX, isActiveRunStatus, isRole, MAX_AGENT_REPOS, MAX_DEVICES, MAX_RUN_ATTEMPTS, memberCanSeeTeam,
   previewUrlFor, prNumberFromUrl, rankDevices, renderAgentPrompt, RUN_CLAIM_LEASE_MS, runnerHeartbeatSchema,
   runnerReportSchema, statusTransitionPatch, STATUS_CATEGORIES, MAX_USER_PARALLEL, userParallelLimit,
@@ -36,7 +36,7 @@ import { sendMessage } from './run-chat.js';
 import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
 
 export const AGENT_ACTOR_ID = 'yg-agent';
-export const AGENT_ACTOR_NAME = 'vBot Agent';
+export const AGENT_ACTOR_NAME = 'Brainiac Agent';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const wsPath = (ws: string) => `workspaces/${ws}`;
@@ -64,7 +64,7 @@ function deviceFrom(id: string, d: DocumentData | undefined): Device | null {
 }
 
 function requireWeb(actor: Actor, what: string) {
-  if (actor.token) throw new AppError('permission-denied', `${what} needs a signed-in vBot session`);
+  if (actor.token) throw new AppError('permission-denied', `${what} needs a signed-in Brainiac session`);
 }
 
 // ---------------------------------------------------------------- devices
@@ -284,7 +284,7 @@ export interface DispatchOptions {
   skipWithoutBrief?: boolean;
   /** A second pass over an earlier run's branch: same repository, developer and pull request. */
   followUp?: { kind: FollowUpKind; previous: AgentRun; baseBranch: string };
-  /** vBot raises the pull request itself when the agent finishes. On unless set to false; Raise PR stays as the retry. */
+  /** Brainiac raises the pull request itself when the agent finishes. On unless set to false; Raise PR stays as the retry. */
   autoPr?: boolean;
   fromStatusId?: string | null;
   /** A brief being written in this same transaction. A task someone moved to In progress needs no checklist. */
@@ -342,7 +342,7 @@ export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, is
   }, t);
   if (!candidates.length) {
     const why = rejected.map((r) => `${r.device.name}: ${r.reason}`).join('; ');
-    throw new AppError('failed-precondition', devices.length ? `No device can take this run (${why})` : 'Connect your PC first: Settings → Integrations → AI integration');
+    throw new AppError('failed-precondition', devices.length ? `No device can take this run (${why})` : 'Connect your PC first: Profile → Integrations → AI integration');
   }
 
   const runRef = runsCol(ws).doc();
@@ -405,7 +405,7 @@ async function cancelRun(actor: Actor, ws: string, runId: string) {
     const from = run.fromStatusId ? (await tx.get(db.doc(`${wsPath(ws)}/statuses/${run.fromStatusId}`))).data() : undefined;
     const category = STATUS_CATEGORIES.find((c) => c === from?.category);
     await finishRunTx(tx, ws, ref, run, { status: 'canceled', cancelRequestedAt: t }, t, `Agent run canceled.`);
-    if (issue?.statusCategory === 'started' && category && from?.teamId === issue.teamId) {
+    if ((issue?.statusCategory === 'started' || issue?.statusCategory === 'blocked') && category && from?.teamId === issue.teamId) {
       tx.update(taskRef, { statusId: run.fromStatusId!, ...statusTransitionPatch(issue, category, t), updatedAt: t, lastActorId: actor.uid, lastVia: 'web' });
     }
   });
@@ -487,21 +487,32 @@ export async function findBacklogStatus(tx: Transaction, ws: string, teamId: str
     .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
 }
 
+/** The team's Blocked status, added to teams that don't have one yet. Writes then: call after the other reads. */
+export async function findBlockedStatus(tx: Transaction, ws: string, teamId: string) {
+  const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', teamId).limit(100));
+  const found = statuses.docs.filter((s) => s.get('category') === 'blocked')
+    .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+  if (found) return found;
+  const id = `blocked-${teamId}`;
+  tx.set(db.doc(`${wsPath(ws)}/statuses/${id}`), blockedStatus(id, teamId));
+  return id;
+}
+
 /** Ends a run (failed/canceled) and frees the issue for a new one. Reads first: call before other writes. */
 async function finishRunTx(tx: Transaction, ws: string, ref: DocumentReference, run: AgentRun, patch: Partial<AgentRun> & { status: 'failed' | 'canceled' }, at: number, comment: string | null) {
   const briefRef = briefsCol(ws).doc(run.issueId);
   const brief = await tx.get(briefRef);
-  // A task the agent could not do goes back to the Backlog. One with an open pull request stays in review.
+  // A task the agent could not do is Blocked. One with an open pull request stays in review.
   const taskRef = issueRef(ws, run.issueId);
   let task: Issue | undefined;
-  let backlog: string | undefined;
+  let blocked: string | undefined;
   if (patch.status === 'failed' && run.pr?.state !== 'open') {
     task = (await tx.get(taskRef)).data() as Issue | undefined;
-    if (task && (task.statusCategory === 'started' || task.statusCategory === 'unstarted')) {
-      backlog = await findBacklogStatus(tx, ws, task.teamId);
+    if (task && ['backlog', 'unstarted', 'started'].includes(task.statusCategory)) {
+      blocked = await findBlockedStatus(tx, ws, task.teamId);
     }
   }
-  if (task && backlog) tx.update(taskRef, { statusId: backlog, ...statusTransitionPatch(task, 'backlog', at), updatedAt: at, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
+  if (task && blocked) tx.update(taskRef, { statusId: blocked, ...statusTransitionPatch(task, 'blocked', at), updatedAt: at, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
   tx.update(ref, { ...patch, waiting: false, pendingInput: false, updatedAt: at, finishedAt: at, leaseExpiresAt: null });
   if (brief.get('activeRunId') === run.id) tx.update(briefRef, { activeRunId: null });
   addEvent(tx, ref, { kind: patch.status === 'failed' ? 'error' : 'status', status: patch.status, message: patch.error ?? (patch.status === 'canceled' ? 'Canceled' : 'Failed') }, at);
@@ -533,7 +544,9 @@ export async function agentAction(actor: Actor, raw: unknown) {
     case 'refreshPr': return refreshPr(actor, ws, input.runId);
     case 'mergePr': return mergePr(actor, ws, input);
     case 'followUpRun': return followUpRun(actor, ws, input);
-    case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text, input.attachmentIds);
+    case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text, input.attachmentIds, {
+      ...(input.model ? { model: input.model } : {}), ...(input.effort ? { effort: input.effort } : {}), ...(input.plan ? { plan: true } : {}),
+    });
     case 'setAutoStart': return setAutoStart(actor, ws, input.mode, input.agent);
     case 'setWorkers': return setWorkers(actor, ws, input.maxParallel);
     case 'setProjectCode': return setProjectCode(actor, ws, input);
@@ -587,7 +600,7 @@ export async function heartbeat(d: DeviceActor, raw: unknown) {
     activeRunIds: [...active],
   });
   await batch.commit();
-  // Runs that ended on the server side (canceled in vBot, or failed by the sweeper) — the runner stops them.
+  // Runs that ended on the server side (canceled in Brainiac, or failed by the sweeper) — the runner stops them.
   const ended = stop.length ? await db.getAll(...stop.map((id) => runsCol(d.workspaceId).doc(id))) : [];
   const replies = await runsCol(d.workspaceId).where('deviceId', '==', d.deviceId).where('pendingInput', '==', true).limit(5).get();
   // Merged runs: this device removes their worktrees (told once).
@@ -735,6 +748,13 @@ async function record(d: DeviceActor, runId: string, raw: unknown): Promise<{ st
       return { status: 'failed' as const };
     }
     const t = now();
+    let resumed: string | undefined;
+    if (next === 'running' && run.status === 'starting' && issue?.statusCategory === 'blocked') {
+      const statuses = await tx.get(db.collection(`${wsPath(ws)}/statuses`).where('teamId', '==', issue.teamId).limit(100));
+      resumed = statuses.docs.filter((s) => s.get('category') === 'started')
+        .sort((a, b) => (a.get('position') as number) - (b.get('position') as number))[0]?.id;
+    }
+    if (resumed && issue) tx.update(issueSnap.ref, { statusId: resumed, ...statusTransitionPatch(issue, 'started', t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
     const patch: Partial<AgentRun> & Record<string, unknown> = { updatedAt: t, status: next, ...(next === 'review' ? { waiting: false, retry: false } : {}) };
     if (next !== run.status) addEvent(tx, ref, { kind: 'status', status: next, message: next === 'running' ? 'Agent started working' : next === 'review' ? 'Ready for review' : next }, t);
     if (next === 'running' && !run.startedAt) { patch.startedAt = t; patch.leaseExpiresAt = null; }

@@ -19,15 +19,15 @@ YG is where the team writes a task, and where that task is sent to a coding agen
 2. The project's code is set once in its Settings: a GitHub repository, or a folder on this PC that is a checkout of one.
 3. The branch to merge into and the agent are also set in the project's Settings. The dialog only asks **Start** or **Cancel**; Cancel, and cancelling a run, put the task back where it was.
 4. The desktop app runs the runner itself (no terminal). The agent gets the task and its files, and works in a new worktree from the branch on GitHub; uncommitted edits in your folder are not touched or included.
-5. When it finishes, vBot pushes the branch, raises the pull request, removes the worktree and moves the task to In Review. **Merge** is on the task; merging moves it to Done.
+5. When it finishes, Brainiac pushes the branch, raises the pull request, removes the worktree and moves the task to In Review. **Merge** is on the task; merging moves it to Done.
 
-A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree, moves the task to the Backlog and shows why on the task; a reply in its chat makes the agent try again. A run fails when the agent errors, changes nothing, or ends with a `FAILED:` line. A pull request whose checks fail also moves the task to the Backlog; vBot looks every 5 minutes, and passing checks move it back to review. After a merge it also watches the build of the merge commit: if that fails, the task goes to the Backlog, unless the branch was already failing before the merge.
+A task moved from somewhere else (chat, API, another person's app) or from the home page's list does not ask. A failed run keeps its worktree, moves the task to the Backlog and shows why on the task; a reply in its chat makes the agent try again. A run fails when the agent errors, changes nothing, or ends with a `FAILED:` line. A pull request whose checks fail also moves the task to the Backlog; Brainiac looks every 5 minutes, and passing checks move it back to review. After a merge it also watches the build of the merge commit: if that fails, the task goes to the Backlog, unless the branch was already failing before the merge.
 
 ## Goal mode and previews
 
-Every run is told to finish the whole task, test it, and fix and retest until it passes; it stops early only to ask a `QUESTION:`. These are instructions to the agent, not something vBot verifies.
+Every run is told to finish the whole task, test it, and fix and retest until it passes; it stops early only to ask a `QUESTION:`. These are instructions to the agent, not something Brainiac verifies.
 
-**Preview** in a finished run's chat asks the agent how to start the build; it ends with a `PREVIEW:` line. The desktop app runs that command (npm, npx, pnpm, yarn or node only) in the task's worktree, restored from the pushed branch, and posts the localhost address in the chat. It also works after the merge. One preview runs at a time and closing vBot stops it. Claude Code only, on the PC that ran the task.
+**Preview** in a finished run's chat asks the agent how to start the build; it ends with a `PREVIEW:` line. The desktop app runs that command (npm, npx, pnpm, yarn or node only) in the task's worktree, restored from the pushed branch, and posts the localhost address in the chat. It also works after the merge. One preview runs at a time and closing Brainiac stops it. Claude Code only, on the PC that ran the task.
 
 ## Concepts
 
@@ -35,7 +35,7 @@ Every run is told to finish the whole task, test it, and fix and retest until it
 |---|---|---|
 | Device | Settings → Device settings; `workspaces/{ws}/devices/{id}` | A machine running `yg-runner`. Name, adapter, runs at the same time (1–8), paused, allowed developers, repository mapping. Its status (online, agents found, Paradev projects, developer identities) comes from the runner's check-ins. |
 | Device token | shown once; hash in `deviceSecrets/{id}` (no client access) | `ygd_<workspace>.<device>.<secret>`. Lets the device take and update runs in this workspace only. Rotate or delete the device to revoke. |
-| Repository | Settings → Integrations; `agentRepos/{id}` | Where code goes: repo URL, default branch, branch prefix (`yg/`), team limits, instructions for the agent, setup/test commands, preview URL pattern, the status to move the issue to on review (default "In Review"). |
+| Repository | Workspace settings → Repositories; `agentRepos/{id}` | Where code goes: repo URL, default branch, branch prefix (`yg/`), team limits, instructions for the agent, setup/test commands, preview URL pattern, the status to move the issue to on review (default "In Review"). |
 | Agent brief | issue page → Agent brief; `agentBriefs/{issueId}` | The task: goal, acceptance criteria, context, how to verify, out of scope, links, repository, device (or any free device), works for (developer), agent (Claude Code or Codex), model, effort, base branch. A readiness checklist gates Start: clear title, goal of 20+ characters, at least one criterion, a repository. |
 | Run | `agentRuns/{id}` (+ `events`, `prompt/current`) | One attempt. Status: queued → starting → running → review, or failed / canceled. |
 
@@ -59,7 +59,7 @@ Each person chooses under **Settings → Linked accounts → AI agent**: *Off* (
 
 ## Workers (tasks worked on at once)
 
-Each person sets how many of their own tasks work at the same time (Settings → Integrations → AI agent → "Tasks worked on at once", 1–8, default 2). The limit is per person, across all projects and all of their devices; the other tasks stay queued and start as running ones finish. A run waiting for an answer doesn't count. The device's own "max concurrent" still applies on top. Stored as `maxParallel` in `agentPrefs/{uid}`, enforced in `claim` (`server/src/services/agents.ts`).
+Each person sets how many of their own tasks work at the same time (Profile → Integrations → AI agent → "Tasks worked on at once", 1–8, default 2). The limit is per person, across all projects and all of their devices; the other tasks stay queued and start as running ones finish. A run waiting for an answer doesn't count. The device's own "max concurrent" still applies on top. Stored as `maxParallel` in `agentPrefs/{uid}`, enforced in `claim` (`server/src/services/agents.ts`).
 
 ## Raise PR and Merge
 
@@ -73,7 +73,9 @@ Permission `agents.merge`: the developer the run worked for, or an admin. YG mer
 
 Each agent run has a chat: what the agent says, the files and commands it used (never tool output), and your replies. When it needs an answer it ends its turn with `QUESTION:` (or finishes without changes); the run waits, you are notified, and your reply resumes the same session on that PC. After review you can keep talking and it pushes more commits. Only the developer the run works for, or an admin, can reply. Waiting runs don't count against the PC's run limit.
 
-If the agent stops on its own (the app or runner restarted, the connection dropped, a crash), the runner continues the same session ("continue where you stopped") instead of failing the run: up to 6 tries, 30 s apart doubling to 5 min. A failed push is retried the same way, and a finished run stays tracked until vBot has been told. Only after the tries are used up is the run reported failed. This needs the chat (built-in Claude Code) command, which keeps a session to continue.
+When an agent hits its usage limit and the other one (Claude Code or Codex) is signed in on that PC, the other takes over once, in the same folder. Otherwise the run waits for the reset. Running a failed task again keeps the work its last attempt never pushed.
+
+If the agent stops on its own (the app or runner restarted, the connection dropped, a crash), the runner continues the same session ("continue where you stopped") instead of failing the run: up to 6 tries, 30 s apart doubling to 5 min. A failed push is retried the same way, and a finished run stays tracked until Brainiac has been told. Only after the tries are used up is the run reported failed. This needs the chat (built-in Claude Code) command, which keeps a session to continue.
 
 Chat needs the runner's built-in Claude Code command. Codex, Paradev and custom `command` runs have no live chat.
 
@@ -117,7 +119,7 @@ The runner reports which agents (`claude`, `codex`) are on the PATH and, with th
 
 ## AI accounts
 
-Settings → Integrations → AI integration → **Connect to Claude Code** / **Connect to Codex** (admins) chooses whose AI sign-in automations use, one per agent. YG never signs in to Claude or Codex itself and never receives their credentials: the runner asks the CLIs on its machine (`claude auth status`, `codex login status`) and reports who is signed in. The choice is stored as `selectedAccounts` on that device. Automatic start uses the person's own PC.
+Profile → Integrations → AI integration → **Connect to Claude Code** / **Connect to Codex** (admins) chooses whose AI sign-in automations use, one per agent. YG never signs in to Claude or Codex itself and never receives their credentials: the runner asks the CLIs on its machine (`claude auth status`, `codex login status`) and reports who is signed in. The choice is stored as `selectedAccounts` on that device. Automatic start uses the person's own PC.
 
 **Device settings is turned off in the UI** (owner, 2026-12-11), so devices and repository mappings can't be edited and the setup steps below that use that page don't apply for now. To connect, the popup shows one command to run on your PC: `yg-runner connect --agent claude|codex --url … --token …`. It signs in with the CLI's own page if needed, links the PC and keeps running; the popup then shows the connected account.
 

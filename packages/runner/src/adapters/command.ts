@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import type { AgentKind, ClaimedRun } from '@yg/domain';
 import type { Adapter, AdapterContext, TrackedRun } from './types.js';
@@ -17,8 +17,11 @@ export function worktreeDirName(branch: string) {
   return branch.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'run';
 }
 
-async function git(ctx: Pick<AdapterContext, 'exec' | 'env'>, args: string[], cwd?: string) {
-  const result = await ctx.exec('git', args, { ...(cwd ? { cwd } : {}), env: ctx.env, timeoutMs: 300_000 });
+/** A first clone of a large repository takes far longer than any other git command. */
+const CLONE_TIMEOUT_MS = 60 * 60_000;
+
+async function git(ctx: Pick<AdapterContext, 'exec' | 'env'>, args: string[], timeoutMs = 300_000) {
+  const result = await ctx.exec('git', args, { env: ctx.env, timeoutMs });
   if (result.code !== 0) throw new Error(`git ${args[0] === '-C' ? args[2] : args[0]} failed: ${(result.stderr || result.stdout).trim().slice(0, 1000)}`);
   return result.stdout;
 }
@@ -38,8 +41,9 @@ export function defaultCommand(agent: AgentKind, model: string | null, effort: s
 }
 
 /** Claude Code with its events on stdout, continuing `sessionId` when there is one. */
-export function chatCommand(model: string | null, effort: string | null, sessionId?: string, readDir?: string): string[] {
+export function chatCommand(model: string | null, effort: string | null, sessionId?: string, readDir?: string, plan = false): string[] {
   const [file, print, ...rest] = defaultCommand('claude', model, effort);
+  if (plan) rest.splice(rest.indexOf('--permission-mode') + 1, 1, 'plan');
   return [file!, print!, '--output-format', 'stream-json', '--verbose', ...(sessionId ? ['--resume', sessionId] : []), ...(readDir ? ['--add-dir', readDir] : []), ...rest];
 }
 
@@ -49,13 +53,36 @@ function agentEnv(env: NodeJS.ProcessEnv, run: { id: string; identifier: string;
 }
 
 /** Sends a reply to the run's agent session, in its worktree. */
-export async function resumeAgent(run: TrackedRun, text: string, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>) {
+export async function resumeAgent(run: TrackedRun, text: string, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>, plan = false) {
   if (!run.worktree || !run.logFile || !run.sessionId || !existsSync(run.worktree)) throw new Error('This PC no longer has the run’s session. Start the agent again');
-  const [file, ...args] = chatCommand(run.model ?? null, run.effort ?? null, run.sessionId, join(ctx.homeDir, '.yg-runner', 'runs', run.runId));
+  const [file, ...args] = chatCommand(run.model ?? null, run.effort ?? null, run.sessionId, join(ctx.homeDir, '.yg-runner', 'runs', run.runId), plan);
   return ctx.spawn(file!, args, {
     cwd: run.worktree, logFile: run.logFile, input: text,
     env: agentEnv(ctx.env, { id: run.runId, identifier: run.identifier, branch: run.branch, baseBranch: run.baseBranch }, join(ctx.homeDir, '.yg-runner', 'runs', run.runId, 'prompt.md')),
   });
+}
+
+const HAND_OVER = 'Another coding agent started this task in this folder and stopped before it was done. Check the state of the work (git status, git log) and finish the task from there. Do not start over. Do not push.';
+
+/** Starts `agent` on a run another agent began, in the same worktree and with the same task. */
+export async function startOtherAgent(run: TrackedRun, agent: AgentKind, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>) {
+  if (!run.worktree || !existsSync(run.worktree)) throw new Error('This PC no longer has the run’s folder. Start the agent again');
+  const runDir = join(ctx.homeDir, '.yg-runner', 'runs', run.runId);
+  const promptFile = join(runDir, 'prompt.md');
+  const task = await readFile(promptFile, 'utf8');
+  const chat = agent === 'claude';
+  // Its own log: a chat log is read as Claude Code's event stream, which Codex does not write.
+  const logFile = join(runDir, `agent-${agent}-${Date.now()}.log`);
+  const lastMessageFile = chat ? undefined : join(runDir, 'last-message.md');
+  if (lastMessageFile) await rm(lastMessageFile, { force: true });
+  const base = chat ? chatCommand(null, null, undefined, runDir) : defaultCommand(agent, null, null);
+  // Codex reads the prompt from stdin, so its `-` stays last.
+  const [file, ...args] = lastMessageFile ? [...base.slice(0, -1), '--output-last-message', lastMessageFile, '-'] : base;
+  const child = await ctx.spawn(file!, args, {
+    cwd: run.worktree, logFile, input: `${HAND_OVER}\n\n${task}`,
+    env: agentEnv(ctx.env, { id: run.runId, identifier: run.identifier, branch: run.branch, baseBranch: run.baseBranch }, promptFile),
+  });
+  return { child, chat, logFile, lastMessageFile };
 }
 
 export function cloneDirName(repoUrl: string) {
@@ -68,22 +95,49 @@ async function checkout(claim: ClaimedRun, ctx: AdapterContext): Promise<string>
   const url = claim.repo.repoUrl;
   if (!/^https:\/\//i.test(url)) throw new Error('Only https:// repositories can be cloned');
   const dir = join(ctx.homeDir, '.yg-runner', 'repos', cloneDirName(url));
-  if (!existsSync(join(dir, '.git'))) {
-    await mkdir(join(ctx.homeDir, '.yg-runner', 'repos'), { recursive: true, mode: 0o700 });
-    await git(ctx, ['clone', '--', url, dir]);
+  if (existsSync(dir)) {
+    if ((await ctx.exec('git', ['--git-dir', join(dir, '.git'), 'config', '--get', 'remote.origin.url'], { env: ctx.env })).code === 0) return dir;
+    // A clone that was cut off. It is set aside rather than deleted.
+    await rename(dir, `${dir}.broken-${Date.now()}`);
   }
+  await mkdir(join(ctx.homeDir, '.yg-runner', 'repos'), { recursive: true, mode: 0o700 });
+  // Cloned under another name, so that a cut-off clone is never taken for a finished one.
+  const partial = `${dir}.partial`;
+  await rm(partial, { recursive: true, force: true });
+  await git(ctx, ['clone', '--', url, partial], CLONE_TIMEOUT_MS);
+  await rename(partial, dir);
   return dir;
 }
 
-/** Git keeps one worktree per branch, so an earlier attempt's worktree (only ever one of ours) is removed. */
+/**
+ * Git keeps one worktree per branch, so an earlier attempt's worktree (only ever one of ours) is removed, after
+ * committing what it left uncommitted. True when there was one: its work may not have been pushed.
+ */
 async function releaseBranch(ctx: AdapterContext, repo: string, branch: string, root: string) {
   await git(ctx, ['-C', repo, 'worktree', 'prune']);
   const list = await git(ctx, ['-C', repo, 'worktree', 'list', '--porcelain']);
+  let released = false;
   for (const block of list.split(/\r?\n\r?\n/)) {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     if (!path || !new RegExp(`^branch refs/heads/${branch.replace(/[.]/g, '\\.')}$`, 'm').test(block)) continue;
-    if (resolve(path).startsWith(resolve(root) + sep)) await git(ctx, ['-C', repo, 'worktree', 'remove', '--force', path]);
+    if (!resolve(path).startsWith(resolve(root) + sep)) continue;
+    if ((await git(ctx, ['-C', path, 'status', '--porcelain'])).trim()) {
+      await git(ctx, ['-C', path, 'add', '-A']);
+      if ((await ctx.exec('git', ['-C', path, 'diff', '--cached', '--quiet'], { env: ctx.env })).code !== 0) {
+        await git(ctx, ['-C', path, 'commit', '-m', 'Unfinished work from an earlier attempt']);
+      }
+    }
+    await git(ctx, ['-C', repo, 'worktree', 'remove', '--force', path]);
+    released = true;
   }
+  return released;
+}
+
+/** The local branch holds commits that `start` does not, and nothing on GitHub has moved past it. */
+async function hasUnpushedWork(ctx: AdapterContext, repo: string, branch: string, start: string, pushed: boolean) {
+  const ahead = await ctx.exec('git', ['-C', repo, 'rev-list', '--count', `${start}..refs/heads/${branch}`], { env: ctx.env });
+  if (ahead.code !== 0 || !Number(ahead.stdout.trim())) return false;
+  return !pushed || (await ctx.exec('git', ['-C', repo, 'merge-base', '--is-ancestor', start, `refs/heads/${branch}`], { env: ctx.env })).code === 0;
 }
 
 /**
@@ -101,9 +155,11 @@ export const commandAdapter: Adapter = {
 
     await git(ctx, ['-C', repo, 'fetch', '--prune', 'origin']);
     const remoteBranch = (await ctx.exec('git', ['-C', repo, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${run.branch}`], { env: ctx.env })).code === 0;
-    await releaseBranch(ctx, repo, run.branch, root);
-    // A retry or a follow-up continues from what was already pushed.
-    await git(ctx, ['-C', repo, 'worktree', 'add', '-B', run.branch, worktree, remoteBranch ? `origin/${run.branch}` : `origin/${run.baseBranch}`]);
+    const released = await releaseBranch(ctx, repo, run.branch, root);
+    const from = remoteBranch ? `origin/${run.branch}` : `origin/${run.baseBranch}`;
+    // A retry or a follow-up continues from what was already pushed, or from an attempt that never got that far.
+    const keep = released && await hasUnpushedWork(ctx, repo, run.branch, from, remoteBranch);
+    await git(ctx, ['-C', repo, 'worktree', 'add', ...(keep ? [worktree, run.branch] : ['-B', run.branch, worktree, from])]);
     if (ctx.identity?.gitName) await git(ctx, ['-C', worktree, 'config', 'user.name', ctx.identity.gitName]);
     if (ctx.identity?.gitEmail) await git(ctx, ['-C', worktree, 'config', 'user.email', ctx.identity.gitEmail]);
 

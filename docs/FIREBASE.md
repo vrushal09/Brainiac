@@ -1,6 +1,6 @@
 # Firebase and ImageKit
 
-vBot's Firebase project is built into the app (`server/src/cloud/config.ts`): everyone signs in with Google and can
+Brainiac's Firebase project is built into the app (`server/src/cloud/config.ts`): everyone signs in with Google and can
 invite others, with nothing to set up on their PC (details and limits: `docs/TEAM_MODE.md`).
 
 - **Sign-in:** the app opens a page on Firebase Hosting in your browser (`hosting/`), which posts the result back to

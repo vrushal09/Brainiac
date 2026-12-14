@@ -46,6 +46,6 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         working-directory: apps/desktop/release
         run: >
-          gh release create "v$VERSION" vBot-*.exe vBot-*.exe.blockmap latest.yml --repo "$GITHUB_REPOSITORY"
-          --target "$GITHUB_SHA" --draft --title "vBot $VERSION" --notes "Commit $GITHUB_SHA"
+          gh release create "v$VERSION" Brainiac-*.exe Brainiac-*.exe.blockmap latest.yml --repo "$GITHUB_REPOSITORY"
+          --target "$GITHUB_SHA" --draft --title "Brainiac $VERSION" --notes "Commit $GITHUB_SHA"
           && gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest

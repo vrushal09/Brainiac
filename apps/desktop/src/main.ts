@@ -1,5 +1,5 @@
 /**
- * vBot desktop: a window on the vBot web app plus the Claude Code on this PC. The page never passes programs or
+ * Brainiac desktop: a window on the Brainiac web app plus the Claude Code on this PC. The page never passes programs or
  * arbitrary paths; it names an account, a session, or a folder the user picked here.
  */
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
@@ -13,7 +13,7 @@ import type { AgentKind, DesktopAccount, DesktopProviders, DesktopSend } from '@
 import { findAccounts } from '../../../packages/runner/src/accounts.js';
 import { exec } from '../../../packages/runner/src/exec.js';
 import { childEnv, claudeArgs, findClaude, runTurn, type Turn } from './claude.js';
-import { allProviders, completeWithCodex, connectProvider } from './providers.js';
+import { allProviders, completeWithCodex, connectProvider, findCodex } from './providers.js';
 import { readUsage } from './usage.js';
 import { findSession, listSessions, readTranscript } from './sessions.js';
 import { startServer, type YgServer } from '@yg/server';
@@ -97,7 +97,7 @@ async function send(input: DesktopSend): Promise<{ runId: string }> {
     const { response } = await dialog.showMessageBox(window!, {
       type: 'warning', buttons: ['Cancel', 'Allow commands'], defaultId: 0, cancelId: 0,
       message: 'Let Claude run commands on this PC?',
-      detail: `It can run any command, starting in ${cwd}, without asking again until you close vBot.`,
+      detail: `It can run any command, starting in ${cwd}, without asking again until you close Brainiac.`,
     });
     if (response !== 1) throw new Error('Commands were not allowed');
     commandsAllowed = true;
@@ -139,6 +139,18 @@ async function complete(prompt: unknown): Promise<string> {
   }
 }
 
+/** Presses Win+H, the Windows voice typing shortcut; it types into the focused box. */
+async function voiceTyping() {
+  if (process.platform !== 'win32') throw new Error('Voice input needs Windows voice typing');
+  const script = [
+    `Add-Type -Namespace Yg -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'`,
+    // Win down, H down, H up, Win up.
+    ...[[0x5b, 0], [0x48, 0], [0x48, 2], [0x5b, 2]].map(([key, flags]) => `[Yg.Keys]::keybd_event(${key}, 0, ${flags}, [System.UIntPtr]::Zero)`),
+  ].join('; ');
+  const done = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]);
+  if (done.code !== 0) throw new Error('Windows voice typing could not be opened. Press Win+H');
+}
+
 function handle<A extends unknown[]>(channel: string, fn: (...args: A) => unknown) {
   ipcMain.handle(`yg:${channel}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     if (!event.senderFrame?.url.startsWith(`${server.origin}/`)) throw new Error('Not allowed');
@@ -148,6 +160,7 @@ function handle<A extends unknown[]>(channel: string, fn: (...args: A) => unknow
 
 function register() {
   handle('update', currentUpdate);
+  handle('dictate', voiceTyping);
   handle('checkUpdate', checkUpdate);
   handle('installUpdate', installUpdate);
   handle('providers', providers);
@@ -196,7 +209,7 @@ function openOutside(url: string) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 1280, height: 840, minWidth: 800, minHeight: 600, title: 'vBot', autoHideMenuBar: true,
+    width: 1280, height: 840, minWidth: 800, minHeight: 600, title: 'Brainiac', autoHideMenuBar: true,
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   window.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
@@ -220,13 +233,14 @@ else {
       if (!existsSync(join(webDir, 'index.html'))) throw new Error('Build the web app first: npm run desktop');
       server = await startServer({ webDir, port: PORT, onSignedIn: () => { if (window) { window.restore(); window.focus(); } } });
     } catch (error) {
-      dialog.showErrorBox('vBot could not start', (error as Error).message);
+      dialog.showErrorBox('Brainiac could not start', (error as Error).message);
       app.quit();
       return;
     }
-    // The runner and the agent it starts must find Claude Code, even when it isn't on the PATH.
-    const claude = findClaude();
-    if (claude) process.env.PATH = [process.env.PATH, dirname(claude)].filter(Boolean).join(delimiter);
+    // The runner and the agents it starts must find Claude Code and Codex, even when they aren't on the PATH.
+    for (const cli of [findClaude(), findCodex()]) {
+      if (cli) process.env.PATH = [process.env.PATH, dirname(cli)].filter(Boolean).join(delimiter);
+    }
     register();
     createWindow();
     void resumeAgents(server.origin);

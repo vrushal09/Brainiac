@@ -20,7 +20,7 @@ export function useAgentBadges(ws: WorkspaceData) {
   const load = useProviders((s) => s.load);
   useEffect(() => {
     void load();
-    // Signing in or out can happen outside vBot, so look again on return.
+    // Signing in or out can happen outside Brainiac, so look again on return.
     const recheck = () => void load();
     window.addEventListener('focus', recheck);
     return () => window.removeEventListener('focus', recheck);

@@ -48,7 +48,7 @@ export function AppShell() {
 
   return (
     <T.Provider>
-      <div className="flex h-full overflow-hidden">
+      <div className="relative flex h-full overflow-clip">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-elevated focus:p-2">Skip to content</a>
         <aside className={cn('hidden shrink-0 border-r border-border md:block', sidebarCollapsed && 'md:hidden')}>{sidebar}</aside>
         {mobileNav && (
@@ -57,7 +57,7 @@ export function AppShell() {
             <aside className="relative h-full w-60 border-r border-border shadow-pop" onClick={(e) => e.stopPropagation()}>{sidebar}</aside>
           </div>
         )}
-        <main id="main" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <main id="main" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
           <div className="flex h-0 items-center md:hidden">
             <button onClick={() => setMobileNav(true)} className="fixed bottom-4 left-4 z-30 rounded-full bg-elevated p-3 shadow-pop" aria-label="Open navigation"><Menu size={18} /></button>
           </div>

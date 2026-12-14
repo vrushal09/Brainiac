@@ -1,7 +1,8 @@
-# vBot — Agent Instructions (Claude, Codex, and any coding agent)
+# Brainiac — Agent Instructions (Claude, Codex, and any coding agent)
 
-vBot ("Your Work. Your Control.") is a local-first project management app: everything runs and is stored on the user's PC.
+Brainiac ("Your Work. Your Control.") is a local-first project management app: everything runs and is stored on the user's PC.
 CLAUDE.md is a pointer to this file; keep a single source of truth here.
+The app was called vBot. Internal names keep the old spelling on purpose, so that data, updates and cloud files stay where they are: `YG` / `@yg/*`, the desktop `appId` and `YG.exe`, `vbot-agent`, the ImageKit `/vbot` folder.
 
 ## Layout (npm workspaces)
 | Path | What |
@@ -11,7 +12,7 @@ CLAUDE.md is a pointer to this file; keep a single source of truth here.
 | `server` | Local server: serves the web app, its data, actions and files, REST `/api/v1` and MCP `/mcp`. Triggers and schedules run in-process (`src/platform/`). |
 | `apps/web` | React 19 + Vite 8 + Tailwind 4 SPA. |
 | `apps/desktop` | Electron app that runs the server and shows the web app (`npm run desktop`). See `docs/DESKTOP.md`. |
-| `packages/mcp` | vBot MCP server (stdio) calling the REST API with a scoped token. MCP SDK **v2** (`@modelcontextprotocol/server`), not v1. |
+| `packages/mcp` | Brainiac MCP server (stdio) calling the REST API with a scoped token. MCP SDK **v2** (`@modelcontextprotocol/server`), not v1. |
 | `packages/runner` | `yg-runner` device agent. See `docs/AGENT_RUNS.md`. |
 | `docs/` | Project docs. `docs/PROGRESS.md` = backlog, `docs/HANDOFF.md` = resume point. |
 

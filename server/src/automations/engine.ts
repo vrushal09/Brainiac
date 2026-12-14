@@ -180,7 +180,7 @@ function applyEffects(
   for (const body of effects.comments) {
     const comment = ref.collection('comments').doc();
     tx.create(comment, {
-      id: comment.id, issueId: ref.id, authorId: AUTOMATION_ACTOR_ID, authorName: 'vBot Automation',
+      id: comment.id, issueId: ref.id, authorId: AUTOMATION_ACTOR_ID, authorName: 'Brainiac Automation',
       via: 'automation', lastAutomation: origin, body, mentions: [], reactions: {},
       createdAt: at, updatedAt: at, editedAt: null, deletedAt: null,
     });

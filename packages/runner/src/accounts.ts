@@ -5,7 +5,7 @@ import type { Exec } from './exec.js';
 
 /**
  * Finds who the agent CLIs on this machine are signed in as, by asking the CLIs themselves. Credential
- * files are never read, and only the account's description is sent to vBot.
+ * files are never read, and only the account's description is sent to Brainiac.
  */
 export interface AccountDeps {
   exec: Exec;

@@ -14,7 +14,7 @@ import { Picker, type PickerOption } from '../ui/Picker';
 import { ProjectIcon } from '../ui/ProjectIcon';
 import { PRIORITY_ORDER } from './properties';
 
-const CATEGORY_LABEL = { triage: 'Triage', backlog: 'Backlog', unstarted: 'Todo', started: 'In progress', completed: 'Done', canceled: 'Canceled' } as const;
+const CATEGORY_LABEL = { triage: 'Triage', backlog: 'Backlog', unstarted: 'Todo', started: 'In progress', blocked: 'Blocked', completed: 'Done', canceled: 'Canceled' } as const;
 const LAYOUTS = [['list', 'List'], ['board', 'Board'], ['calendar', 'Calendar']] as const;
 
 function Filter({ label, selected, options, onToggle }: { label: string; selected: string[]; options: PickerOption[]; onToggle: (value: string) => void }) {

@@ -92,7 +92,6 @@ export function useWorkspaceLoader(workspaceId: string): WorkspaceLoadState {
     withId,
     [wsRef, ready, admin, uid],
   );
-  const fields = useLiveQuery<CustomFieldDef>(ready ? query(collection(db, `${wsRef}/fields`), limit(100)) : null, withId, [wsRef, ready]);
 
   return useMemo<WorkspaceLoadState>(() => {
     if (me.loading) return { status: 'loading' };
@@ -129,12 +128,13 @@ export function useWorkspaceLoader(workspaceId: string): WorkspaceLoadState {
         labelById: new Map(allLabels.map((l) => [l.id, l])),
         projects,
         projectById: projMap,
-        fields: fields.data.filter((f) => f.archivedAt === null).sort((a, b) => a.position - b.position),
+        // Custom fields are turned off for now: none are loaded or shown, and the stored ones are kept.
+        fields: [],
         can: (p) => can(m.role, p) && (!ws.data!.pausedAt || PAUSED_PERMISSIONS.has(p)),
         isAdmin: atLeast(m.role, 'admin'),
       },
     };
-  }, [me, ready, ws, members, teams, statuses, labels, projectsPublic, projectsMine, fields]);
+  }, [me, ready, ws, members, teams, statuses, labels, projectsPublic, projectsMine]);
 }
 
 /** The old purple defaults are stored in existing workspaces; they show in the logo's blues. */

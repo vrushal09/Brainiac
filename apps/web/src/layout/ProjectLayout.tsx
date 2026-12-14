@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useParams } from 'react-router';
 import { ArrowLeft, Bookmark, ChartGantt, FileText, LayoutList, Settings, UsersRound, Workflow } from 'lucide-react';
+import { RepoGate } from '@/components/agents/RepoGate';
 import { WorkCount } from '@/components/agents/WorkCount';
 import { useWorkspace } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
@@ -42,7 +43,9 @@ export function ProjectLayout() {
           </NavLink>
         ))}
       </nav>
-      <div className="min-h-0 min-w-0 flex-1"><Outlet /></div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <RepoGate teamId={project.id}><div className="min-h-0 flex-1"><Outlet /></div></RepoGate>
+      </div>
     </div>
   );
 }

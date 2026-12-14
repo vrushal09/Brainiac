@@ -47,7 +47,7 @@ export interface DesktopProviders { selected: AgentKind | null; list: DesktopPro
 export interface DesktopUsageWindow { tokens: number; vbotTokens: number; percent: number | null; resetsAt: number | null }
 export interface DesktopAgentUsage {
   agent: AgentKind;
-  /** The last 5 hours and the last 7 days. `vbotTokens` is the part spent by tasks vBot started. */
+  /** The last 5 hours and the last 7 days. `vbotTokens` is the part spent by tasks Brainiac started. */
   fiveHour: DesktopUsageWindow;
   week: DesktopUsageWindow;
   sessions: number;
@@ -71,6 +71,8 @@ export interface DesktopBridge {
   installUpdate(): Promise<void>;
   onUpdate(listener: (update: DesktopUpdate) => void): () => void;
   providers(): Promise<DesktopProviders>;
+  /** Opens Windows voice typing on whatever is focused. */
+  dictate(): Promise<void>;
   /** Token usage of the agent CLIs on this PC, from their local logs. */
   usage(): Promise<DesktopUsage>;
   /** Signs in on this PC if needed, then makes it the chosen provider. */

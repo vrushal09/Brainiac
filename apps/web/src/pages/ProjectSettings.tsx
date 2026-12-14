@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { doc, updateDoc } from '@yg/localdb/client';
 import { toast } from 'sonner';
 import { type Team } from '@yg/domain';
@@ -64,9 +64,6 @@ function Settings({ project }: { project: Team }) {
               <Button variant="danger" onClick={remove}>Delete project</Button>
             </section>
           )}
-          <p className="text-xs text-fg-subtle">
-            Roles, labels, workflow and integrations come from the workspace. Change them in <Link className="underline" to={`/${ws.workspace.id}/settings/members`}>workspace settings</Link>.
-          </p>
         </div>
       </div>
     </div>

@@ -5,7 +5,7 @@ import { PROJECT_ACCESS, type ProjectAccess, canAssignRole,
   createWorkspaceInput,
   setTeamMemberInput,
   DEFAULT_LABELS,
-  DEFAULT_STATUSES,
+  DEFAULT_STATUSES, workspaceStatuses, type WorkflowStatus,
   DEFAULT_WORKSPACE_SETTINGS,
   idSchema,
   roleSchema,
@@ -26,7 +26,8 @@ import { readProjects, writeProjectAccess } from './project-access.js';
 
 const MAX_WORKSPACES_PER_USER = 20;
 
-function seedTeam(batch: WriteBatch, workspaceId: string, teamId: string, key: string, name: string, priv: boolean, memberIds: string[]) {
+function seedTeam(batch: WriteBatch, workspaceId: string, teamId: string, key: string, name: string, priv: boolean, memberIds: string[],
+  statuses: Omit<WorkflowStatus, 'id' | 'teamId'>[] = DEFAULT_STATUSES) {
   const t = now();
   const wsRef = db.collection('workspaces').doc(workspaceId);
   batch.set(wsRef.collection('teams').doc(teamId), {
@@ -45,7 +46,7 @@ function seedTeam(batch: WriteBatch, workspaceId: string, teamId: string, key: s
     updatedAt: t,
     archivedAt: null,
   });
-  for (const s of DEFAULT_STATUSES) {
+  for (const s of statuses) {
     const ref = wsRef.collection('statuses').doc();
     batch.set(ref, { ...s, id: ref.id, teamId });
   }
@@ -140,7 +141,10 @@ export async function createTeam(actor: Actor, raw: unknown) {
   if (count.data().count >= 200) throw new AppError('resource-exhausted', 'Team limit reached');
   const teamId = teams.doc().id;
   const batch = db.batch();
-  seedTeam(batch, input.workspaceId, teamId, input.key, input.name, input.private, [actor.uid]);
+  // A new project takes the workspace's statuses.
+  const existing = await db.collection(`workspaces/${input.workspaceId}/statuses`).limit(1000).get();
+  const shared = workspaceStatuses(existing.docs.map((d) => d.data() as WorkflowStatus));
+  seedTeam(batch, input.workspaceId, teamId, input.key, input.name, input.private, [actor.uid], shared.length ? shared : DEFAULT_STATUSES);
   batch.update(db.doc(`workspaces/${input.workspaceId}/members/${actor.uid}`), {
     teamIds: [...new Set([...(ctx.member.teamIds ?? []), teamId])].slice(0, 100),
   });

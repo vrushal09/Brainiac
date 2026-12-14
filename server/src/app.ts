@@ -1,5 +1,5 @@
 /**
- * The vBot server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
+ * The Brainiac server: the web app, its data, actions and files, plus the REST and MCP APIs, all on this PC.
  * It listens on the loopback address only and refuses requests from other web pages.
  */
 // First: it chooses the database file, before any other import opens one.
@@ -14,6 +14,7 @@ import { allowedOrigins } from './api/auth.js';
 import { cloudConfig } from './cloud/config.js';
 import { browserSignIn } from './cloud/browser-signin.js';
 import { teamMode } from './cloud/team.js';
+import { addBlockedStatuses, unifyAllStatuses } from './services/workflow.js';
 import * as exported from './index.js';
 import { auth, owner, ownerToken } from './platform/auth.js';
 import { startSchedules, startTriggers, sweepExpired } from './platform/events.js';
@@ -38,7 +39,7 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
 };
 
 /** Records only the server itself may touch, whatever the page asks for. */
@@ -53,6 +54,8 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
   // Scheduled jobs would run once on every member's PC, so team mode leaves them off.
   const stopSchedules = team ? () => {} : startSchedules(exported, db);
   sweepExpired(db);
+  // Team members can't edit workflows through sync, so there it is added when a task is first blocked.
+  if (!team) { await addBlockedStatuses(); await unifyAllStatuses(); }
   const sweep = setInterval(() => sweepExpired(db), 3_600_000);
   sweep.unref();
   void syncFiles().catch((e: unknown) => console.error('ImageKit copy failed; it will be retried at the next start', e));
@@ -109,7 +112,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
     const problem = await flow.finish((req.body ?? {}) as Record<string, unknown>);
     if (!problem) options.onSignedIn?.();
     res.status(problem ? 403 : 200).type('text/plain; charset=utf-8').set('Cache-Control', 'no-store')
-      .send(problem ?? 'Done. You can close this tab and return to vBot.');
+      .send(problem ?? 'Done. You can close this tab and return to Brainiac.');
   });
 
   app.get('/local/signin/result', (req, res) => {

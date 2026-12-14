@@ -1,4 +1,4 @@
-<img src="./.github/readme/banner.webp" alt="vBot: local-first project management. Your work, your control." width="100%">
+<img src="./.github/readme/banner.webp" alt="Brainiac: local-first project management. Your work, your control." width="100%">
 
 <img src="./.github/readme/intro.webp" alt="Issues, roadmap and docs that live on your PC, with no account and no cloud. Claude Code works alongside you through the desktop app, a REST API and an MCP server." width="100%">
 
@@ -19,7 +19,7 @@
 | `packages/runner` | `yg-runner` device agent ([docs/AGENT_RUNS.md](docs/AGENT_RUNS.md)) |
 
 - **Local only.** No sign-in, cloud database or hosting. The server listens on the loopback address and checks Host, Origin and the session token.
-- **Your data** is a SQLite file plus uploaded files in `%LOCALAPPDATA%\YG`. vBot copies the database into `backups\` there once a day and keeps the last 30. To restore one, close the app, copy it over `yg.db` and delete `yg.db-wal` and `yg.db-shm`. Uploaded files are copied to `backups\files` too. Updates replace the app, not this folder. Run one copy of the app at a time.
+- **Your data** is a SQLite file plus uploaded files in `%LOCALAPPDATA%\YG`. Brainiac copies the database into `backups\` there once a day and keeps the last 30. To restore one, close the app, copy it over `yg.db` and delete `yg.db-wal` and `yg.db-shm`. Uploaded files are copied to `backups\files` too. Updates replace the app, not this folder. Run one copy of the app at a time.
 - **Updates.** Every push to `main` publishes a Windows installer, and the installed app picks it up. The repository is private, so sign in once with `gh auth login`.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Backlog: [docs/PROGRESS.md](docs/PROGRESS.md). Some other documents in `docs/` predate the move off Firebase.

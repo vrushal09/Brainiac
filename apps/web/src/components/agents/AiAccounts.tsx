@@ -98,7 +98,7 @@ function AutoStartSetting() {
   );
 }
 
-/** The signed-in person's own PC and automatic start, for every member (Settings → Integrations). */
+/** The signed-in person's own PC and automatic start, for every member (Profile → Integrations). */
 export function MyAgent() {
   const ws = useWorkspace();
   const devices = useDevices(ws);
@@ -162,7 +162,7 @@ function useDeviceToken(mine: Device | undefined, wanted: boolean) {
 }
 
 /**
- * Settings → Integrations: which Claude Code / Codex sign-in automations use. vBot never signs in itself: a
+ * Profile → Integrations: which Claude Code / Codex sign-in automations use. Brainiac never signs in itself: a
  * command run on the user's PC uses the CLI's own sign-in there and reports whose it is.
  */
 export function AiAccounts() {
@@ -330,7 +330,7 @@ function RunCommand({ agent, token, connected }: { agent: AgentKind; token: stri
         <Button size="icon" variant="ghost" aria-label="Copy the command" onClick={() => void navigator.clipboard.writeText(command).then(() => toast.success('Copied'))}><Copy size={14} /></Button>
       </div>
       <ul className="list-disc space-y-0.5 pl-4 text-xs text-fg-muted">
-        {!__YG_REPO_DIR__ && <li>Replace the folder with where your copy of the vBot project is.</li>}
+        {!__YG_REPO_DIR__ && <li>Replace the folder with where your copy of the Brainiac project is.</li>}
         <li>It uses the {AGENT_LABEL[agent]} account signed in on your PC, and opens the sign-in if there is none. For another account, run <code>{agent === 'claude' ? 'claude auth login' : 'codex login'}</code> first.</li>
         <li>Keep that window open. Your password stays on your PC.</li>
       </ul>

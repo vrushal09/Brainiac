@@ -41,13 +41,13 @@ beforeAll(async () => {
 afterAll(async () => { await rm(home, { recursive: true, force: true }); });
 
 describe('usage', () => {
-  it('sums Claude tokens once per message, split by vBot, ignoring cache reads and old messages', async () => {
+  it('sums Claude tokens once per message, split by Brainiac, ignoring cache reads and old messages', async () => {
     const claude = (await readUsage([], NOW, {}, home)).list.find((u) => u.agent === 'claude')!;
     expect(claude.fiveHour).toMatchObject({ tokens: 100 + 200, vbotTokens: 100, percent: null });
     expect(claude.week.tokens).toBe(100 + 200 + 300);
     expect(claude).toMatchObject({ sessions: 1, vbotSessions: 1, topModels: [{ model: 'claude-x', tokens: 600 }] });
   });
-  it('reads Codex tokens, the vBot share and the live quota', async () => {
+  it('reads Codex tokens, the Brainiac share and the live quota', async () => {
     const codex = (await readUsage([], NOW, {}, home)).list.find((u) => u.agent === 'codex')!;
     expect(codex.fiveHour).toMatchObject({ tokens: 250, vbotTokens: 250, percent: 25 });
     expect(codex.fiveHour.resetsAt).toBe(NOW + 3_600_000);

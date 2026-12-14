@@ -1,7 +1,7 @@
 /**
  * GitHub access, for workspaces that chose to connect. With Firebase on, the token comes from “Sign in with
  * GitHub” in the page and is kept in the data folder (never copied to the cloud). Otherwise it is the GitHub CLI's
- * sign-in on this PC, and vBot stores nothing.
+ * sign-in on this PC, and Brainiac stores nothing.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -51,11 +51,15 @@ let cliSignIn = ghSignIn;
 /** Test hook. */
 export function setGithubCliForTests(token: CliToken, signIn: CliSignIn) { cliToken = token; cliSignIn = signIn; }
 
-/** `_server/github/items/{ws}`: not readable by the page. */
-const ref = (ws: string) => db.doc(`_server/github/items/${ws}`);
-const connected = async (ws: string) => (await ref(ws).get()).get('connected') === true;
+/**
+ * The sign-in belongs to the person at this PC, not to a workspace. `_server/github/items/{id}` is not readable
+ * by the page; older installs have one record per workspace, and any connected one still counts.
+ */
+const items = () => db.collection('_server/github/items');
+const PERSON = 'person';
+const connected = async () => !(await items().where('connected', '==', true).limit(1).get()).empty;
 
-const SIGN_IN = 'The GitHub CLI is signed out. Connect GitHub again (Settings → Integrations)';
+const SIGN_IN = 'The GitHub CLI is signed out. Connect GitHub again (Profile → Integrations)';
 
 async function login(token: string): Promise<string> {
   const res = await githubHttp({ url: 'https://api.github.com/user', method: 'GET', headers: githubHeaders(token) }).catch((e: unknown) => {
@@ -67,36 +71,36 @@ async function login(token: string): Promise<string> {
   return name;
 }
 
-export async function githubStatus(ws: string): Promise<{ login: string | null }> {
-  if (!await connected(ws)) return { login: null };
+export async function githubStatus(): Promise<{ login: string | null }> {
+  if (!await connected()) return { login: null };
   const token = await currentToken();
   return { login: token ? await login(token).catch(() => null) : null };
 }
 
 /** Connected at once when the CLI is already signed in; otherwise returns the code of a new sign-in. */
-export async function connectGithub(ws: string, oauth?: string): Promise<{ login: string } | { login: null; code: string; url: string }> {
+export async function connectGithub(oauth?: string): Promise<{ login: string } | { login: null; code: string; url: string }> {
   if (oauth) {
     const name = await login(oauth);
     mkdirSync(dataDir(), { recursive: true });
     writeFileSync(tokenFile(), oauth, { mode: 0o600 });
-    await ref(ws).set({ connected: true });
+    await items().doc(PERSON).set({ connected: true });
     return { login: name };
   }
   const token = await currentToken();
   const result = token ? { login: await login(token) } : { login: null, ...await cliSignIn() };
-  await ref(ws).set({ connected: true });
+  await items().doc(PERSON).set({ connected: true });
   return result;
 }
 
-/** vBot stops using the sign-in and forgets a token it was given. The CLI itself stays signed in. */
-export async function disconnectGithub(ws: string) {
-  await ref(ws).set({ connected: false });
-  const others = await db.collection('_server/github/items').where('connected', '==', true).limit(1).get();
-  if (others.empty) rmSync(tokenFile(), { force: true });
+/** Brainiac stops using the sign-in and forgets a token it was given. The CLI itself stays signed in. */
+export async function disconnectGithub() {
+  const all = await items().limit(200).get();
+  await Promise.all(all.docs.map((d) => d.ref.set({ connected: false })));
+  rmSync(tokenFile(), { force: true });
 }
 
-export async function githubToken(ws: string): Promise<string> {
-  if (!await connected(ws)) throw new AppError('failed-precondition', 'Connect GitHub first (Settings → Integrations)');
+export async function githubToken(): Promise<string> {
+  if (!await connected()) throw new AppError('failed-precondition', 'Connect GitHub first (Profile → Integrations)');
   const token = await currentToken();
   if (!token) throw new AppError('failed-precondition', SIGN_IN);
   return token;

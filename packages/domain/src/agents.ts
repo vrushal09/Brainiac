@@ -1,8 +1,8 @@
 /**
- * Agent runs: vBot as the control plane for coding agents on registered devices (docs/AGENT_RUNS.md).
+ * Agent runs: Brainiac as the control plane for coding agents on registered devices (docs/AGENT_RUNS.md).
  *
  *  - A **device** is a machine running `yg-runner`. It authenticates with its own device token, polls
- *    vBot (outbound only) and starts work through an adapter (`paradev` or a configured `command`).
+ *    Brainiac (outbound only) and starts work through an adapter (`paradev` or a configured `command`).
  *  - A **repository** describes a codebase agents work on: URL, branches, conventions, test command,
  *    preview URL pattern. Each device maps the repositories it has checked out (device-specific config).
  *  - An **agent brief** is the structured, agent-ready task spec stored next to an issue.
@@ -218,7 +218,7 @@ export const AI_ACCOUNT_METHODS = ['subscription', 'api_key', 'other'] as const;
 export const MAX_DEVICE_ACCOUNTS = 10;
 
 /**
- * An agent CLI sign-in found on a device. The credentials never leave that machine; vBot only learns whose
+ * An agent CLI sign-in found on a device. The credentials never leave that machine; Brainiac only learns whose
  * sign-in it is. `id` changes when someone else signs in, so a selection never moves to another account.
  */
 export const deviceAccountSchema = z.strictObject({
@@ -339,6 +339,8 @@ export interface RunMessage {
   pending?: boolean;
   /** User messages: files of the task sent along. */
   attachments?: { id: string; name: string }[];
+  /** User messages: how the agent should answer this one. */
+  options?: ReplyOptions;
 }
 
 export const MAX_MESSAGE_ATTACHMENTS = 5;
@@ -363,7 +365,7 @@ export const FAILED_PREFIX = 'FAILED:';
 /** What the Preview button says to the agent. */
 export const PREVIEW_REQUEST = [
   'Start a preview of this build.',
-  'Install dependencies if they are missing (keep lock files unchanged) and check that it builds. Do not start the server yourself and do not change any files: vBot starts it.',
+  'Install dependencies if they are missing (keep lock files unchanged) and check that it builds. Do not start the server yourself and do not change any files: Brainiac starts it.',
   'End your reply with one line in exactly this form:',
   'PREVIEW: http://localhost:<port> | <folder inside the repository, or .> | <command, such as npm run dev>',
 ].join('\n');
@@ -371,7 +373,7 @@ export const PREVIEW_REQUEST = [
 export interface PreviewSpec { url: string; folder: string; command: string[] }
 
 /**
- * The agent's `PREVIEW:` line. vBot runs the command itself, so only a package manager or node, with plain
+ * The agent's `PREVIEW:` line. Brainiac runs the command itself, so only a package manager or node, with plain
  * arguments, a folder inside the checkout and an address on this PC are accepted.
  */
 export function parsePreview(text: string): PreviewSpec | null {
@@ -458,7 +460,7 @@ export interface AgentRun {
   fromStatusId?: string | null;
   attempt: number;
   prUrl: string | null;
-  /** The pull request vBot raised or is following. */
+  /** The pull request Brainiac raised or is following. */
   pr?: RunPullRequest | null;
   /** Merged: the device is asked to remove this run's worktree (cleared once it has been told). */
   cleanupWorktree?: boolean;
@@ -545,7 +547,7 @@ export function renderAgentPrompt(input: {
   const { issue, brief, repo, run } = input;
   const refs = brief.references.map((r) => `- [${r.label.replace(/[[\]]/g, '')}](${r.url})`).join('\n');
   const report = [
-    `If the \`yg-runner\` command is available on this machine, report news to vBot with it:`,
+    `If the \`yg-runner\` command is available on this machine, report news to Brainiac with it:`,
     '',
     '```sh',
     `yg-runner report --run ${run.id} --message "what changed"         # progress note`,
@@ -557,8 +559,8 @@ export function renderAgentPrompt(input: {
   return [
     `# ${issue.identifier}: ${issue.title}`,
     '',
-    `You are working on **${repo.name}** (${repo.repoUrl}) for a task from vBot${input.issueUrl ? ` (${input.issueUrl})` : ''}, requested by ${input.requestedBy}.`,
-    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: vBot handles the pull request.`,
+    `You are working on **${repo.name}** (${repo.repoUrl}) for a task from Brainiac${input.issueUrl ? ` (${input.issueUrl})` : ''}, requested by ${input.requestedBy}.`,
+    `Work on branch \`${run.branch}\` (based on \`${run.baseBranch}\`). Commit with clear messages. Do not open a pull request, do not merge and never push to \`${run.baseBranch}\`: Brainiac handles the pull request.`,
     run.followUp === 'rebase' ? `This branch already has the work. Rebase it onto \`origin/${run.baseBranch}\`, resolve any conflicts and make sure it still works. Do not add other changes.` : '',
     run.followUp === 'fix' ? `This branch already has the work, but its pull request has failing checks or conflicts with \`${run.baseBranch}\`. Find out why and fix it.` : '',
     '',
@@ -585,6 +587,16 @@ export function renderAgentPrompt(input: {
 
 // ---------------------------------------------------------------- callable / runner payloads
 
+
+/** Claude Code settings a reply may change for the rest of the run. */
+export const RUN_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] as const;
+const replyOptionsShape = {
+  model: z.enum(RUN_MODELS).optional(),
+  effort: z.enum(AGENT_EFFORTS).optional(),
+  /** Answer this reply in plan mode: the agent reads and proposes, and changes nothing. */
+  plan: z.boolean().optional(),
+};
+export type ReplyOptions = { model?: (typeof RUN_MODELS)[number]; effort?: (typeof AGENT_EFFORTS)[number]; plan?: boolean };
 export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('createDevice'), workspaceId: idSchema, device: deviceCreateSchema }),
   z.strictObject({ action: z.literal('updateDevice'), workspaceId: idSchema, deviceId: idSchema, patch: deviceUpdateSchema }),
@@ -609,12 +621,12 @@ export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('refreshPr'), workspaceId: idSchema, runId: idSchema }),
   z.strictObject({ action: z.literal('mergePr'), workspaceId: idSchema, runId: idSchema, method: z.enum(MERGE_METHODS), headSha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
   z.strictObject({ action: z.literal('followUpRun'), workspaceId: idSchema, runId: idSchema, kind: z.enum(FOLLOW_UP_KINDS), base: branchName.optional() }),
-  z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX), attachmentIds: z.array(idSchema).max(MAX_MESSAGE_ATTACHMENTS).optional() }),
+  z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX), attachmentIds: z.array(idSchema).max(MAX_MESSAGE_ATTACHMENTS).optional(), ...replyOptionsShape }),
   z.strictObject({ action: z.literal('setAutoStart'), workspaceId: idSchema, mode: z.enum(AUTO_START_MODES), agent: z.enum(AGENT_KINDS) }),
   z.strictObject({ action: z.literal('setWorkers'), workspaceId: idSchema, maxParallel: z.number().int().min(1).max(MAX_USER_PARALLEL) }),
   z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName, agent: z.enum(AGENT_KINDS).default('claude') }),
   z.strictObject({ action: z.literal('repoBranches'), workspaceId: idSchema, repoUrl: httpsUrl }),
-  z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, fromStatusId: idSchema.nullable().optional() }),
+  z.strictObject({ action: z.literal('startTask'), workspaceId: idSchema, issueId: idSchema, fromStatusId: idSchema.nullable().optional(), agent: z.enum(AGENT_KINDS).optional() }),
 ]);
 
 /** The repository a project's tasks use: the one chosen for it last, else one that is for every project. */

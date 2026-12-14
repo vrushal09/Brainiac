@@ -9,6 +9,8 @@ import { desktop } from '@/lib/desktop';
 import { cn, timeAgo } from '@/lib/utils';
 import { useAi } from '@/stores/ai';
 import { Button } from '@/components/ui/Button';
+import { DictateButton } from '@/components/chat/DictateButton';
+import { MessageActions } from '@/components/chat/MessageActions';
 import { EmptyState, Spinner } from '@/components/ui/misc';
 
 const MODELS = [
@@ -38,6 +40,7 @@ function Chat() {
   const [sessions, setSessions] = useState<DesktopSession[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -144,8 +147,8 @@ function Chat() {
             {ai.messages.map((m, i) => m.role === 'tool' ? (
               <p key={i} className="truncate font-mono text-xs text-fg-subtle" title={m.text}>{m.text}</p>
             ) : (
-              <div key={i} className={cn('text-base [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-panel [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1', m.role === 'user' && 'ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-hover px-3 py-2')}>
-                {m.role === 'user' ? m.text : <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown>}
+              <div key={i} className={cn('group text-base [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-panel [&_pre]:p-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1', m.role === 'user' && 'ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-hover px-3 py-2')}>
+                {m.role === 'user' ? m.text : <><Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown><MessageActions text={m.text} /></>}
               </div>
             ))}
             {ai.busy && <p className="flex items-center gap-2 text-sm text-fg-muted"><Spinner />Claude is working…</p>}
@@ -155,10 +158,11 @@ function Chat() {
 
         {(ai.error || loadError) && <p role="alert" className="mx-4 mb-2 whitespace-pre-wrap rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{ai.error ?? loadError}</p>}
         <form className="flex items-end gap-2 border-t border-border p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <textarea aria-label="Message to Claude" value={draft} onChange={(e) => setDraft(e.target.value)} rows={2}
+          <textarea ref={box} aria-label="Message to Claude" value={draft} onChange={(e) => setDraft(e.target.value)} rows={2}
             placeholder={ready ? 'Message Claude (Enter to send, Shift+Enter for a new line)' : 'Choose a session or a project folder first'}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }}
             className="field-sizing-content max-h-48 min-h-14 flex-1 resize-none rounded-md border border-border bg-bg p-2.5 text-base outline-none placeholder:text-fg-subtle focus:border-accent focus:ring-2 focus:ring-accent/20" />
+          <DictateButton target={box} disabled={!ready} />
           {ai.busy
             ? <Button size="md" onClick={ai.stop} disabled={!ai.runId}><Square size={13} />Stop</Button>
             : <Button size="md" variant="primary" type="submit" disabled={!ready || !draft.trim()}>Send</Button>}

@@ -1,4 +1,4 @@
-import type { ProjectAccess, AgentAction, CreateWorkspaceInput, DashboardWorkspace, GithubAction, Role, TokenScope } from '@yg/domain';
+import type { ProjectAccess, AgentAction, CreateWorkspaceInput, DashboardWorkspace, GithubAction, Role, TokenScope, StatusAction } from '@yg/domain';
 import { postJson } from './local';
 
 function call<I, O>(name: string) {
@@ -28,6 +28,7 @@ export const api = {
   deleteStatus: call<{ workspaceId: string; statusId: string; replacementId: string }, { moved: number; done: boolean }>('deleteStatus'),
   resolveApproval: call<{ approvalId: string; approve: boolean }, { status: 'approved' | 'denied' }>('resolveApproval'),
   revokeApiToken: call<{ workspaceId: string; tokenId: string }, { ok: true }>('revokeApiToken'),
+  statuses: call<StatusAction, { ok: true }>('statuses'),
   github: call<GithubAction, unknown>('github'),
   /** Agent runs: devices, repositories, briefs, start / cancel (docs/AGENT_RUNS.md). */
   agents: call<AgentAction, unknown>('agents'),
