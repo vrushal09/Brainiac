@@ -202,13 +202,16 @@ export class Runner {
     const current = this.tracked.get(runId);
     if (this.previewing.has(runId) || (current && !current.waiting)) return;
     const run = current ?? this.sessions.get(runId);
-    const { text, preview, retry } = await this.deps.api.input(runId);
+    const { text, preview, retry, options } = await this.deps.api.input(runId);
     if (!text) return;
     try {
       if (!run) throw new Error('This PC no longer has the run’s session. Start the agent again');
       await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
       if (preview && !current) return await this.askForPreview(run);
-      const child = await resumeAgent(run, text, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+      // A model or effort picked in the chat stays for the rest of the run; plan mode is for this reply only.
+      if (options?.model) run.model = options.model;
+      if (options?.effort) run.effort = options.effort;
+      const child = await resumeAgent(run, text, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir }, options?.plan);
       // A reviewed run is working again.
       if (!current) await this.deps.api.report(runId, { status: 'running' });
       const next: TrackedRun = { ...run, waiting: false, pid: child.pid };

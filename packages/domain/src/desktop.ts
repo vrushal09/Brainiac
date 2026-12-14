@@ -71,6 +71,8 @@ export interface DesktopBridge {
   installUpdate(): Promise<void>;
   onUpdate(listener: (update: DesktopUpdate) => void): () => void;
   providers(): Promise<DesktopProviders>;
+  /** Opens Windows voice typing on whatever is focused. */
+  dictate(): Promise<void>;
   /** Token usage of the agent CLIs on this PC, from their local logs. */
   usage(): Promise<DesktopUsage>;
   /** Signs in on this PC if needed, then makes it the chosen provider. */

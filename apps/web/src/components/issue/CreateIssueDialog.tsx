@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Paperclip, Sparkles, TriangleAlert, UserRound, X } from 'lucide-react';
-import { MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS, PRIORITY_LABEL, buildImprovePrompt, buildLabelPrompt, parseImproved, parseLabelIds, type Priority } from '@yg/domain';
+import { MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS, PRIORITY_LABEL, buildImprovePrompt, buildLabelPrompt, parseImproved, parseLabelIds, projectRepo, type Priority } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { createIssue } from '@/data/issues';
+import { useAgentRepos } from '@/data/agents';
+import { useRepoAccess } from '@/data/repo-access';
+import { clearDraft, loadDraft, saveDraft } from '@/data/drafts';
 import { api, errorMessage } from '@/lib/api';
 import { uploadFile } from '@/lib/local';
 import { desktop } from '@/lib/desktop';
@@ -49,23 +52,51 @@ export function CreateIssueDialog() {
   const titleRef = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  /** The draft the fields belong to. State, not a ref, so it changes together with them. */
+  const [owner, setOwner] = useState('');
+  const draftKey = (team: string) => `yg.draft.${ws.workspace.id}.${team}.${createDefaults.parentId ?? ''}`;
+
+  /** Fills the fields from the project's draft, or empties them. What the button asked for wins over the draft. */
+  const fill = (team: string) => {
+    const draft = loadDraft(draftKey(team));
+    setTeamId(team);
+    setStatusId(createDefaults.statusId ?? draft?.statusId);
+    setPriority(createDefaults.priority ?? draft?.priority ?? 0);
+    setAssignees(createDefaults.assigneeIds ?? draft?.assigneeIds ?? []);
+    setLabels(draft?.labelIds ?? []);
+    setDue(draft?.dueDate ?? null);
+    setTitle(draft?.title ?? '');
+    setDescription(draft?.description ?? '');
+    setFiles(draft?.files ?? []);
+    setOwner(draftKey(team));
+  };
+
   useEffect(() => {
     if (!createOpen) return;
-    const t = createDefaults.teamId ?? (writableTeams.find((x) => x.id === here) ?? writableTeams.find((x) => ws.me.teamIds.includes(x.id)) ?? writableTeams[0])?.id ?? '';
-    setTeamId(t);
-    setStatusId(createDefaults.statusId);
-    setPriority(createDefaults.priority ?? 0);
-    setAssignees(createDefaults.assigneeIds ?? []);
+    fill(createDefaults.teamId ?? (writableTeams.find((x) => x.id === here) ?? writableTeams.find((x) => ws.me.teamIds.includes(x.id)) ?? writableTeams[0])?.id ?? '');
     setProject(createDefaults.projectId ?? null);
-    setLabels([]);
-    setDue(null);
-    setTitle('');
-    setDescription('');
-    setFiles([]);
     setWarnOpen(false);
     setPreview(false);
     // Only when the dialog opens: live workspace updates must not undo what was typed or picked.
   }, [createOpen, createDefaults]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (createOpen && owner) saveDraft(owner, { title, description, statusId, priority, assigneeIds, labelIds, dueDate }, files);
+  }, [createOpen, owner, title, description, statusId, priority, assigneeIds, labelIds, dueDate, files]);
+
+  /** Another project: its own draft, or else what was just typed moves there. */
+  const changeProject = (team: string) => {
+    if (loadDraft(draftKey(team))) return fill(team);
+    clearDraft(owner);
+    setTeamId(team);
+    setStatusId(undefined);
+    setLabels([]);
+    setOwner(draftKey(team));
+  };
+
+  const repo = projectRepo(useAgentRepos(ws).data, teamId);
+  const { login, of } = useRepoAccess(ws.workspace.id, repo ? [repo.repoUrl] : []);
+  const readOnly = !!login && !!repo && (of(repo.repoUrl) === 'read' || of(repo.repoUrl) === 'none');
 
   const statuses = ws.statusesByTeam.get(teamId) ?? [];
   const status = (statusId && ws.statusById.get(statusId)) || statuses.find((s) => s.category === 'unstarted') || statuses[0];
@@ -108,7 +139,7 @@ export function CreateIssueDialog() {
   };
 
   const submit = async () => {
-    if (!title.trim() || !teamId || busy || improving) return;
+    if (!title.trim() || !teamId || busy || improving || readOnly) return;
     setBusy(true);
     try {
       const chosenLabels = labelIds.length ? labelIds : await autoLabels();
@@ -130,12 +161,16 @@ export function CreateIssueDialog() {
       toast.success(`Created ${issue.identifier}`, {
         action: { label: 'Open', onClick: () => navigate(`/${ws.workspace.id}/issue/${issue.identifier}`) },
       });
+      clearDraft(owner);
       if (createMore) {
         setTitle('');
         setDescription('');
         setFiles([]);
         titleRef.current?.focus();
-      } else closeCreate();
+      } else {
+        setOwner('');
+        closeCreate();
+      }
     } catch (e) {
       toast.error(`Couldn't create issue: ${errorMessage(e)}`);
     } finally {
@@ -164,7 +199,7 @@ export function CreateIssueDialog() {
           <Picker
             placeholder="Project…"
             value={teamId}
-            onChange={(v) => { setTeamId(v); setStatusId(undefined); }}
+            onChange={changeProject}
             options={writableTeams.map((t) => ({ value: t.id, label: t.name, icon: <span className="font-mono text-xs">{t.key}</span> }))}
             trigger={<button type="button" className="rounded-md border border-border px-2 py-0.5 font-medium hover:bg-hover">{team?.name ?? 'Project'}</button>}
           />
@@ -281,10 +316,11 @@ export function CreateIssueDialog() {
               Create more
             </label>
           </div>
-          <Button type="submit" variant="primary" disabled={!title.trim() || !teamId || busy}>
+          <Button type="submit" variant="primary" disabled={!title.trim() || !teamId || busy || readOnly}>
             {busy ? 'Creating…' : 'Create issue'} <span className="kbd border-white/40 bg-transparent text-white">{modKey}↵</span>
           </Button>
         </div>
+        {readOnly && <p role="status" className="px-4 pb-3 text-sm text-warning">Read only: you have no push access to this project's repository.</p>}
         {!writableTeams.length && <p className="px-4 pb-3 text-sm text-danger">You don't have access to any project you can create issues in.</p>}
       </form>
     </Dialog>

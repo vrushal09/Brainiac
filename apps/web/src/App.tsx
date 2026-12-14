@@ -27,6 +27,10 @@ const ViewsPage = lazy(() => import('@/pages/Views').then((m) => ({ default: m.V
 const EverythingPage = lazy(() => import('@/pages/Everything').then((m) => ({ default: m.EverythingPage })));
 const AgentsPage = lazy(() => import('@/pages/Agents').then((m) => ({ default: m.AgentsPage })));
 const AutomationsPage = lazy(() => import('@/pages/Work').then((m) => ({ default: m.AutomationsPage })));
+const ProfilePage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.ProfilePage })));
+const ProfileIntegrationsPage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.ProfileIntegrationsPage })));
+const ProfileTokensPage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.ProfileTokensPage })));
+const InvitationsPage = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.InvitationsPage })));
 const AiPage = lazy(() => import('@/pages/Ai').then((m) => ({ default: m.AiPage })));
 const ViewPage = lazy(() => import('@/pages/Views').then((m) => ({ default: m.ViewPage })));
 
@@ -56,6 +60,10 @@ function AppRoutes() {
         <Route element={<HomeShell />}>
           <Route path="/" element={<Onboarding />} />
           <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/integrations" element={<ProfileIntegrationsPage />} />
+          <Route path="/profile/tokens" element={<ProfileTokensPage />} />
+          <Route path="/invitations" element={<InvitationsPage />} />
         </Route>
         <Route path="/connect" element={<ConnectPage />} />
         <Route path="/:workspaceId" element={<WorkspaceRoute />}>

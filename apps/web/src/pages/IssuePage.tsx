@@ -27,6 +27,7 @@ import { RecordRecent } from '@/data/recents';
 import { IssueAgentPanel } from '@/components/agents/IssueAgentPanel';
 import { OwnAiBadge } from '@/components/agents/AiBadge';
 import { RunChat } from '@/components/agents/RunChat';
+import { RepoGate } from '@/components/agents/RepoGate';
 import { useIssueRuns } from '@/data/agents';
 
 /** History written before the app was renamed stores the old name. */
@@ -70,7 +71,7 @@ export function IssuePanel({ identifier, backTo }: { identifier: string; backTo:
   );
   return (
     <aside data-panel aria-label="Issue details" className={cn('yg-slide absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-border bg-bg shadow-pop', !wide && 'md:w-[min(760px,75%)]')}>
-      {issue ? <IssueDetail key={issue.id} issue={issue} controls={controls} /> : (
+      {issue ? <RepoGate teamId={issue.teamId}><IssueDetail key={issue.id} issue={issue} controls={controls} /></RepoGate> : (
         <>
           <header className="flex h-11 shrink-0 items-center gap-1 px-3">{controls}</header>
           {loading

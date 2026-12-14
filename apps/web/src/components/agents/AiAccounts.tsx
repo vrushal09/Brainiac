@@ -98,7 +98,7 @@ function AutoStartSetting() {
   );
 }
 
-/** The signed-in person's own PC and automatic start, for every member (Settings → Integrations). */
+/** The signed-in person's own PC and automatic start, for every member (Profile → Integrations). */
 export function MyAgent() {
   const ws = useWorkspace();
   const devices = useDevices(ws);
@@ -162,7 +162,7 @@ function useDeviceToken(mine: Device | undefined, wanted: boolean) {
 }
 
 /**
- * Settings → Integrations: which Claude Code / Codex sign-in automations use. Brainiac never signs in itself: a
+ * Profile → Integrations: which Claude Code / Codex sign-in automations use. Brainiac never signs in itself: a
  * command run on the user's PC uses the CLI's own sign-in there and reports whose it is.
  */
 export function AiAccounts() {

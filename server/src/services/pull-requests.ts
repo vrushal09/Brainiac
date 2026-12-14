@@ -29,7 +29,7 @@ async function load(actor: Actor, ws: string, runId: string, write: boolean): Pr
   const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
   const slug = repo && /^https:\/\/github\.com\//i.test(repo.repoUrl) ? repoSlug(repo.repoUrl) : null;
   if (!slug) throw new AppError('failed-precondition', 'Pull requests from Brainiac work with GitHub repositories only');
-  return { ctx, run, slug, api: await repositoryApi(ws, slug) };
+  return { ctx, run, slug, api: await repositoryApi(slug) };
 }
 
 const requireReady = (run: AgentRun) => {
@@ -159,7 +159,7 @@ export async function sweepOpenPrs(limit = 50) {
       if (await isWorkspacePaused(ws)) continue;
       const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
       const slug = repo ? repoSlug(repo.repoUrl) : null;
-      if (slug) await apply(ws, run.id, slug, await current(await repositoryApi(ws, slug), run, slug), null);
+      if (slug) await apply(ws, run.id, slug, await current(await repositoryApi(slug), run, slug), null);
     } catch (e) {
       console.warn(`${run.identifier}: the pull request could not be checked`, e instanceof Error ? e.message : e);
     }
@@ -181,7 +181,7 @@ export async function sweepMergedBuilds(limit = 50) {
       const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
       const slug = repo ? repoSlug(repo.repoUrl) : null;
       if (!slug || !run.pr?.mergeSha) continue;
-      const api = await repositoryApi(ws, slug);
+      const api = await repositoryApi(slug);
       let build = await commitBuild(api, run.pr.mergeSha);
       const age = now() - (run.pr.mergedAt ?? 0);
       if (build !== 'failing') {

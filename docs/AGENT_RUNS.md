@@ -35,7 +35,7 @@ Every run is told to finish the whole task, test it, and fix and retest until it
 |---|---|---|
 | Device | Settings → Device settings; `workspaces/{ws}/devices/{id}` | A machine running `yg-runner`. Name, adapter, runs at the same time (1–8), paused, allowed developers, repository mapping. Its status (online, agents found, Paradev projects, developer identities) comes from the runner's check-ins. |
 | Device token | shown once; hash in `deviceSecrets/{id}` (no client access) | `ygd_<workspace>.<device>.<secret>`. Lets the device take and update runs in this workspace only. Rotate or delete the device to revoke. |
-| Repository | Settings → Integrations; `agentRepos/{id}` | Where code goes: repo URL, default branch, branch prefix (`yg/`), team limits, instructions for the agent, setup/test commands, preview URL pattern, the status to move the issue to on review (default "In Review"). |
+| Repository | Workspace settings → Repositories; `agentRepos/{id}` | Where code goes: repo URL, default branch, branch prefix (`yg/`), team limits, instructions for the agent, setup/test commands, preview URL pattern, the status to move the issue to on review (default "In Review"). |
 | Agent brief | issue page → Agent brief; `agentBriefs/{issueId}` | The task: goal, acceptance criteria, context, how to verify, out of scope, links, repository, device (or any free device), works for (developer), agent (Claude Code or Codex), model, effort, base branch. A readiness checklist gates Start: clear title, goal of 20+ characters, at least one criterion, a repository. |
 | Run | `agentRuns/{id}` (+ `events`, `prompt/current`) | One attempt. Status: queued → starting → running → review, or failed / canceled. |
 
@@ -59,7 +59,7 @@ Each person chooses under **Settings → Linked accounts → AI agent**: *Off* (
 
 ## Workers (tasks worked on at once)
 
-Each person sets how many of their own tasks work at the same time (Settings → Integrations → AI agent → "Tasks worked on at once", 1–8, default 2). The limit is per person, across all projects and all of their devices; the other tasks stay queued and start as running ones finish. A run waiting for an answer doesn't count. The device's own "max concurrent" still applies on top. Stored as `maxParallel` in `agentPrefs/{uid}`, enforced in `claim` (`server/src/services/agents.ts`).
+Each person sets how many of their own tasks work at the same time (Profile → Integrations → AI agent → "Tasks worked on at once", 1–8, default 2). The limit is per person, across all projects and all of their devices; the other tasks stay queued and start as running ones finish. A run waiting for an answer doesn't count. The device's own "max concurrent" still applies on top. Stored as `maxParallel` in `agentPrefs/{uid}`, enforced in `claim` (`server/src/services/agents.ts`).
 
 ## Raise PR and Merge
 
@@ -119,7 +119,7 @@ The runner reports which agents (`claude`, `codex`) are on the PATH and, with th
 
 ## AI accounts
 
-Settings → Integrations → AI integration → **Connect to Claude Code** / **Connect to Codex** (admins) chooses whose AI sign-in automations use, one per agent. YG never signs in to Claude or Codex itself and never receives their credentials: the runner asks the CLIs on its machine (`claude auth status`, `codex login status`) and reports who is signed in. The choice is stored as `selectedAccounts` on that device. Automatic start uses the person's own PC.
+Profile → Integrations → AI integration → **Connect to Claude Code** / **Connect to Codex** (admins) chooses whose AI sign-in automations use, one per agent. YG never signs in to Claude or Codex itself and never receives their credentials: the runner asks the CLIs on its machine (`claude auth status`, `codex login status`) and reports who is signed in. The choice is stored as `selectedAccounts` on that device. Automatic start uses the person's own PC.
 
 **Device settings is turned off in the UI** (owner, 2026-12-11), so devices and repository mappings can't be edited and the setup steps below that use that page don't apply for now. To connect, the popup shows one command to run on your PC: `yg-runner connect --agent claude|codex --url … --token …`. It signs in with the CLI's own page if needed, links the PC and keeps running; the popup then shows the connected account.
 

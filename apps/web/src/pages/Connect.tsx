@@ -72,7 +72,7 @@ export function ConnectPage() {
             <ul className="mb-4 space-y-1 text-sm">
               {info.scopes.map((s) => <li key={s} className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-success" />{SCOPE_TEXT[s] ?? s}</li>)}
             </ul>
-            <p className="mb-4 text-xs text-fg-muted">Sensitive changes made by AI agents still need your approval under Agent runs. Disconnect at any time in Settings → API tokens.</p>
+            <p className="mb-4 text-xs text-fg-muted">Sensitive changes made by AI agents still need your approval under Agent runs. Disconnect at any time in your profile → API tokens.</p>
             <div className={cn('mb-4 rounded-md border p-3 text-sm', info.loopback ? 'border-warning bg-warning/10' : 'border-border')}>
               <p>After you decide, you’ll be sent to <b className="break-all">{info.redirectHost}</b>.</p>
               {info.loopback && (

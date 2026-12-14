@@ -16,6 +16,8 @@ import { RunChat } from '@/components/agents/RunChat';
 import { Approvals } from '@/components/agents/Approvals';
 import { AutomationRules } from './SettingsAutomations';
 import { workItems, type WorkTab } from './work-items';
+import { seenKey, useSeen } from '@/data/seen';
+import { Avatar } from '@/components/ui/Avatar';
 
 const TABS = [
   { id: 'active', label: 'In progress', icon: LoaderCircle, empty: 'Nothing running', hint: 'Move a task to In progress.' },
@@ -72,6 +74,10 @@ export function AutomationsPage() {
     priority: priority ? Number(priority) : undefined, labelId: labelId || undefined,
     since: days > 0 ? Date.now() - days * 86_400_000 : undefined,
   }), [runs.data, issues.data, only, person, viewer, priority, labelId, days]);
+  // Opening a tab is seeing what is in it, so its number goes.
+  const seen = useSeen((s) => s.keys);
+  useEffect(() => { if (tab !== 'rules') useSeen.getState().mark(all[tab]); }, [all, tab]);
+  const unseen = (id: WorkTab) => (id === 'done' || id === tab ? 0 : all[id].filter((i) => !seen.has(seenKey(i))).length);
   const words = search.trim().toLowerCase();
   const list = tab === 'rules' ? [] : all[tab].filter((i) => !words || `${i.identifier} ${i.title}`.toLowerCase().includes(words));
   // Only a run in the list can be opened: someone not on the task cannot reach it through a link either.
@@ -98,7 +104,7 @@ export function AutomationsPage() {
           {TABS.map((t) => (
             <button key={t.id} type="button" aria-pressed={tab === t.id} aria-label={t.label} title={t.label} className={chip(tab === t.id)} onClick={() => set('tab', t.id)}>
               <t.icon size={14} />{tab === t.id && t.label}
-              {all[t.id].length > 0 && <span className="min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg">{all[t.id].length}</span>}
+              {unseen(t.id) > 0 && <span className="min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg">{unseen(t.id)}</span>}
             </button>
           ))}
           {hasRules && <button type="button" aria-pressed={tab === 'rules'} aria-label="Rules" title="Rules" className={chip(tab === 'rules')} onClick={() => set('tab', 'rules')}><SlidersHorizontal size={14} />{tab === 'rules' && 'Rules'}</button>}
@@ -183,6 +189,9 @@ export function AutomationsPage() {
                       <span className="mt-1 flex items-center gap-2 text-xs text-fg-muted">
                         {item.run?.waiting ? <span className="inline-flex h-5 items-center rounded bg-warning/15 px-1.5 text-warning" title="Needs answer"><TriangleAlert size={12} aria-hidden /><span className="sr-only">Needs answer</span></span>
                           : item.run ? <RunStatusBadge status={item.run.status} /> : <span title="No agent"><Bot size={13} className="text-fg-subtle" aria-label="No agent" /></span>}
+                        <span className="flex shrink-0 -space-x-1">
+                          {item.userIds.slice(0, 3).map((id) => <Avatar key={id} id={id} name={ws.memberById.get(id)?.displayName ?? 'Someone'} photoURL={ws.memberById.get(id)?.photoURL} size={16} />)}
+                        </span>
                         <span className="min-w-0 flex-1 truncate">{item.userIds.map(name).join(', ') || 'Unassigned'}</span>
                         <span className="shrink-0 text-fg-subtle">{timeAgo(item.at)}</span>
                       </span>

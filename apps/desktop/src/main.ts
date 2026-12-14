@@ -139,6 +139,18 @@ async function complete(prompt: unknown): Promise<string> {
   }
 }
 
+/** Presses Win+H, the Windows voice typing shortcut; it types into the focused box. */
+async function voiceTyping() {
+  if (process.platform !== 'win32') throw new Error('Voice input needs Windows voice typing');
+  const script = [
+    `Add-Type -Namespace Yg -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'`,
+    // Win down, H down, H up, Win up.
+    ...[[0x5b, 0], [0x48, 0], [0x48, 2], [0x5b, 2]].map(([key, flags]) => `[Yg.Keys]::keybd_event(${key}, 0, ${flags}, [System.UIntPtr]::Zero)`),
+  ].join('; ');
+  const done = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]);
+  if (done.code !== 0) throw new Error('Windows voice typing could not be opened. Press Win+H');
+}
+
 function handle<A extends unknown[]>(channel: string, fn: (...args: A) => unknown) {
   ipcMain.handle(`yg:${channel}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     if (!event.senderFrame?.url.startsWith(`${server.origin}/`)) throw new Error('Not allowed');
@@ -148,6 +160,7 @@ function handle<A extends unknown[]>(channel: string, fn: (...args: A) => unknow
 
 function register() {
   handle('update', currentUpdate);
+  handle('dictate', voiceTyping);
   handle('checkUpdate', checkUpdate);
   handle('installUpdate', installUpdate);
   handle('providers', providers);

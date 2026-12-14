@@ -17,3 +17,4 @@ export * from './desktop.js';
 export * from './automation-modes.js';
 export * from './automation.js';
 export * from './issue-assist.js';
+export * from './statuses.js';

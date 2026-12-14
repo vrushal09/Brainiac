@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { DropdownMenu } from 'radix-ui';
 import { collection, limit, onSnapshot, query, where } from '@yg/localdb/client';
 import { toast } from 'sonner';
@@ -76,8 +76,20 @@ export function Sidebar() {
       <div className="flex items-center gap-1 border-t border-border pt-1.5">
         <NavItem to={`${base}/settings`} className="min-w-0 flex-1" icon={<Settings size={15} />} label="Settings" />
         <ThemeSwitch />
+        <ProfileButton />
       </div>
     </nav>
+  );
+}
+
+/** Your picture, always in reach: profile, sign-ins and preferences. */
+function ProfileButton() {
+  const user = useSession((s) => s.user);
+  if (!user) return null;
+  return (
+    <Link to="/profile" aria-label="Your profile" title="Your profile" className="flex shrink-0 rounded-full">
+      <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={24} />
+    </Link>
   );
 }
 
@@ -367,8 +379,8 @@ function WorkspaceSwitcher() {
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <DropdownMenu.Item onSelect={() => navigate('/')} className={item}><LayoutGrid size={14} />Manage workspaces</DropdownMenu.Item>
           <DropdownMenu.Item onSelect={() => navigate('/onboarding?new=1')} className={item}><Plus size={14} />Create or join workspace</DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => navigate(`/${ws.workspace.id}/settings/account`)} className={item}>
-            {user && <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={16} />}Account
+          <DropdownMenu.Item onSelect={() => navigate('/profile')} className={item}>
+            {user && <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={16} />}Your profile
           </DropdownMenu.Item>
           {googleSignIn && <DropdownMenu.Item onSelect={() => void signOut()} className={item}><LogOut size={14} />Sign out</DropdownMenu.Item>}
         </DropdownMenu.Content>

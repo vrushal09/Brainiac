@@ -339,6 +339,8 @@ export interface RunMessage {
   pending?: boolean;
   /** User messages: files of the task sent along. */
   attachments?: { id: string; name: string }[];
+  /** User messages: how the agent should answer this one. */
+  options?: ReplyOptions;
 }
 
 export const MAX_MESSAGE_ATTACHMENTS = 5;
@@ -585,6 +587,16 @@ export function renderAgentPrompt(input: {
 
 // ---------------------------------------------------------------- callable / runner payloads
 
+
+/** Claude Code settings a reply may change for the rest of the run. */
+export const RUN_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] as const;
+const replyOptionsShape = {
+  model: z.enum(RUN_MODELS).optional(),
+  effort: z.enum(AGENT_EFFORTS).optional(),
+  /** Answer this reply in plan mode: the agent reads and proposes, and changes nothing. */
+  plan: z.boolean().optional(),
+};
+export type ReplyOptions = { model?: (typeof RUN_MODELS)[number]; effort?: (typeof AGENT_EFFORTS)[number]; plan?: boolean };
 export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('createDevice'), workspaceId: idSchema, device: deviceCreateSchema }),
   z.strictObject({ action: z.literal('updateDevice'), workspaceId: idSchema, deviceId: idSchema, patch: deviceUpdateSchema }),
@@ -609,7 +621,7 @@ export const agentActionSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('refreshPr'), workspaceId: idSchema, runId: idSchema }),
   z.strictObject({ action: z.literal('mergePr'), workspaceId: idSchema, runId: idSchema, method: z.enum(MERGE_METHODS), headSha: z.string().regex(/^[a-f0-9]{40,64}$/) }),
   z.strictObject({ action: z.literal('followUpRun'), workspaceId: idSchema, runId: idSchema, kind: z.enum(FOLLOW_UP_KINDS), base: branchName.optional() }),
-  z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX), attachmentIds: z.array(idSchema).max(MAX_MESSAGE_ATTACHMENTS).optional() }),
+  z.strictObject({ action: z.literal('sendMessage'), workspaceId: idSchema, runId: idSchema, text: z.string().trim().min(1).max(RUN_MESSAGE_MAX), attachmentIds: z.array(idSchema).max(MAX_MESSAGE_ATTACHMENTS).optional(), ...replyOptionsShape }),
   z.strictObject({ action: z.literal('setAutoStart'), workspaceId: idSchema, mode: z.enum(AUTO_START_MODES), agent: z.enum(AGENT_KINDS) }),
   z.strictObject({ action: z.literal('setWorkers'), workspaceId: idSchema, maxParallel: z.number().int().min(1).max(MAX_USER_PARALLEL) }),
   z.strictObject({ action: z.literal('setProjectCode'), workspaceId: idSchema, teamId: idSchema, repoUrl: httpsUrl, defaultBranch: branchName, agent: z.enum(AGENT_KINDS).default('claude') }),

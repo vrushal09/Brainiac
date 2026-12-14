@@ -1,4 +1,4 @@
-import type { AgentKind, ClaimedRun, DeviceAdapter, DeviceRepoMapping, RunnerHeartbeat, RunnerMessages, RunnerReport } from '@yg/domain';
+import type { AgentKind, ClaimedRun, DeviceAdapter, DeviceRepoMapping, RunnerHeartbeat, RunnerMessages, RunnerReport, ReplyOptions } from '@yg/domain';
 
 export interface HeartbeatResult {
   device: { id: string; name: string; adapter: DeviceAdapter; maxConcurrent: number; paused: boolean; repos: Record<string, DeviceRepoMapping> };
@@ -17,7 +17,7 @@ export interface RunnerApi {
   report(runId: string, input: RunnerReport): Promise<{ status: string; ignored?: boolean }>;
   pick(issueId: string, answer: string): Promise<unknown>;
   messages(runId: string, input: RunnerMessages): Promise<unknown>;
-  input(runId: string): Promise<{ text: string | null; preview?: boolean; retry?: boolean }>;
+  input(runId: string): Promise<{ text: string | null; preview?: boolean; retry?: boolean; options?: ReplyOptions }>;
 }
 
 export class RunnerApiError extends Error {

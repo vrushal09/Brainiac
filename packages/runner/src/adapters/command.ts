@@ -41,8 +41,9 @@ export function defaultCommand(agent: AgentKind, model: string | null, effort: s
 }
 
 /** Claude Code with its events on stdout, continuing `sessionId` when there is one. */
-export function chatCommand(model: string | null, effort: string | null, sessionId?: string, readDir?: string): string[] {
+export function chatCommand(model: string | null, effort: string | null, sessionId?: string, readDir?: string, plan = false): string[] {
   const [file, print, ...rest] = defaultCommand('claude', model, effort);
+  if (plan) rest.splice(rest.indexOf('--permission-mode') + 1, 1, 'plan');
   return [file!, print!, '--output-format', 'stream-json', '--verbose', ...(sessionId ? ['--resume', sessionId] : []), ...(readDir ? ['--add-dir', readDir] : []), ...rest];
 }
 
@@ -52,9 +53,9 @@ function agentEnv(env: NodeJS.ProcessEnv, run: { id: string; identifier: string;
 }
 
 /** Sends a reply to the run's agent session, in its worktree. */
-export async function resumeAgent(run: TrackedRun, text: string, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>) {
+export async function resumeAgent(run: TrackedRun, text: string, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>, plan = false) {
   if (!run.worktree || !run.logFile || !run.sessionId || !existsSync(run.worktree)) throw new Error('This PC no longer has the run’s session. Start the agent again');
-  const [file, ...args] = chatCommand(run.model ?? null, run.effort ?? null, run.sessionId, join(ctx.homeDir, '.yg-runner', 'runs', run.runId));
+  const [file, ...args] = chatCommand(run.model ?? null, run.effort ?? null, run.sessionId, join(ctx.homeDir, '.yg-runner', 'runs', run.runId), plan);
   return ctx.spawn(file!, args, {
     cwd: run.worktree, logFile: run.logFile, input: text,
     env: agentEnv(ctx.env, { id: run.runId, identifier: run.identifier, branch: run.branch, baseBranch: run.baseBranch }, join(ctx.homeDir, '.yg-runner', 'runs', run.runId, 'prompt.md')),

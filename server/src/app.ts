@@ -14,7 +14,7 @@ import { allowedOrigins } from './api/auth.js';
 import { cloudConfig } from './cloud/config.js';
 import { browserSignIn } from './cloud/browser-signin.js';
 import { teamMode } from './cloud/team.js';
-import { addBlockedStatuses } from './services/workflow.js';
+import { addBlockedStatuses, unifyAllStatuses } from './services/workflow.js';
 import * as exported from './index.js';
 import { auth, owner, ownerToken } from './platform/auth.js';
 import { startSchedules, startTriggers, sweepExpired } from './platform/events.js';
@@ -39,7 +39,7 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
 };
 
 /** Records only the server itself may touch, whatever the page asks for. */
@@ -55,7 +55,7 @@ export async function startServer(options: ServerOptions = {}): Promise<YgServer
   const stopSchedules = team ? () => {} : startSchedules(exported, db);
   sweepExpired(db);
   // Team members can't edit workflows through sync, so there it is added when a task is first blocked.
-  if (!team) await addBlockedStatuses();
+  if (!team) { await addBlockedStatuses(); await unifyAllStatuses(); }
   const sweep = setInterval(() => sweepExpired(db), 3_600_000);
   sweep.unref();
   void syncFiles().catch((e: unknown) => console.error('ImageKit copy failed; it will be retried at the next start', e));

@@ -1,6 +1,8 @@
-import { useState, type ReactNode } from 'react';
-import { Outlet, useLocation, useOutletContext } from 'react-router';
-import { LayoutGrid, Menu } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
+import { Cable, CircleUser, KeyRound, LayoutGrid, Mail, Menu } from 'lucide-react';
+import { useInvites } from '@/data/invites';
+import { Avatar } from '@/components/ui/Avatar';
 import { BuildInfo } from '@/components/ui/BuildInfo';
 import { useSession } from '@/stores/session';
 import { NavItem, ThemeSwitch } from './Sidebar';
@@ -16,6 +18,8 @@ export function HomeShell() {
   const user = useSession((s) => s.user)!;
   const [mobileNav, setMobileNav] = useState(false);
   const { pathname } = useLocation();
+  const invites = useInvites((s) => s.items.length);
+  useEffect(() => { void useInvites.getState().load(); }, []);
   // The mobile drawer closes once a link in it takes you somewhere.
   const [navAt, setNavAt] = useState(pathname);
   if (navAt !== pathname) { setNavAt(pathname); setMobileNav(false); }
@@ -31,9 +35,17 @@ export function HomeShell() {
       <div className="-mt-1 mb-1.5"><BuildInfo /></div>
       <div className="space-y-px">
         <NavItem to="/" end icon={<LayoutGrid size={15} />} label="Workspaces" />
+        <NavItem to="/invitations" icon={<Mail size={15} />} label="Invitations" badge={invites > 0 && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold text-accent-fg tabular-nums">{invites}</span>} />
+        <p className="px-2 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-fg uppercase">Your profile</p>
+        <NavItem to="/profile" end icon={<CircleUser size={15} />} label="General" />
+        <NavItem to="/profile/integrations" icon={<Cable size={15} />} label="Integrations" />
+        <NavItem to="/profile/tokens" icon={<KeyRound size={15} />} label="API tokens" />
       </div>
       <div className="mt-auto border-t border-border pt-2">
-        <p className="truncate px-2 pb-1 text-xs text-fg-subtle" title={user.email ?? undefined}>{user.email}</p>
+        <Link to="/profile" className="mb-1 flex items-center gap-2 rounded-md px-2 py-1 hover:bg-hover" title={user.email ?? undefined}>
+          <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={22} />
+          <span className="min-w-0 truncate text-xs text-fg-muted">{user.email ?? user.displayName}</span>
+        </Link>
         <div className="flex justify-end"><ThemeSwitch /></div>
       </div>
     </nav>

@@ -342,7 +342,7 @@ export async function prepareDispatch(tx: Transaction, ctx: WorkspaceContext, is
   }, t);
   if (!candidates.length) {
     const why = rejected.map((r) => `${r.device.name}: ${r.reason}`).join('; ');
-    throw new AppError('failed-precondition', devices.length ? `No device can take this run (${why})` : 'Connect your PC first: Settings → Integrations → AI integration');
+    throw new AppError('failed-precondition', devices.length ? `No device can take this run (${why})` : 'Connect your PC first: Profile → Integrations → AI integration');
   }
 
   const runRef = runsCol(ws).doc();
@@ -544,7 +544,9 @@ export async function agentAction(actor: Actor, raw: unknown) {
     case 'refreshPr': return refreshPr(actor, ws, input.runId);
     case 'mergePr': return mergePr(actor, ws, input);
     case 'followUpRun': return followUpRun(actor, ws, input);
-    case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text, input.attachmentIds);
+    case 'sendMessage': return sendMessage(actor, ws, input.runId, input.text, input.attachmentIds, {
+      ...(input.model ? { model: input.model } : {}), ...(input.effort ? { effort: input.effort } : {}), ...(input.plan ? { plan: true } : {}),
+    });
     case 'setAutoStart': return setAutoStart(actor, ws, input.mode, input.agent);
     case 'setWorkers': return setWorkers(actor, ws, input.maxParallel);
     case 'setProjectCode': return setProjectCode(actor, ws, input);

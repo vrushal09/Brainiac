@@ -4,6 +4,15 @@ Last updated: 2026-12-09. Status: `done` (merged to main + verified by lead), `i
 Priorities: P0 = release-blocking, P1 = release-required, P2 = post-release.
 Test results are only recorded here when the lead re-ran them; claims by workers are marked "(worker)".
 
+## Settings, profile and chat rework (2026-12-14)
+
+Workspace settings hold workspace things only; sign-ins, preferences, API tokens and invitations moved to the profile. Statuses are one list per workspace. A project whose repository you cannot push to is read only for you (in the app; GitHub itself refuses the push). Turned off:
+- Custom fields: not shown or editable; stored values are kept.
+- Import & export and webhooks: no settings pages. The server routes remain, and webhooks created earlier still deliver.
+- Device settings (as before).
+
+Not verified yet: none of the new screens was opened in the running app; Claude slash commands, model/effort and plan mode in a live run; Windows voice typing; the Claude plan limits (undocumented Anthropic endpoint). Not done: the workspace-wide issue lists do not apply the read-only rule, and voice input is missing in the Inbox chat.
+
 ## Agent automation (branch `feat/agent-automation`, 2026-12-12, not deployed)
 
 Built: assigned task → repository pick → agent on the person's PC → Raise PR → Merge; the Automations page shows work in progress with a chat per agent run ([plan](AUTOMATION_PLAN.md), [how it works](AGENT_RUNS.md)). Open before release:

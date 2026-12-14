@@ -47,7 +47,7 @@ export async function setProjectCode(actor: Actor, ws: string, input: { teamId: 
 /** The branches work can start from and be merged into. */
 export async function listRepoBranches(actor: Actor, ws: string, repoUrl: string) {
   await authorize(actor, ws, 'agents.run');
-  const api = await repositoryApi(ws, slugOf(repoUrl));
+  const api = await repositoryApi(slugOf(repoUrl));
   const [list, repo] = await Promise.all([api.call<{ name: string }[]>('/branches?per_page=100'), api.call<{ default_branch?: string }>('')]);
   if (list.status !== 200) throw githubError('GitHub didn’t list the branches', list);
   const branches = list.data.map((b) => b.name);

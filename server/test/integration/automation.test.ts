@@ -178,6 +178,8 @@ describe('assigned task starts an agent', () => {
 describe('raise and merge', () => {
   /** A finished run of Mia's: the agent pushed its branch. */
   async function ready() {
+    // The sign-in belongs to the person, so one left by an earlier test would still count here.
+    await disconnectGithub();
     const s = await setup();
     await s.autoStart('auto');
     const issue = await s.assign('Fix the login redirect', DESCRIPTION);
@@ -189,25 +191,25 @@ describe('raise and merge', () => {
     const merge = (actor: Actor, headSha = SHA) => act(actor, { action: 'mergePr', workspaceId: s.ws, runId, method: 'squash', headSha });
     return { ...s, issue, runId, run, raise, merge };
   }
-  const connect = (ws: string) => connectGithub(ws);
+  const connect = () => connectGithub();
 
-  it('does nothing on GitHub until the workspace connected and the CLI is signed in', async () => {
+  it('does nothing on GitHub until the person connected and the CLI is signed in', async () => {
     const s = await ready();
     await expect(s.raise(member)).rejects.toThrow(/Connect GitHub first/);
     expect(gh.calls).toHaveLength(0);
     gh.signedIn = false;
-    expect(await connectGithub(s.ws)).toMatchObject({ login: null, code: 'ABCD-1234' });
+    expect(await connectGithub()).toMatchObject({ login: null, code: 'ABCD-1234' });
     await expect(s.raise(member)).rejects.toThrow(/signed out/);
     gh.signedIn = true;
-    expect(await connectGithub(s.ws)).toEqual({ login: 'mia' });
-    expect(JSON.stringify((await db.doc(`_server/github/items/${s.ws}`).get()).data())).not.toContain('gho_test');
-    await disconnectGithub(s.ws);
+    expect(await connectGithub()).toEqual({ login: 'mia' });
+    expect(JSON.stringify((await db.doc('_server/github/items/person').get()).data())).not.toContain('gho_test');
+    await disconnectGithub();
     await expect(s.raise(member)).rejects.toThrow(/Connect GitHub first/);
   });
 
   it('opens the PR into the chosen branch, merges it and closes the task', async () => {
     const s = await ready();
-    await connect(s.ws);
+    await connect();
     expect(await act(member, { action: 'listBranches', workspaceId: s.ws, runId: s.runId })).toEqual({ branches: ['main', 'release'], default: 'main' });
     await expect(s.raise(other)).rejects.toThrow(/Only the developer/);
     await s.raise(member);
@@ -228,7 +230,7 @@ describe('raise and merge', () => {
 
   it('merges when a person puts the task in Done, deletes the branch and has the PC remove the worktree', async () => {
     const s = await ready();
-    await connect(s.ws);
+    await connect();
     await s.raise(member);
     const before = { statusCategory: 'started' };
     await mergeOnDone(s.ws, s.issue.id, before, { statusCategory: 'completed', lastVia: 'agent' });
@@ -244,7 +246,7 @@ describe('raise and merge', () => {
 
   it('follows a merge made on GitHub when refreshed', async () => {
     const s = await ready();
-    await connect(s.ws);
+    await connect();
     await s.raise(member);
     gh.pr!.merged = true;
     await act(member, { action: 'refreshPr', workspaceId: s.ws, runId: s.runId });
@@ -297,7 +299,7 @@ describe('agent chat', () => {
 describe('a task moved to In progress', () => {
   it('goes to the agent with its files, raises the pull request into the chosen branch and ends in Done once merged', async () => {
     const s = await setup([]);
-    await connectGithub(s.ws, 'gho_test');
+    await connectGithub('gho_test');
     await act(member, { action: 'setProjectCode', workspaceId: s.ws, teamId: s.teamId, repoUrl: 'https://github.com/acme/web', defaultBranch: 'release' });
     expect(await act(member, { action: 'repoBranches', workspaceId: s.ws, repoUrl: 'https://github.com/acme/web' })).toMatchObject({ branches: ['main', 'release'] });
 
@@ -338,7 +340,7 @@ describe('a task moved to In progress', () => {
 
   it('keeps the task out of In Review while the PR checks run, and moves it once they pass', async () => {
     const s = await setup([]);
-    await connectGithub(s.ws, 'gho_test');
+    await connectGithub('gho_test');
     await act(member, { action: 'setProjectCode', workspaceId: s.ws, teamId: s.teamId, repoUrl: 'https://github.com/acme/web', defaultBranch: 'release' });
     gh.check = 'pending';
     const issue = await createIssue(member, s.ws, { teamId: s.teamId, title: 'Fix it', assigneeIds: [member.uid] });
