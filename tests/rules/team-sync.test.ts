@@ -14,6 +14,7 @@ import { migrate } from '../../server/src/cloud/migrate.js';
 import { teamInvites } from '../../server/src/cloud/team-invites.js';
 import { createInvite, createTeam, createWorkspace } from '../../server/src/services/workspaces.js';
 import { firestoreRest } from '../../server/src/cloud/rest.js';
+import { deleteWorkspace } from '../../server/src/services/workspace-delete.js';
 import { createTeamSync } from '../../server/src/cloud/team-sync.js';
 import { auth } from '../../server/src/platform/auth.js';
 
@@ -235,5 +236,20 @@ describe('two people, each with their own app', () => {
     ]);
     await olive.sync();
     expect(olive.refused).toEqual([]);
+  });
+
+  it('deletes a workspace from Firestore too, and only for its owner', async () => {
+    const olive = app('olive', getDatabase().engine);
+    await olive.sync();
+    const { workspaceId } = await createWorkspace(olivia, { name: 'Doomed', slug: 'doomed', kind: 'organization', teamName: 'Core', teamKey: 'DOOM' });
+    await olive.sync();
+    const rest = firestoreRest(PROJECT, token('olive'));
+    expect(await rest.get(`workspaces/${workspaceId}`)).not.toBeNull();
+    await deleteWorkspace(olivia, { workspaceId, confirmSlug: 'doomed' });
+    await olive.sync();
+    expect(olive.refused.filter((m) => !m.includes('auditLogs') && !m.includes('notification'))).toEqual([]);
+    expect(await rest.get(`workspaces/${workspaceId}`).catch(() => null)).toBeNull();
+    expect(await rest.get(`workspaces/${workspaceId}/members/olive`).catch(() => null)).toBeNull();
+    expect(await rest.get(`users/olive/memberships/${workspaceId}`).catch(() => null)).toBeNull();
   });
 });

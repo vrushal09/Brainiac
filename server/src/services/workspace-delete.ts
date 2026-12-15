@@ -1,7 +1,7 @@
 /**
  * Permanently deletes a workspace (owner only, typed confirmation).
  *
- * Order matters: access is cut first (memberships, member docs via the tombstone check), then server-side
+ * Order matters: access is cut first (each member's membership entry), then server-side
  * records keyed by the workspace, remote webhooks, Storage objects, and finally the workspace tree.
  * A tombstone in `_server/workspaceDeletions` lets the same owner re-run a deletion that failed half-way.
  */
@@ -44,7 +44,8 @@ export async function deleteWorkspace(actor: Actor, raw: unknown) {
   }
   logger.info('workspace.delete.start', { workspaceId: ws, actor: actor.uid, resuming });
 
-  // 1. Cut access: every member loses the workspace from their list; member docs go with the tree below.
+  // 1. Cut access: every member loses the workspace from their list; member docs go with the tree below. (Members are
+  // not marked deactivated first: in team mode the rules refuse that, and the deletion below is what ends it.)
   const members = db.collection(`workspaces/${ws}/members`);
   let cursor: string | null = null;
   for (let round = 0; round < 100; round++) {
@@ -55,7 +56,6 @@ export async function deleteWorkspace(actor: Actor, raw: unknown) {
     const batch = db.batch();
     for (const m of page.docs) {
       batch.delete(db.doc(`users/${m.id}/memberships/${ws}`));
-      batch.update(m.ref, { deactivated: true });
     }
     await batch.commit();
     for (const m of page.docs) {

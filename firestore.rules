@@ -103,6 +103,15 @@ service cloud.firestore {
       allow read, write: if importing(ws);
     }
 
+    // Deleting a workspace: its owner first marks it (`deleting`), then removes its documents from their own app, and the
+    // workspace document last. The mark cannot be put on by anyone else or taken off.
+    function deleting(ws) {
+      return signedIn() && get(wsDoc(ws)).data.get('deleting', false) == true && get(wsDoc(ws)).data.ownerId == uid();
+    }
+    match /workspaces/{ws}/{document=**} {
+      allow delete: if deleting(ws);
+    }
+
     // ---------------------------------------------------------------- platform
     match /platform/{docId} {
       allow read: if signedIn();
@@ -173,7 +182,9 @@ service cloud.firestore {
       allow create: if signedIn() && verifiedEmail() != ''
         && request.resource.data.ownerId == uid() && request.resource.data.id == ws
         && isStr(request.resource.data.name, 1, 80) && request.resource.data.get('pausedAt', null) == null;
-      allow delete: if false; // removing a workspace's contents needs a later stage
+      allow update: if signedIn() && resource.data.ownerId == uid() && resource.data.get('deleting', false) != true
+        && onlyChanged(['deleting', 'updatedAt']) && request.resource.data.deleting == true;
+      allow delete: if deleting(ws);
 
       // What changed, so others' apps fetch only that. Entries hold paths, not content.
       match /changes/{changeId} {

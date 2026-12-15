@@ -54,7 +54,24 @@ export function createTeamSync(engine: Engine, remote: Rest, uid: string, log: (
 
   const isNotice = (o: Op) => /^users\/[^/]+\/notifications\//.test(o.path);
 
+  /**
+   * Removing a workspace: the owner marks it as being deleted, which is what the rules need to allow the deletes, then
+   * the memberships, the documents and last the workspace itself go, in batches Firestore accepts.
+   */
+  async function sendDeletion(ws: string, all: Op[]) {
+    const base = `workspaces/${ws}`;
+    const deletes = all.filter((o) => o.kind === 'delete' && !isNotice(o));
+    const last = new Set([base, `${base}/members/${uid}`]);
+    const inBatches = async (ops: Op[]) => { for (let i = 0; i < ops.length; i += 450) await remote.commit(ops.slice(i, i + 450)); };
+    await remote.commit([{ path: base, kind: 'set', data: { deleting: true }, fields: ['deleting'] }]);
+    await inBatches(deletes.filter((o) => /^users\/[^/]+\/memberships\//.test(o.path)));
+    await inBatches(deletes.filter((o) => o.path.startsWith(`${base}/`) && !last.has(o.path)));
+    await inBatches(deletes.filter((o) => last.has(o.path)).sort((a, b) => b.path.length - a.path.length));
+  }
+
   async function send(all: Op[]) {
+    const deleted = all.find((o) => o.kind === 'delete' && /^workspaces\/[^/]+$/.test(o.path));
+    if (deleted) return sendDeletion(deleted.path.split('/')[1]!, all);
     const ops = all.filter((o) => !isNotice(o));
     const byWorkspace = new Map<string, string[]>();
     for (const { path } of ops) {
