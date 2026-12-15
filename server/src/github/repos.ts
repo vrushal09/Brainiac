@@ -22,9 +22,24 @@ export interface GithubApi {
   call<T>(path: string, method?: HttpRequest['method'] | 'PUT', body?: unknown): Promise<{ status: number; data: T }>;
 }
 
+/**
+ * The repository's name today. A renamed or moved one answers its old name with a redirect, which the client never
+ * follows by itself; calls that change something (raising, merging) would be refused.
+ */
+async function currentSlug(slug: string, token: string) {
+  const get = (url: string) => githubHttp({ url, method: 'GET', headers: githubHeaders(token) });
+  const first = await get(`https://api.github.com/repos/${slug}`);
+  const moved = [301, 302, 307].includes(first.status) ? first.headers.location : undefined;
+  if (!moved?.startsWith('https://api.github.com/')) return slug;
+  const res = await get(moved);
+  const name = res.status === 200 ? (JSON.parse(res.text) as { full_name?: string }).full_name : undefined;
+  return name?.toLowerCase() ?? slug;
+}
+
 /** Calls on one repository, as the GitHub account signed in on this PC. */
 export async function repositoryApi(slug: string): Promise<GithubApi> {
   const token = await githubToken();
+  slug = await currentSlug(slug, token);
   return {
     slug,
     async call<T>(path: string, method: HttpRequest['method'] | 'PUT' = 'GET', body?: unknown) {

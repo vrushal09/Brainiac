@@ -388,11 +388,36 @@ describe('agent chat', () => {
     }
   });
 
+  it('sends an agent that stopped early back once, and blocks the run if it still is not done', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yg-early-'));
+    try {
+      const logFile = join(dir, 'agent.log');
+      appendFileSync(logFile, lines({ type: 'system', subtype: 'init', session_id: session }, { type: 'result', result: 'Half done. Still to do: the tests.' }));
+      const spawn = vi.fn(async (_file: string, _args: string[], options: Parameters<SpawnDetached>[2]) => {
+        appendFileSync(options.logFile, lines({ type: 'result', result: 'The tests are still missing.' }));
+        return { pid: process.pid, exited: Promise.resolve(0) };
+      });
+      const api = fakeApi([], heartbeat({ adapter: 'command', maxConcurrent: 1 }));
+      const runner = new Runner({
+        api, exec: fakeExec(() => ({ code: 0, stdout: '' })), spawn, config: config(), homeDir: dir, env: {}, log: () => undefined, statePath: null,
+        adapters: { command: { start: async () => ({ chat: true, logFile, worktree: dir, message: 'started', exited: Promise.resolve(0) }) } },
+      });
+      await runner.launch(claim(), 'command');
+      await runner.tick();
+      expect(spawn).toHaveBeenCalledTimes(1);
+      expect(spawn).toHaveBeenLastCalledWith('claude', expect.arrayContaining(['--resume', session]), expect.objectContaining({ input: expect.stringContaining('acceptance criterion') }));
+      await runner.tick();
+      expect(api.report).toHaveBeenLastCalledWith('run1', { status: 'failed', error: expect.stringContaining('without finishing the whole task') });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('waits when the agent asks, then resumes the same session with the reply', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'yg-chat-'));
     try {
       const logFile = join(dir, 'agent.log');
-      const turns = [lines(says('QUESTION: which page?'), { type: 'result', result: 'QUESTION: which page?' }), lines({ type: 'result', result: 'Changed it' })];
+      const turns = [lines(says('QUESTION: which page?'), { type: 'result', result: 'QUESTION: which page?' }), lines({ type: 'result', result: 'Changed it\nDONE' })];
       const spawn = vi.fn(async (_file: string, _args: string[], options: Parameters<SpawnDetached>[2]) => {
         appendFileSync(options.logFile, turns.shift()!);
         return { pid: process.pid, exited: Promise.resolve(0) };

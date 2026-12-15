@@ -502,11 +502,11 @@ export async function findBlockedStatus(tx: Transaction, ws: string, teamId: str
 async function finishRunTx(tx: Transaction, ws: string, ref: DocumentReference, run: AgentRun, patch: Partial<AgentRun> & { status: 'failed' | 'canceled' }, at: number, comment: string | null) {
   const briefRef = briefsCol(ws).doc(run.issueId);
   const brief = await tx.get(briefRef);
-  // A task the agent could not do is Blocked. One with an open pull request stays in review.
+  // A task the agent could not do completely is Blocked, also when an earlier pass left a pull request open.
   const taskRef = issueRef(ws, run.issueId);
   let task: Issue | undefined;
   let blocked: string | undefined;
-  if (patch.status === 'failed' && run.pr?.state !== 'open') {
+  if (patch.status === 'failed') {
     task = (await tx.get(taskRef)).data() as Issue | undefined;
     if (task && ['backlog', 'unstarted', 'started'].includes(task.statusCategory)) {
       blocked = await findBlockedStatus(tx, ws, task.teamId);
@@ -720,6 +720,10 @@ async function openPullRequest(ws: string, runId: string) {
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     await db.runTransaction(async (tx) => {
+      const ref = db.doc(`${wsPath(ws)}/issues/${run.issueId}`);
+      const task = (await tx.get(ref)).data() as StoredIssue | undefined;
+      const blocked = task && ['unstarted', 'started'].includes(task.statusCategory) ? await findBlockedStatus(tx, ws, task.teamId) : undefined;
+      if (task && blocked) tx.update(ref, { statusId: blocked, ...statusTransitionPatch(task, 'blocked', now()), updatedAt: now(), lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
       agentComment(tx, ws, run.issueId, `**The pull request was not opened.** ${why}\nThe branch \`${run.branch}\` is pushed: press **Raise PR** on the task to try again.`, now());
     });
   }

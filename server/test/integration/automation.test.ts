@@ -358,7 +358,7 @@ describe('a task moved to In progress', () => {
     // Failing tests send it to the Backlog; the periodic look brings it back once they pass.
     gh.check = 'failure';
     await sweepOpenPrs(500);
-    expect(await statusName()).toBe('Backlog');
+    expect(await statusName()).toBe('Blocked');
     gh.check = 'success';
     await sweepOpenPrs(500);
     expect(await statusName()).toBe('In Review');

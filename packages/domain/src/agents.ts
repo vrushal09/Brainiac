@@ -361,6 +361,8 @@ export type RunnerMessages = z.input<typeof runnerMessagesSchema>;
 export const QUESTION_PREFIX = 'QUESTION:';
 /** The agent ends its reply with a line starting like this when it could not do the task. */
 export const FAILED_PREFIX = 'FAILED:';
+/** The last line of an agent that finished the whole task. Without it the runner does not put the task in review. */
+export const DONE_LINE = 'DONE';
 
 /** What the Preview button says to the agent. */
 export const PREVIEW_REQUEST = [
@@ -394,6 +396,8 @@ const GOAL_RULES = [
   '- When the change is made, test it (tests, type check, build: whatever the project has). If anything fails or a criterion is not met, fix it and test again, and repeat until it all passes.',
   `- Stop early only when you truly cannot go on without a person (missing access, secret or decision): then ask with \`${QUESTION_PREFIX}\`.`,
   '- Never say something passed unless you ran it and it did.',
+  '- A command you are not allowed to run is not a reason to stop: get there another way with the tools you have.',
+  `- When everything is done and verified, end your reply with a line saying only \`${DONE_LINE}\`. A task that is only partly done is not done: end with \`${FAILED_PREFIX}\` instead.`,
 ].join('\n');
 
 export const FOLLOW_UP_KINDS = ['rebase', 'fix'] as const;

@@ -14,6 +14,8 @@ export interface TrackedRun {
   removeWorktree?: boolean;
   /** The run failed; its worktree is kept. */
   failed?: boolean;
+  /** Already sent back once to finish a task it stopped on without saying it was done. */
+  checked?: boolean;
   externalId?: string;
   externalUrl?: string;
   /** Checkout the agent works in (where the runner looks for the pull request). */

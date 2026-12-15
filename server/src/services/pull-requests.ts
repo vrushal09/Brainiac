@@ -11,7 +11,7 @@ import { assertCanSeeTeam, authorize, isWorkspacePaused, type Actor, type Worksp
 import { AppError } from '../core/errors.js';
 import { commitBuild, githubError, pullState, repositoryApi, type GithubApi, type PullState } from '../github/repos.js';
 import {
-  AGENT_ACTOR_ID, addEvent, agentComment, briefsCol, findBacklogStatus, findReviewStatus, notify, prepareDispatch, reposCol, runsCol, publicRun,
+  AGENT_ACTOR_ID, addEvent, agentComment, briefsCol, findBacklogStatus, findBlockedStatus, findReviewStatus, notify, prepareDispatch, reposCol, runsCol, publicRun,
 } from './agents.js';
 
 interface Loaded { ctx: WorkspaceContext; run: AgentRun; api: GithubApi; slug: string }
@@ -29,7 +29,8 @@ async function load(actor: Actor, ws: string, runId: string, write: boolean): Pr
   const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
   const slug = repo && /^https:\/\/github\.com\//i.test(repo.repoUrl) ? repoSlug(repo.repoUrl) : null;
   if (!slug) throw new AppError('failed-precondition', 'Pull requests from Brainiac work with GitHub repositories only');
-  return { ctx, run, slug, api: await repositoryApi(slug) };
+  const api = await repositoryApi(slug);
+  return { ctx, run, slug: api.slug, api };
 }
 
 const requireReady = (run: AgentRun) => {
@@ -159,7 +160,9 @@ export async function sweepOpenPrs(limit = 50) {
       if (await isWorkspacePaused(ws)) continue;
       const repo = (await reposCol(ws).doc(run.repoId).get()).data() as AgentRepo | undefined;
       const slug = repo ? repoSlug(repo.repoUrl) : null;
-      if (slug) await apply(ws, run.id, slug, await current(await repositoryApi(slug), run, slug), null);
+      if (!slug) continue;
+      const api = await repositoryApi(slug);
+      await apply(ws, run.id, api.slug, await current(api, run, api.slug), null);
     } catch (e) {
       console.warn(`${run.identifier}: the pull request could not be checked`, e instanceof Error ? e.message : e);
     }
@@ -245,17 +248,21 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
     }
     // The task goes to the review status only once the open PR's checks have passed (or it has none), not while they run.
     let review: Awaited<ReturnType<typeof findReviewStatus>> = null;
-    if (state.state === 'open' && (state.checks === 'passing' || state.checks === 'none') && run.status === 'review') {
+    if (state.state === 'open' && (state.checks === 'passing' || state.checks === 'none') && run.status === 'review'
+      // A newer run on the task (still working, or failed and Blocked) decides its status.
+      && (await tx.get(briefsCol(ws).doc(run.issueId))).get('lastRunId') === run.id) {
       issue ??= (await tx.get(issueRef)).data() as Issue | undefined;
       const repo = (await tx.get(reposCol(ws).doc(run.repoId))).data() as AgentRepo | undefined;
       if (issue && issue.statusCategory !== 'completed' && issue.statusCategory !== 'canceled') review = await findReviewStatus(tx, ws, issue, repo?.reviewStatusName);
     }
-    // Tests that fail on the pull request send the task to the Backlog, once per push: moving it back by hand sticks.
+    // Tests that fail on the pull request block the task, once per push: moving it back by hand sticks.
+    // So does closing it without merging.
     const failing = state.state === 'open' && state.checks === 'failing' && (before?.checks !== 'failing' || before.headSha !== state.headSha);
-    let backlog: string | undefined;
-    if (failing) {
+    let blocked: string | undefined;
+    if (failing || (changed && state.state === 'closed')) {
       issue ??= (await tx.get(issueRef)).data() as Issue | undefined;
-      if (issue && (issue.statusCategory === 'started' || issue.statusCategory === 'unstarted')) backlog = await findBacklogStatus(tx, ws, issue.teamId);
+      // Last read: it writes the status for a team that has none yet.
+      if (issue && (issue.statusCategory === 'started' || issue.statusCategory === 'unstarted')) blocked = await findBlockedStatus(tx, ws, issue.teamId);
     }
     // A merge starts watching the build of the commit it made; later reads keep what was found.
     const sha = before?.mergeSha ?? fields.mergeSha;
@@ -267,8 +274,8 @@ async function apply(ws: string, runId: string, slug: string, state: PullState, 
     if (review && issue) {
       tx.update(issueRef, { statusId: review.id, ...statusTransitionPatch(issue, review.category, t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
     }
+    if (issue && blocked) tx.update(issueRef, { statusId: blocked, ...statusTransitionPatch(issue, 'blocked', t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
     if (failing) {
-      if (issue && backlog) tx.update(issueRef, { statusId: backlog, ...statusTransitionPatch(issue, 'backlog', t), updatedAt: t, lastActorId: AGENT_ACTOR_ID, lastVia: 'agent' });
       agentComment(tx, ws, run.issueId, `**Tests are failing** on pull request #${state.number}. Open the task to have the agent fix it.\n${state.url}`, t);
       notify(tx, ws, [run.requestedBy, run.runAsUserId], run, `Tests are failing on ${run.identifier}`, t);
     }

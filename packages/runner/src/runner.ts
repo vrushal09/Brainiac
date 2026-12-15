@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AGENT_LABEL, parsePreview, PREVIEW_REQUEST, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
+import { AGENT_LABEL, parsePreview, PREVIEW_REQUEST, DONE_LINE, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
 import { findAccounts } from './accounts.js';
 import type { HeartbeatResult, RunnerApi } from './api.js';
 import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent, startOtherAgent } from './adapters/command.js';
@@ -36,6 +36,11 @@ export interface RunnerDeps {
   /** A checkout on this PC to work from for a repository, instead of the runner's own clone. */
   checkoutPath?: (repoUrl: string) => Promise<string | null>;
 }
+
+const COMPLETE_REQUEST = `Check the task against every acceptance criterion. If anything is not done or not verified, do it now; do not stop to report what is left. Opening the pull request and pushing are not yours to do. End your reply with a line saying only ${DONE_LINE} when everything is done and verified, or a line starting ${FAILED_PREFIX} with the reason if you cannot finish.`;
+
+/** The reply's lines without the Markdown an agent may put around a marker. */
+const replyLines = (text: string) => text.split('\n').map((l) => l.replace(/^[\s*_#>`]+/, '').replace(/[\s*_`.]+$/, ''));
 
 const tail = (text: string, max = 1500) => (text.length > max ? `…${text.slice(-max)}` : text);
 
@@ -218,6 +223,7 @@ export class Runner {
       delete next.exitCode;
       delete next.result;
       delete next.failed;
+      delete next.checked;
       delete next.resumes;
       delete next.retryAt;
       delete next.limited;
@@ -362,15 +368,25 @@ export class Runner {
       // It ended between reading the log and noticing: read the rest next time.
       if (run.exitCode === 0 && !run.result) await this.forward(run);
       if (run.exitCode === 0 && run.result && !run.result.ok) run.exitCode = 1;
-      if (run.exitCode === 0 && run.result?.text.split('\n').some((l) => l.replace(/^[\s*_#>]+/, '').startsWith(QUESTION_PREFIX))) return this.wait(run);
+      if (run.exitCode === 0 && run.result && replyLines(run.result.text).some((l) => l.startsWith(QUESTION_PREFIX))) return this.wait(run);
+      // It stopped without saying the task is complete: send it back once to finish.
+      if (run.exitCode === 0 && !run.checked && run.sessionId && run.result
+        && !replyLines(run.result.text).some((l) => l === DONE_LINE || l.startsWith(FAILED_PREFIX))) {
+        run.checked = true;
+        if (await this.restartAgent(run, 'Checking that the whole task is done.', false, COMPLETE_REQUEST)) return;
+      }
     }
     // The agent stopped (app restarted, no internet, a crash): carry on in the same session instead of giving up.
     if (run.exitCode !== undefined && run.exitCode !== 0 && await this.tryResume(run)) return;
     if (run.exitCode !== undefined) {
       const log = run.chat ? run.result?.text.trim() ?? '' : await this.plainLog(run);
       let why = run.exitCode === -1 ? 'The agent process stopped while the runner was not watching' : run.exitCode === 0 ? '' : `The agent exited with code ${run.exitCode}`;
-      const gaveUp = run.chat && !why ? run.result?.text.split('\n').map((l) => l.replace(/^[\s*_#>]+/, '')).find((l) => l.startsWith(FAILED_PREFIX)) : undefined;
-      if (gaveUp) why = `The agent could not do the task: ${gaveUp.slice(FAILED_PREFIX.length).replace(/^[\s*_]+|[\s*_.]+$/g, '')}`;
+      // Without a chat only the agent's last message is read: its log repeats the prompt.
+      const reply = why ? '' : run.chat ? log : run.lastMessageFile ? log : '';
+      const gaveUp = replyLines(reply).find((l) => l.startsWith(FAILED_PREFIX));
+      if (gaveUp) why = `The agent could not do the task: ${gaveUp.slice(FAILED_PREFIX.length).replace(/^[\s*_]+/, '')}`;
+      // Asked a second time and still not complete: the task is Blocked, not put in review.
+      else if (run.checked && reply && !replyLines(reply).includes(DONE_LINE)) why = 'The agent stopped without finishing the whole task';
       if (!why) {
         try {
           await publishBranch(run, { exec: this.deps.exec, env: this.env });
@@ -385,7 +401,7 @@ export class Runner {
       }
       // Report first: if Brainiac can't be reached the run stays tracked and is reported on the next check-in.
       if (why) await this.deps.api.report(run.runId, { status: 'failed', error: tail(`${why}.${log ? `\n${log}` : ''}`, 1900) });
-      else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log, 4000) } : {}) });
+      else await this.deps.api.report(run.runId, { status: 'review', ...(run.prUrl ? { prUrl: run.prUrl } : {}), ...(log ? { summary: tail(log.replace(new RegExp(`\\n[\\s*_\`]*${DONE_LINE}[\\s*_\`.]*$`), ''), 4000) } : {}) });
       if (run.handedOver && !run.chat && log) await this.deps.api.messages(run.runId, { messages: [{ role: 'agent', text: tail(log, 4000) }] }).catch(() => undefined);
       this.tracked.delete(run.runId);
       // A failed run's session is kept too, so its chat can carry on.
@@ -486,15 +502,15 @@ export class Runner {
     return this.restartAgent(run, 'The agent had stopped (restart or lost connection). Continuing where it left off.', false);
   }
 
-  private async restartAgent(run: TrackedRun, note: string, limited: boolean): Promise<boolean> {
+  private async restartAgent(run: TrackedRun, note: string, limited: boolean, request = RESUME_REQUEST): Promise<boolean> {
     try {
       await restoreWorktree(run, { exec: this.deps.exec, env: this.env });
-      const child = await resumeAgent(run, RESUME_REQUEST, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
+      const child = await resumeAgent(run, request, { spawn: this.deps.spawn, env: this.env, homeDir: this.deps.homeDir });
       run.pid = child.pid;
       delete run.exitCode;
       delete run.result;
       void child.exited.then((code) => { run.exitCode = code; });
-      this.log(`${run.identifier}: the agent had stopped, continuing its session${limited ? '' : ` (try ${run.resumes})`}`);
+      this.log(`${run.identifier}: continuing the agent's session${limited || !run.resumes ? '' : ` (try ${run.resumes})`}`);
       await this.deps.api.messages(run.runId, { messages: [{ role: 'activity', text: note }] }).catch(() => undefined);
       return true;
     } catch (e) {
