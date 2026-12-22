@@ -2,6 +2,7 @@ import { onSchedule } from '../platform/events.js';
 import { REGION } from '../core/admin.js';
 import { sweepGithubIssues } from '../github/issues.js';
 import { sweepStaleRuns } from '../services/agents.js';
+import { sweepTodoToBacklog } from '../services/issues.js';
 import { sweepMergedBuilds, sweepOpenPrs } from '../services/pull-requests.js';
 
 /**
@@ -17,6 +18,12 @@ export const agentRunsSweep = onSchedule({ schedule: 'every 5 minutes', region: 
 export const agentPrChecks = onSchedule({ schedule: 'every 5 minutes', region: REGION, timeoutSeconds: 120 }, async () => {
   await sweepOpenPrs();
   await sweepMergedBuilds();
+});
+
+/** Todo tasks that are overdue or have no due date go back to the Backlog (daily, and at start-up if missed). */
+export const todoToBacklog = onSchedule({ schedule: '5 0 * * *', region: REGION, timeoutSeconds: 120 }, async () => {
+  const moved = await sweepTodoToBacklog();
+  if (moved) console.info('Todo tasks moved to Backlog', { moved });
 });
 
 /** Live sync of GitHub issues for connected repositories (every 1 minute, incremental after first sync). */

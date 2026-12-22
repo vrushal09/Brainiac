@@ -171,6 +171,18 @@ export function statusTransitionPatch(
   return base;
 }
 
+/**
+ * A Todo task whose due date has passed, or that has no due date, goes back to the backlog.
+ * `today` is a local `YYYY-MM-DD`; a task due today is still current.
+ */
+export function shouldMoveTodoToBacklog(
+  issue: Pick<Issue, 'statusCategory' | 'dueDate' | 'archivedAt' | 'deletedAt'>,
+  today: string,
+): boolean {
+  if (issue.statusCategory !== 'unstarted' || issue.archivedAt || issue.deletedAt) return false;
+  return !issue.dueDate || issue.dueDate < today;
+}
+
 export interface ReviewDateInput {
   issue: Pick<Issue, 'statusId' | 'dueDate' | 'startDate' | 'createdAt' | 'startedAt' | 'updatedAt' | 'deletedAt'>;
   activities: readonly Pick<Activity, 'field' | 'to' | 'createdAt'>[];
