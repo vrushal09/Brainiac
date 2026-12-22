@@ -120,7 +120,7 @@ describe('assigned task starts an agent', () => {
     await s.assign('Vague one', '');
     expect(await s.runs()).toHaveLength(0);
     expect((await s.brief(issue.id))?.autoStartedFor).toBe(member.uid);
-    expect((await s.notes()).filter((n) => n.includes('Press Start agent'))).toHaveLength(2);
+    expect((await s.notes()).filter((n) => n.includes('Press Start Brainiac'))).toHaveLength(2);
   });
 
   it('cancels a waiting run when the task is unassigned', async () => {

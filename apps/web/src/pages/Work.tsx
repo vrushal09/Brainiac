@@ -1,6 +1,7 @@
+import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Bot, CalendarDays, CircleCheck, Eye, Flag, Folder, LoaderCircle, MonitorSmartphone, Search, SlidersHorizontal, Tag, TriangleAlert, Users, Workflow } from 'lucide-react';
+import { CalendarDays, CircleCheck, Eye, Flag, Folder, LoaderCircle, MonitorSmartphone, Search, SlidersHorizontal, Tag, TriangleAlert, Users, Workflow } from 'lucide-react';
 import { PRIORITY_LABEL, projectRepo, type Automation } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
@@ -197,7 +198,7 @@ export function AutomationsPage() {
                       </span>
                       <span className="mt-1 flex items-center gap-2 text-xs text-fg-muted">
                         {item.run?.waiting ? <span className="inline-flex h-5 items-center rounded bg-warning/15 px-1.5 text-warning" title="Needs answer"><TriangleAlert size={12} aria-hidden /><span className="sr-only">Needs answer</span></span>
-                          : item.run ? <RunStatusBadge status={item.run.status} /> : <span title="No agent"><Bot size={13} className="text-fg-subtle" aria-label="No agent" /></span>}
+                          : item.run ? <RunStatusBadge status={item.run.status} /> : <span title="No Brainiac run"><BrainiacAgentIcon size={13} className="text-fg-subtle" aria-label="No Brainiac run" /></span>}
                         <span className="flex shrink-0 -space-x-1">
                           {item.userIds.slice(0, 3).map((id) => <Avatar key={id} id={id} name={ws.memberById.get(id)?.displayName ?? 'Someone'} photoURL={ws.memberById.get(id)?.photoURL} size={16} />)}
                         </span>
@@ -229,7 +230,7 @@ export function AutomationsPage() {
                     <IssueAgentPanel issue={unstarted} onChat={(runId) => set('run', runId)} />
                   </div>
                 </div>
-              ) : <EmptyState className="h-full" icon={<Bot size={22} />} title="No task selected" />}
+              ) : <EmptyState className="h-full" icon={<BrainiacAgentIcon size={22} />} title="No task selected" />}
           </div>
         </div>
       )}

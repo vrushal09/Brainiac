@@ -118,7 +118,7 @@ export function MyTasksDialog({ memberships, loading: watching, open, onClose, o
       }
       setStarting((s) => new Set([...s].filter((id) => id !== t.issue.id)));
     }
-    if (started) toast.success(started === 1 ? 'The agent is on it' : `Agents are on ${started} tasks`);
+    if (started) toast.success(started === 1 ? 'Brainiac is on it' : `Agents are on ${started} tasks`);
   };
 
   return (

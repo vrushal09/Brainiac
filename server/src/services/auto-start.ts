@@ -217,7 +217,7 @@ async function proceed(ws: string, issue: Assigned, uid: string, pref: AgentPref
 
   const waiting = await runsCol(ws).where('runAsUserId', '==', uid).where('status', '==', 'queued').limit(MAX_AUTO_QUEUED).get();
   if (pref.mode === 'ask' || waiting.size >= MAX_AUTO_QUEUED) {
-    await tell(ws, uid, issue, `${issue.identifier} is ready for your agent. Press Start agent to begin`);
+    await tell(ws, uid, issue, `${issue.identifier} is ready for your agent. Press Start Brainiac to begin`);
     return;
   }
   try {

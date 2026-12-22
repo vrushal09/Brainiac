@@ -71,7 +71,7 @@ function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: strin
     try {
       await connectThisPc(workspaceId, ws.me.userId);
       await agentCall({ action: 'startTask', workspaceId, issueId, fromStatusId, agent });
-      toast.success('The agent is on it');
+      toast.success('Brainiac is on it');
       close();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -80,7 +80,7 @@ function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: strin
   };
 
   return (
-    <Dialog open centered onOpenChange={(o) => !o && !busy && cancel()} title="Start agent?" className="w-[min(420px,calc(100vw-24px))]">
+    <Dialog open centered onOpenChange={(o) => !o && !busy && cancel()} title="Start Brainiac?" className="w-[min(420px,calc(100vw-24px))]">
       <div className="space-y-5 px-6 pb-6 pt-3 text-center">
         {loading ? <div className="flex justify-center"><Spinner /></div> : (
           <>

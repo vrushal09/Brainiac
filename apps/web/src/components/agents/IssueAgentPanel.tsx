@@ -1,6 +1,7 @@
+import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { Bot, MessageSquare, Play, Square, TriangleAlert } from 'lucide-react';
+import { MessageSquare, Play, Square, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { AGENT_KINDS, AGENT_LABEL, isActiveRunStatus, PREVIEW_REQUEST, projectRepo, type AgentKind, type AgentRun, type Issue } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
@@ -32,8 +33,8 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
   // Nothing to offer until an admin has set up a repository — and no fake buttons meanwhile.
   if (!repos.data.length && !runs.data.length) {
     return ws.can('agents.manage') ? (
-      <section className="mt-6 flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-3 text-sm text-fg-muted" aria-label="Agent">
-        <Bot size={16} className="shrink-0 text-fg-subtle" />
+      <section className="mt-6 flex items-center gap-3 rounded-lg border border-dashed border-border px-4 py-3 text-sm text-fg-muted" aria-label="Brainiac">
+        <BrainiacAgentIcon size={16} className="shrink-0 text-fg-subtle" />
         <span>Hand issues to coding agents on your team’s devices.</span>
         <Link to={`/${ws.workspace.id}/team/${issue.teamId}/settings`} className="ml-auto shrink-0 text-accent-text hover:underline">Choose a repository</Link>
       </section>
@@ -57,7 +58,7 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
       } else {
         await agentCall({ action: 'startRun', workspaceId: ws.workspace.id, issueId: issue.id, agent });
       }
-      toast.success('The agent is on it');
+      toast.success('Brainiac is on it');
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -95,7 +96,7 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
   return (
     <section className="mt-6 rounded-lg border border-border bg-elevated" aria-labelledby="agent-heading">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-        <h2 className="flex items-center gap-2 text-sm font-medium" id="agent-heading"><Bot size={15} className="text-fg-muted" />Agent</h2>
+        <h2 className="flex items-center gap-2 text-sm font-medium" id="agent-heading"><BrainiacAgentIcon size={15} className="text-fg-muted" />Brainiac</h2>
         {active && <RunStatusBadge status={active.status} />}
         <div className="ml-auto flex items-center gap-1">
           {active && canRun && <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => cancel(active)}><Square size={12} />Cancel run</Button>}
@@ -106,7 +107,7 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
                 {AGENT_KINDS.map((k) => <option key={k} value={k}>{AGENT_LABEL[k]}</option>)}
               </select>
               <Button size="sm" variant="primary" disabled={!!whyNot || busy !== null} onClick={start} title={whyNot ?? 'Start a coding agent on this task'}>
-                <Play size={12} />{busy === 'start' ? 'Starting…' : runs.data.length ? 'Run again' : 'Start agent'}
+                <Play size={12} />{busy === 'start' ? 'Starting…' : runs.data.length ? 'Run again' : 'Start Brainiac'}
               </Button>
             </>
           )}
@@ -117,7 +118,7 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
 
       {runs.data[0]?.status === 'failed' && (
         <div className="border-t border-border bg-danger/10 px-3 py-2" role="alert">
-          <p className="flex items-center gap-2 text-sm font-medium text-danger"><TriangleAlert size={14} />The agent could not finish</p>
+          <p className="flex items-center gap-2 text-sm font-medium text-danger"><TriangleAlert size={14} />Brainiac could not finish</p>
           {runs.data[0].error && <p className="mt-1 max-h-32 overflow-y-auto text-xs break-words whitespace-pre-wrap text-fg-muted">{runs.data[0].error}</p>}
         </div>
       )}
@@ -131,7 +132,7 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
       {runs.data[0] && (
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
           <Button size="sm" onClick={() => onChat(runs.data[0]!.id)}>
-            <MessageSquare size={13} />{runs.data[0].waiting ? 'The agent has a question. Answer it' : 'Chat with the agent'}
+            <MessageSquare size={13} />{runs.data[0].waiting ? 'Brainiac has a question. Answer it' : 'Chat with Brainiac'}
           </Button>
           {canPreview && (
             <Button size="sm" variant="primary" disabled={busy !== null} onClick={() => void preview(runs.data[0]!)}>
@@ -144,7 +145,7 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
       {!active && runs.data[0]?.status === 'review' && <PullRequestPanel key={runs.data[0].id} issue={issue} run={runs.data[0]} />}
 
       {runs.data.length > 0 && (
-        <ul className="space-y-2 border-t border-border p-3" aria-label="Agent runs">
+        <ul className="space-y-2 border-t border-border p-3" aria-label="Brainiac runs">
           {runs.data.map((r) => <RunRow key={r.id} ws={ws} run={r} />)}
         </ul>
       )}
