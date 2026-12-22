@@ -1,7 +1,8 @@
+import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { collection, getDocs, limit, query } from '@yg/localdb/client';
-import { AlertTriangle, Bot, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { db } from '@/lib/local';
 import { cn } from '@/lib/utils';
@@ -62,7 +63,7 @@ export function ConnectPage() {
         ) : !info ? <p className="text-sm text-fg-muted">Loading…</p> : (
           <>
             <div className="mb-4 flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-lg bg-accent-soft text-accent-text"><Bot size={20} /></span>
+              <span className="flex size-10 items-center justify-center rounded-lg bg-accent-soft text-accent-text"><BrainiacAgentIcon size={20} /></span>
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-semibold">Connect {info.clientName}?</h1>
                 <p className="truncate text-xs text-fg-muted">Identified by {info.clientHost}</p>
@@ -72,7 +73,7 @@ export function ConnectPage() {
             <ul className="mb-4 space-y-1 text-sm">
               {info.scopes.map((s) => <li key={s} className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-success" />{SCOPE_TEXT[s] ?? s}</li>)}
             </ul>
-            <p className="mb-4 text-xs text-fg-muted">Sensitive changes made by AI agents still need your approval under Agent runs.</p>
+            <p className="mb-4 text-xs text-fg-muted">Sensitive changes made by AI agents still need your approval under Brainiac runs.</p>
             <div className={cn('mb-4 rounded-md border p-3 text-sm', info.loopback ? 'border-warning bg-warning/10' : 'border-border')}>
               <p>After you decide, you’ll be sent to <b className="break-all">{info.redirectHost}</b>.</p>
               {info.loopback && (

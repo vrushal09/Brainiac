@@ -38,7 +38,7 @@ import { sendMessage } from './run-chat.js';
 import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
 
 export const AGENT_ACTOR_ID = 'yg-agent';
-export const AGENT_ACTOR_NAME = 'Brainiac Agent';
+export const AGENT_ACTOR_NAME = 'Brainiac';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const wsPath = (ws: string) => `workspaces/${ws}`;

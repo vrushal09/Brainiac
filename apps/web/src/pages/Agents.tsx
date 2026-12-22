@@ -1,5 +1,5 @@
+import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useMemo, useState } from 'react';
-import { Bot } from 'lucide-react';
 import { toast } from 'sonner';
 import { AGENT_RUN_STATUS_LABEL, AGENT_RUN_STATUSES, isActiveRunStatus, type AgentRun, type AgentRunStatus } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
@@ -26,7 +26,7 @@ export function AgentsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
-        <Bot size={15} className="text-fg-muted" /><h1 className="text-sm font-medium">Agent runs</h1>
+        <BrainiacAgentIcon size={15} className="text-fg-muted" /><h1 className="text-sm font-medium">Brainiac runs</h1>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl space-y-5 px-6 py-5">
@@ -37,7 +37,7 @@ export function AgentsPage() {
             {AGENT_RUN_STATUSES.filter((s) => s !== 'starting').map((s) => <button key={s} className={chip(status === s)} onClick={() => setStatus(s)}>{AGENT_RUN_STATUS_LABEL[s]}</button>)}
           </div>
           {runs.loading ? <ListSkeleton rows={5} /> : shown.length === 0 ? (
-            <EmptyState icon={<Bot size={24} />} title={runs.data.length ? 'No runs match' : 'No agent runs yet'}
+            <EmptyState icon={<BrainiacAgentIcon size={24} />} title={runs.data.length ? 'No runs match' : 'No Brainiac runs yet'}
               body={runs.data.length ? undefined : 'Open an issue and start an agent.'} />
           ) : (
             <ul className="space-y-2">

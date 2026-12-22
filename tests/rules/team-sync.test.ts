@@ -230,7 +230,7 @@ describe('two people, each with their own app', () => {
     const done = statuses.find((s) => s.get('name') === 'Done')!;
     const at = Date.now();
     olive.engine.commit([
-      set(`workspaces/${workspaceId}/issues/${issue.id}/comments/c1`, { id: 'c1', issueId: issue.id, authorId: 'yg-agent', authorName: 'Brainiac Agent', via: 'agent', body: 'Ready', mentions: [], reactions: {}, createdAt: at, updatedAt: at, editedAt: null, deletedAt: null }, false),
+      set(`workspaces/${workspaceId}/issues/${issue.id}/comments/c1`, { id: 'c1', issueId: issue.id, authorId: 'yg-agent', authorName: 'Brainiac', via: 'agent', body: 'Ready', mentions: [], reactions: {}, createdAt: at, updatedAt: at, editedAt: null, deletedAt: null }, false),
       set(`users/olive/notifications/n1`, { id: 'n1', workspaceId, kind: 'agent_run', issueId: issue.id, issueIdentifier: issue.identifier, title: 'PR ready', actorId: 'yg-agent', createdAt: at, readAt: null, archivedAt: null }, false),
       set(`workspaces/${workspaceId}/issues/${issue.id}`, { statusId: done.id, statusCategory: 'completed', completedAt: at, updatedAt: at, lastActorId: 'yg-agent', lastVia: 'agent' }),
     ]);

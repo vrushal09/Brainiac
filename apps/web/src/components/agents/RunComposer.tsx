@@ -112,7 +112,7 @@ export function RunComposer({ runId, claude, blocker, placeholder, history, canS
       <div className={cn('mx-auto max-w-3xl rounded-2xl border border-border bg-elevated p-2 shadow-sm focus-within:border-accent', dropping && 'border-dashed border-accent')}>
         {files}
         <textarea
-          ref={box} aria-label="Reply to the agent" rows={2} maxLength={8000} value={text} disabled={!!blocker}
+          ref={box} aria-label="Reply to Brainiac" rows={2} maxLength={8000} value={text} disabled={!!blocker}
           placeholder={dropping ? 'Drop files to attach' : placeholder}
           className="max-h-60 w-full resize-none bg-transparent px-2 py-1 text-sm outline-none [field-sizing:content] placeholder:text-fg-subtle"
           onChange={(e) => { setRecall(null); write(e.target.value); }}
@@ -140,7 +140,7 @@ export function RunComposer({ runId, claude, blocker, placeholder, history, canS
           <span className="ml-auto" />
           <DictateButton target={box} disabled={!!blocker} />
           {onStop && !text.trim()
-            ? <Button type="button" size="icon" variant="primary" className="rounded-full" aria-label="Stop the agent" title="Stop the agent" onClick={onStop}><Square size={11} /></Button>
+            ? <Button type="button" size="icon" variant="primary" className="rounded-full" aria-label="Stop Brainiac" title="Stop Brainiac" onClick={onStop}><Square size={11} /></Button>
             : <Button type="submit" size="icon" variant="primary" className="rounded-full" aria-label="Send" disabled={!canSend || !text.trim()}><ArrowUp size={14} /></Button>}
         </div>
       </div>

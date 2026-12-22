@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useMemberAgents } from '@/stores/member-agents';
 import { cn, hue, initials } from '@/lib/utils';
 import { BrainiacLogo } from './BrainiacLogo';
-import { BrainiacLogo } from './BrainiacLogo';
 import { AntigravityLogo, ClaudeLogo, OpenAiLogo } from './BrandIcons';
 
 export function Avatar({ name, photoURL, id, size = 18, className, brainiac }: { brainiac?: boolean; name: string; photoURL?: string | null; id: string; size?: number; className?: string }) {

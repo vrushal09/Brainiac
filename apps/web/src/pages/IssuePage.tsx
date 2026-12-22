@@ -31,7 +31,7 @@ import { RepoGate } from '@/components/agents/RepoGate';
 import { useIssueRuns } from '@/data/agents';
 
 /** History written before the app was renamed stores the old name. */
-const currentName = (stored?: string) => stored?.replace(/^vBot\b/, 'Brainiac');
+const currentName = (stored?: string) => stored?.replace(/^(vBot|Brainiac) Agent$/, 'Brainiac').replace(/^vBot\b/, 'Brainiac');
 
 export function useIssueByIdentifier(identifier: string | undefined) {
   const ws = useWorkspace();
@@ -364,7 +364,7 @@ function ActivityFeed({ issue }: { issue: Issue }) {
             return (
               <li key={`a${a.id}`} className="flex items-center gap-2 pl-1 text-sm text-fg-muted">
                 <Avatar id={a.actorId} name={who?.displayName ?? '?'} photoURL={who?.photoURL} size={16} brainiac={!who && (a.via === 'agent' || a.via === 'automation')} />
-                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? currentName((a as { actorName?: string }).actorName) ?? (a.via === 'agent' ? 'Brainiac Agent' : 'Automation') : 'Someone')}</b>{' '}
+                <span><b className="font-medium text-fg">{who?.displayName ?? (a.via === 'automation' || a.via === 'agent' ? currentName((a as { actorName?: string }).actorName) ?? (a.via === 'agent' ? 'Brainiac' : 'Automation') : 'Someone')}</b>{' '}
                   {a.kind === 'created' ? 'created the issue' : a.kind === 'archived' ? 'archived the issue' : a.kind === 'restored' ? 'restored the issue' : describe(a.field, a.to)}
                   {a.via !== 'web' && a.via !== 'system' && <span className="ml-1 rounded bg-hover px-1 text-xs">via {a.via}</span>}
                 </span>

@@ -56,7 +56,7 @@ export async function requireApproval(actor: Actor, operation: string, input: Re
   }
   if (outcome === 'denied') throw new AppError('permission-denied', 'The user declined this action. Do not retry it.');
   throw new AppError('failed-precondition',
-    `Approval required: "${request.summary}". The user must approve it under Agent runs in Brainiac; then retry this exact call within 10 minutes. Do not ask the user to paste anything.`);
+    `Approval required: "${request.summary}". The user must approve it under Brainiac runs in Brainiac; then retry this exact call within 10 minutes. Do not ask the user to paste anything.`);
 }
 
 const resolveInput = z.strictObject({ approvalId: z.string().regex(/^[A-Za-z0-9_-]{40}$/), approve: z.boolean() });

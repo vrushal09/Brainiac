@@ -1,7 +1,8 @@
+import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
-  ArrowLeft, Bot, CalendarClock, ChevronRight, CircleAlert, CircleCheck, Clock, FileCode2, FileText,
+  ArrowLeft, CalendarClock, ChevronRight, CircleAlert, CircleCheck, Clock, FileCode2, FileText,
   LoaderCircle, MessageSquare, Pencil, Play, Plus, SendHorizontal, SlidersHorizontal, Sparkles, Trash2,
 } from 'lucide-react';
 import Markdown from 'react-markdown';
@@ -695,7 +696,7 @@ function WorkflowEditChat({
               </div>
             ) : (
               <div key={i} className="group flex gap-2.5">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text"><Bot size={14} /></span>
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text"><BrainiacAgentIcon size={14} /></span>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="prose-yg text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
                     <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown>

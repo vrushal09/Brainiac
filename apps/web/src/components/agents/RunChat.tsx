@@ -1,9 +1,10 @@
+import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useRef, useState } from 'react';
 import { collection, limit, orderBy, query } from '@yg/localdb/client';
 import { Link } from 'react-router';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowDown, Bot, ChevronRight, ExternalLink, FilePen, FileText, GitBranch, Loader2, Paperclip, Play, Search, SquareTerminal, TriangleAlert, Wrench, X } from 'lucide-react';
+import { ArrowDown, ChevronRight, ExternalLink, FilePen, FileText, GitBranch, Loader2, Paperclip, Play, Search, SquareTerminal, TriangleAlert, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { isActiveRunStatus, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_ATTACHMENTS, PREVIEW_REQUEST, type AgentRun, type Attachment, type Issue, type ReplyOptions, type RunMessage } from '@yg/domain';
 import { useLiveQuery } from '@/hooks/useLive';
@@ -145,7 +146,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
     return sent;
   };
   const stop = isActiveRunStatus(run.status) && ws.can('agents.run')
-    ? () => { if (confirm(`Stop the agent on ${run.identifier}?`)) void call(() => agentCall({ action: 'cancelRun', workspaceId: ws.workspace.id, runId: run.id })); }
+    ? () => { if (confirm(`Stop Brainiac on ${run.identifier}?`)) void call(() => agentCall({ action: 'cancelRun', workspaceId: ws.workspace.id, runId: run.id })); }
     : null;
   const attach = async (picked: File[]) => {
     for (const file of picked.slice(0, Math.max(0, MAX_MESSAGE_ATTACHMENTS - files.length))) {
@@ -189,7 +190,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
         <div className="mx-auto max-w-3xl space-y-3">
           {!messages.loading && !messages.data.length && (
             <p className="flex items-center gap-2 text-sm text-fg-muted">
-              <Bot size={15} />{run.status === 'queued' ? `Waiting for ${owner}’s PC` : run.summary ?? 'Nothing yet'}
+              <BrainiacAgentIcon size={15} />{run.status === 'queued' ? `Waiting for ${owner}’s PC` : run.summary ?? 'Nothing yet'}
             </p>
           )}
           {list.map((m, i) => {
@@ -225,7 +226,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
             }
             return (
               <div key={m.id} className="group flex gap-2.5">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text"><Bot size={14} /></span>
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text"><BrainiacAgentIcon size={14} /></span>
                 <div className="min-w-0 flex-1">
                   <div className="prose-yg text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
                     <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown>
@@ -237,7 +238,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
           })}
           {run.status === 'failed' && (
             <div className="rounded-lg border border-danger/50 px-3 py-2 text-sm" role="alert">
-              <p className="flex items-center gap-2 font-medium text-danger"><TriangleAlert size={14} />The agent could not finish</p>
+              <p className="flex items-center gap-2 font-medium text-danger"><TriangleAlert size={14} />Brainiac could not finish</p>
               {run.error && <p className="mt-1 max-h-48 overflow-y-auto text-xs break-words whitespace-pre-wrap text-fg-muted">{run.error}</p>}
             </div>
           )}
@@ -254,7 +255,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
       {issue && run.status === 'review' && <PullRequestPanel key={run.id} issue={issue} run={run} />}
       <RunComposer
         key={run.id} runId={run.id} claude={run.agent === 'claude'} blocker={blocker}
-        placeholder={blocker ?? (run.waiting ? 'Answer the agent…' : run.status === 'failed' ? 'Tell the agent what to try…' : run.agent === 'claude' ? 'Reply to Claude…  / for commands' : 'Message the agent…')}
+        placeholder={blocker ?? (run.waiting ? 'Answer Brainiac…' : run.status === 'failed' ? 'Tell Brainiac what to try…' : run.agent === 'claude' ? 'Reply to Claude…  / for commands' : 'Message Brainiac…')}
         history={messages.data.filter((m) => m.role === 'user' && m.text !== PREVIEW_REQUEST).map((m) => m.text)}
         canSend={!blocker && !busy && !checking && !uploading} attachFull={files.length >= MAX_MESSAGE_ATTACHMENTS}
         onAttach={(picked) => void attach(picked)} onSend={send} onStop={stop}

@@ -1,5 +1,5 @@
+import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { Bot } from 'lucide-react';
 import type { Issue } from '@yg/domain';
 import { useIssueRuns, useWorkspaceRuns } from '@/data/agents';
 import { useWorkspace } from '@/data/workspace';
@@ -18,7 +18,7 @@ export function AiIssuesProvider({ children }: { children: ReactNode }) {
 }
 
 function Icon({ size }: { size: number }) {
-  return <span title="Done by an AI agent" aria-label="Done by an AI agent" role="img" className="inline-flex shrink-0 text-accent-text"><Bot size={size} /></span>;
+  return <span title="Done by Brainiac" aria-label="Done by Brainiac" role="img" className="inline-flex shrink-0 text-accent-text"><BrainiacAgentIcon size={size} /></span>;
 }
 
 /** A bot icon for a task an AI agent worked on; nothing for other tasks. Needs an AiIssuesProvider above it. */
