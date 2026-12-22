@@ -27,6 +27,8 @@ The app was called vBot. Internal names keep the old spelling on purpose, so tha
 8. TypeScript strict, pinned TS ~6.0.
 9. **Never lose the user's data.** A change to storage, the data folder or a replacement of the app carries existing data over (uploads included) before the old copy goes. Daily backups: `packages/localdb/src/backup.ts`.
 
+10. **UI work shows a preview.** Any change to screens, components or styling comes with a Markdown document in `docs/` that embeds screenshots of the result (saved in `docs/media/`, written as `![caption](media/name.png)`). Brainiac shows it on the Documents page after the task.
+
 ## Commands
 ```bash
 npm install
