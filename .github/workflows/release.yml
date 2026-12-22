@@ -1,6 +1,5 @@
-# Every push to main builds the Windows installer and Android APK (brainiac_mobile) and publishes
-# both in the latest release, which installed desktop apps pick up by themselves
-# (apps/desktop/src/updates.ts, docs/DESKTOP.md, docs/MOBILE.md).
+# Every push to main builds the Windows installer and publishes it as the latest release, which
+# installed desktop apps pick up by themselves (apps/desktop/src/updates.ts, docs/DESKTOP.md).
 name: Release
 on:
   push:
@@ -59,76 +58,8 @@ jobs:
             apps/desktop/release/latest.yml
           if-no-files-found: error
 
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Number this build
-        shell: bash
-        run: |
-          echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BUILD_OFFSET))" >> "$GITHUB_ENV"
-          echo "VERSION=0.1.$((GITHUB_RUN_NUMBER + BUILD_OFFSET))" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: gradle
-      - name: Accept Android SDK licenses
-        run: |
-          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          fi
-      # Android refuses to install an update signed by a different key. Without a release keystore
-      # (below), this keeps the runner's debug key the same from release to release.
-      - name: Keep one signing key between releases
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: brainiac-mobile-debug-keystore-v1
-      - name: Use the release keystore when one is configured
-        env:
-          KEYSTORE_BASE64: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}'
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/brainiac-release.keystore"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/brainiac-release.keystore" >> "$GITHUB_ENV"
-          fi
-      - run: npm ci
-      - run: npm run build -w packages/domain
-      - name: Build Brainiac Mobile web bundle
-        run: npm run build -w apps/mobile
-        env:
-          VITE_BUILD_NUMBER: '${{ env.BUILD_NUMBER }}'
-          VITE_UPDATE_REPO: '${{ github.repository }}'
-      - name: Sync Capacitor Android
-        working-directory: apps/mobile
-        run: npx cap sync android
-      - name: Build signed Android APK
-        working-directory: apps/mobile/android
-        env:
-          MOBILE_VERSION_CODE: '${{ env.BUILD_NUMBER }}'
-          MOBILE_VERSION_NAME: '${{ env.VERSION }}'
-          ANDROID_KEYSTORE_PASSWORD: '${{ secrets.ANDROID_KEYSTORE_PASSWORD }}'
-          ANDROID_KEY_ALIAS: '${{ secrets.ANDROID_KEY_ALIAS }}'
-          ANDROID_KEY_PASSWORD: '${{ secrets.ANDROID_KEY_PASSWORD }}'
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "Brainiac-Mobile-${VERSION}.apk"
-      - name: Upload Android APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-release
-          path: apps/mobile/android/Brainiac-Mobile-${{ env.VERSION }}.apk
-          if-no-files-found: error
-
   publish:
-    needs: [windows, android]
+    needs: [windows]
     runs-on: ubuntu-latest
     steps:
       - name: Number this build
@@ -148,5 +79,5 @@ jobs:
           gh release create "v$VERSION" release-assets/*
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft
           --title "Brainiac $VERSION"
-          --notes "Commit $GITHUB_SHA — includes Windows installer and Android APK (brainiac_mobile)."
+          --notes "Commit $GITHUB_SHA — includes the Windows installer."
           && gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest

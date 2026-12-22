@@ -44,6 +44,4 @@ Brainiac Mobile intentionally excludes administrative and destructive settings:
 
 ## Releases
 
-Every push to `main` runs `.github/workflows/release.yml` (**Release**), which builds both the Windows installer and the Android APK (`Brainiac-Mobile-0.1.N.apk`, where `N` is the workflow run number) and attaches both to the `Latest` GitHub Release `v0.1.N` (**Brainiac 0.1.N**).
-
-The APK is signed with the runner's Android debug key, cached between runs so that each release installs over the one before it. To sign with a proper release key instead, add repository secrets `ANDROID_KEYSTORE_BASE64` (the keystore file, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; the workflow uses them when they are set. Switching keys means uninstalling the debug-signed app once.
+The Android app is not released for now: `.github/workflows/release.yml` builds only the Windows installer. The source stays in `apps/mobile` and can be built locally with the steps above.

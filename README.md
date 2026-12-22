@@ -7,7 +7,7 @@
 <p align="center">Issues, roadmap and docs stay on your machine, and AI coding agents work the board alongside you.</p>
 
 <p align="center">
-  <a href="https://github.com/vrushal09/Brainiac/releases/latest"><b>⬇️ Download for Windows and Android</b></a>
+  <a href="https://github.com/vrushal09/Brainiac/releases/latest"><b>⬇️ Download for Windows</b></a>
 </p>
 
 <p align="center">
@@ -45,8 +45,7 @@
   <tr>
     <td width="50%" valign="top"><h3>🔌 MCP server and REST API</h3>
       Scoped tokens for your own tools.</td>
-    <td width="50%" valign="top"><h3>📱 Mobile companion</h3>
-      <code>brainiac_mobile</code>: tasks, inbox and live agent chat on Android, through Cloud host. <a href="docs/MOBILE.md">Mobile</a></td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 
@@ -87,13 +86,13 @@ Checks: <code>npm test</code>, <code>npm run test:integration</code>, <code>npm 
 | `server` | Local server for the web app, its data and files, REST `/api/v1` and MCP `/mcp` |
 | `apps/web` | React 19, Vite 8 and Tailwind CSS 4 app |
 | `apps/desktop` | Electron app for Windows ([docs/DESKTOP.md](docs/DESKTOP.md)) |
-| `apps/mobile` | Android companion app connected via Firebase ([docs/MOBILE.md](docs/MOBILE.md)) |
+| `apps/mobile` | Android companion app, not released for now ([docs/MOBILE.md](docs/MOBILE.md)) |
 | `packages/mcp` | MCP server over stdio (`yg-mcp`), using a scoped API token |
 | `packages/runner` | `yg-runner` device agent ([docs/AGENT_RUNS.md](docs/AGENT_RUNS.md)) |
 
 - **Local first.** The app and its server run on your PC. The server listens on the loopback address and checks Host, Origin and the session token. In **Local host** mode, nothing leaves your machine; in **Cloud host** mode, sign-in and sharing go through Firebase, and ImageKit file backup is optional ([docs/FIREBASE.md](docs/FIREBASE.md)).
 - **Your data** is a SQLite file plus uploaded files in `%LOCALAPPDATA%\YG`. Brainiac copies the database into `backups\` there once a day and keeps the last 30. To restore one, close the app, copy it over `yg.db` and delete `yg.db-wal` and `yg.db-shm`. Uploaded files are copied to `backups\files` too. Updates replace the app, not this folder. Run one copy of the app at a time.
-- **Updates.** Every push to `main` publishes a Windows installer and Android APK, and the installed app picks updates up automatically. No GitHub sign-in is needed.
+- **Updates.** Every push to `main` publishes a Windows installer, and the installed app picks updates up automatically. No GitHub sign-in is needed.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Backlog: [docs/PROGRESS.md](docs/PROGRESS.md).
 

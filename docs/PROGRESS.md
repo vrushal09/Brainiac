@@ -6,6 +6,8 @@ Test results are only recorded here when the lead re-ran them; claims by workers
 
 ## Brainiac Mobile companion (`apps/mobile`) (2026-12-19)
 
+**2026-12-22: not released for now.** Releases are Windows only; the source is kept.
+
 Dedicated phone companion app (`apps/mobile`, React 19 + Vite 8 + Tailwind 4 + Vaul bottom sheets + Radix UI + Capacitor 9 Android shell; see [how it works](MOBILE.md)):
 - Google sign-in shared with Brainiac PC (`hosting/signin.js` `brainiac://auth` deep-link bridge on native Android/iOS + popup in mobile web).
 - Post-login Slack-style Workspaces & Invitations hub (`Accept` / `Decline` live invitations) + 5-tab bottom navigation (`Projects`, `Automations`, `Inbox`, `Reports`, `Account`) and Vaul workspace/task bottom sheets.
