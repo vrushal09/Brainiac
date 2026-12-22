@@ -8,6 +8,7 @@ import {
   nextRecurrence,
   parseIdentifier,
   resolveBackfillReviewDate,
+  shouldMoveTodoToBacklog,
   statusTransitionPatch,
   toLocalDateOnly,
   wouldCreateCycle,
@@ -74,6 +75,21 @@ describe('search tokens', () => {
     expect(t).toContain('login');
     expect(t).toContain('eng');
     expect(t.length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe('shouldMoveTodoToBacklog', () => {
+  const todo = { statusCategory: 'unstarted' as const, dueDate: null, archivedAt: null, deletedAt: null };
+  it('moves a Todo task with no date or an overdue date', () => {
+    expect(shouldMoveTodoToBacklog(todo, '2026-12-22')).toBe(true);
+    expect(shouldMoveTodoToBacklog({ ...todo, dueDate: '2026-12-21' }, '2026-12-22')).toBe(true);
+  });
+  it('keeps a task due today or later, and tasks in other statuses', () => {
+    expect(shouldMoveTodoToBacklog({ ...todo, dueDate: '2026-12-22' }, '2026-12-22')).toBe(false);
+    expect(shouldMoveTodoToBacklog({ ...todo, dueDate: '2027-01-01' }, '2026-12-22')).toBe(false);
+    expect(shouldMoveTodoToBacklog({ ...todo, statusCategory: 'started' }, '2026-12-22')).toBe(false);
+    expect(shouldMoveTodoToBacklog({ ...todo, archivedAt: 1 }, '2026-12-22')).toBe(false);
+    expect(shouldMoveTodoToBacklog({ ...todo, deletedAt: 1 }, '2026-12-22')).toBe(false);
   });
 });
 

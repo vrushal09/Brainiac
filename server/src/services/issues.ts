@@ -18,7 +18,9 @@ import {
   RELATION_TYPES,
   SCHEMA_VERSION,
   STATUS_CATEGORIES,
+  shouldMoveTodoToBacklog,
   statusTransitionPatch,
+  toLocalDateOnly,
   updateIssueInput,
   wouldCreateCycle,
   type Issue,
@@ -439,4 +441,48 @@ export async function listBlocked(actor: Actor, workspaceId: string, limit = 50)
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/**
+ * Moves Todo tasks that are overdue or have no due date to their team's Backlog status.
+ * Pages through all Todo tasks (bounded pages); teams without a Backlog status are left alone.
+ */
+export async function sweepTodoToBacklog(pageSize = 200) {
+  const t = now();
+  const today = toLocalDateOnly(t);
+  const backlogs = new Map<string, WorkflowStatus | null>();
+  const backlogFor = async (wsId: string, teamId: string) => {
+    const key = `${wsId}/${teamId}`;
+    if (!backlogs.has(key)) {
+      const q = await ws(wsId).collection('statuses').where('teamId', '==', teamId).limit(50).get();
+      const list = q.docs.map((d) => ({ ...(d.data() as WorkflowStatus), id: d.id })).filter((s) => s.category === 'backlog').sort((a, b) => a.position - b.position);
+      backlogs.set(key, list[0] ?? null);
+    }
+    return backlogs.get(key)!;
+  };
+  let moved = 0;
+  let cursor: DocumentSnapshot | undefined;
+  do {
+    const base = db.collectionGroup('issues').where('statusCategory', '==', 'unstarted').limit(pageSize);
+    const page = await (cursor ? base.startAfter(cursor) : base).get();
+    for (const doc of page.docs) {
+      const wsRef = doc.ref.parent.parent;
+      if (!wsRef || wsRef.parent.path !== 'workspaces') continue;
+      const seen = doc.data() as Issue;
+      if (!shouldMoveTodoToBacklog(seen, today)) continue;
+      const backlog = await backlogFor(wsRef.id, seen.teamId);
+      if (!backlog) continue;
+      await db.runTransaction(async (tx) => {
+        const cur = (await tx.get(doc.ref)).data() as Issue | undefined;
+        if (!cur || !shouldMoveTodoToBacklog(cur, today)) return;
+        tx.update(doc.ref, {
+          statusId: backlog.id, ...statusTransitionPatch(cur, backlog.category, t, { statusName: backlog.name }),
+          updatedAt: t, lastVia: 'system',
+        });
+        moved++;
+      });
+    }
+    cursor = page.size === pageSize ? page.docs.at(-1) : undefined;
+  } while (cursor);
+  return moved;
 }
