@@ -2,7 +2,7 @@
   "name": "yg",
   "private": true,
   "version": "0.1.0",
-  "description": "Brainiac — Your Work. Your Control. Local-first project management.",
+  "description": "Brainiac — Your Work. Your Control. AI automation workflows on your PC.",
   "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {

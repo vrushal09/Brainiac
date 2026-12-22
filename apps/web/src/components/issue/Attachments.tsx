@@ -11,7 +11,7 @@ import { download, rest } from '@/lib/rest';
 import { cn, pastedFiles, timeAgo } from '@/lib/utils';
 import { Button } from '../ui/Button';
 
-/** Issue attachments (docs/ATTACHMENTS.md): reserve via callable, upload to Storage, server verifies, download via REST. */
+/** Issue attachments: reserve via callable, upload to Storage, server verifies, download via REST. */
 
 const REJECTED: Record<NonNullable<Attachment['rejectReason']>, string> = {
   'unsupported-type': 'File type not allowed',

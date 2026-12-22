@@ -12,7 +12,7 @@ YG runs its own OAuth 2.1 authorization server so MCP clients can connect to `/m
 anyone pasting a token. It follows the MCP authorization specification (protocol version 2026-07-28). Personal access
 tokens (`ygp_…`) keep working everywhere they worked before.
 
-Code: `functions/src/oauth/server.ts` (server), `packages/domain/src/oauth.ts` (pure checks, unit-tested),
+Code: `server/src/oauth/server.ts` (server), `packages/domain/src/oauth.ts` (pure checks, unit-tested),
 `apps/web/src/pages/Connect.tsx` (consent), Settings → API tokens → Connected apps.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Flow
@@ -51,21 +51,18 @@ MCP client                      YG (mcp function)                         Browse
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Storage
 
 `_server/oauth/{clients,requests,codes,grants}` (server-only; rules deny all client access to `_server`).
-Each document has `oauthExpireAt`; enable a Firestore TTL policy on it (docs/DEPLOYMENT.md).
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Configuration
 
-`YG_PUBLIC_ORIGIN` sets the issuer and resource base (default `https://yg-project-management.web.app`).
-Hosting rewrites send `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token` and
-`/oauth/revoke` to the `mcp` function. The consent page lives at `/connect` in the SPA.
+`YG_PUBLIC_ORIGIN` sets the issuer and resource base (default `http://localhost:47100`).
+The server serves the discovery, authorization, token and revocation routes itself.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Tests
 
 - `packages/domain/src/oauth.test.ts`: scope parsing (never `admin`), client-id URL validation, redirect matching, resource canonicalisation, metadata checks.
-- `functions/test/integration/oauth.test.ts`: metadata, no open redirect, error redirects with `state`/`iss`, consent permissions, PKCE, code replay, audience binding, REST rejection, refresh rotation and reuse detection, membership change, user and RFC 7009 revocation.
-- `tests/e2e/oauth-connect.spec.ts`: consent page (axe), real token endpoint and `/mcp` call on the emulator, disconnect.
+- `server/test/integration/oauth.test.ts`: metadata, no open redirect, error redirects with `state`/`iss`, consent permissions, PKCE, code replay, audience binding, REST rejection, refresh rotation and reuse detection, membership change, user and RFC 7009 revocation.
 
-Not yet validated against third-party MCP clients in production: that needs the production deploy (owner approval).
+Not yet validated against third-party MCP clients.
 
 <br>
 

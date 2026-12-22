@@ -1,11 +1,10 @@
 <img src=".github/readme/logo.svg" width="64" alt="Brainiac logo">
 
-## <img src=".github/readme/i-brain.svg" width="20" alt=""> Brainiac. Your work. Your control.
+## <img src=".github/readme/i-brain.svg" width="20" alt=""> Brainiac. AI automation workflows.
 
 <p>
-  A project manager that runs on your PC.
-  Issues, roadmap and docs stay on your machine,
-  and AI coding agents work the board alongside you.
+  Turn a task into finished work. Move it to In Progress and an AI coding agent picks it up, works on its own branch
+  and opens a pull request. Schedule the rest in plain words. It all runs on your PC: your work, your control.
 </p>
 
 <p>
@@ -13,7 +12,7 @@
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/bento-dark.svg"><img src=".github/readme/bento-light.svg" alt="AI agents: Claude Code, Codex and Antigravity pick up tasks assigned to them. Issues and boards: teams, labels, statuses and your own workflow; Backlog, Todo, In Progress, In Review, Blocked, Done, Canceled. Roadmap and docs: plan projects, save filters, write Markdown with images and videos. Tools: MCP server at /mcp and REST API at /api/v1, with scoped tokens." width="100%"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/bento-dark.svg"><img src=".github/readme/bento-light.svg" alt="AI agents: Claude Code, Codex and Antigravity take tasks on their own branch. From task to merge: Todo, In Progress starts an agent, In Review has a pull request, Done once merged. Scheduled workflows: write a task in plain words, set a schedule such as every weekday at 9am, and Claude Code saves a report to project docs. Connect: MCP server at /mcp and REST API at /api/v1, with scoped tokens." width="100%"></picture>
 </p>
 
 <br>
@@ -21,6 +20,14 @@
 <a id="features"></a>
 
 ## <img src=".github/readme/i-inbox.svg" width="20" alt=""> Also in the app
+
+<p>
+  <b>Automations.</b> Rules with a trigger, conditions and actions, including starting a coding agent. <a href="docs/AUTOMATIONS.md">Automations</a>
+</p>
+
+<p>
+  <b>Issues, roadmap and docs.</b> Teams, labels, statuses and your own workflow, saved views, and Markdown docs with images and videos.
+</p>
 
 <p>
   <b>Inbox and command palette.</b> Catch up and jump anywhere.<br>

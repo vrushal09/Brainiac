@@ -1,5 +1,5 @@
 /**
- * Assigned task → agent run (docs/AUTOMATION_PLAN.md): which repository a task belongs to, and the choice
+ * Assigned task → agent run (docs/AGENT_RUNS.md): which repository a task belongs to, and the choice
  * written from the task. Pure and unit-tested.
  */
 import { normalizeAgentPriority, type AgentKind, type AgentRepo } from './agents.js';

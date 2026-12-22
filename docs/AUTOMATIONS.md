@@ -24,7 +24,7 @@ Set `trigger.type` to one of the following values. Events use the issue state at
 | `comment.created` | A comment is added to an active issue | — |
 | `issue.due_soon` | An issue's due date is between today and today plus the configured days, inclusive | `days` is an integer from 0 to 30 |
 
-The daily due-date scheduler runs at midnight UTC in `asia-south1`. All due dates are date-only strings. A qualifying issue can match on successive days, including its due date.
+The daily due-date scheduler runs at midnight UTC. All due dates are date-only strings. A qualifying issue can match on successive days, including its due date.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Conditions
 
@@ -62,11 +62,7 @@ Active workspace admins and owners need `automations.manage` to use the API. Sco
 
 Every source change can start a chain of up to three automation executions along any path. Automation-authored writes carry the run ID and ancestry. A given rule can execute only once for that chain root, even if multiple branches reach it. Replayed issue or comment events and repeated scheduler invocations reuse the same run identity. Each rule admits up to 500 attempts per fixed UTC hour, including errors and matches whose actions need no changes. Additional matches set `lastError` and do not add run entries. Scheduled scans stop for that rule when capped.
 
-Runs store the issue ID, time, applied actions, and any error. A run with no issue changes can still produce comments, notifications, or webhook deliveries. Issue activity includes the automation name. Issue and comment triggers commit their activity and notifications before running automations. Unexpected execution errors are logged independently. Firestore TTL makes run entries eligible for deletion after 30 days. The REST run list filters to that window. Deleting an automation removes its definition and leaves its run documents for TTL cleanup.
-
-## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Costs
-
-One scheduled invocation per day performs a bounded collection-group lookup for enabled due-date rules. With none enabled, the scheduler makes one empty Firestore query and writes nothing. Each enabled date rule reads its indexed due-date candidates in bounded pages. Event-driven rules run inside the existing issue and comment triggers and add a bounded lookup for eligible source writes. Matches read the affected issue, membership, team, and action targets. They write the rule statistics and run record, plus any side effects. Cloud Tasks delivery costs apply to queued webhooks, and Firestore bills for run storage and TTL deletes. Deploy the automation indexes and run TTL policy alongside the functions.
+Runs store the issue ID, time, applied actions, and any error. A run with no issue changes can still produce comments, notifications, or webhook deliveries. Issue activity includes the automation name. Issue and comment triggers commit their activity and notifications before running automations. Unexpected execution errors are logged independently. The REST run list shows the last 30 days.
 
 <br>
 

@@ -8,7 +8,7 @@
 
 <br>
 
-The API base path is `/api/v1`. `GET /api/v1/openapi.json` returns the OpenAPI 3.1 contract, including request fields, defaults, and validation constraints. The OpenAPI document is public. Local development uses the `demo-yg` Firebase emulators.
+The API base path is `/api/v1`. `GET /api/v1/openapi.json` returns the OpenAPI 3.1 contract, including request fields, defaults, and validation constraints. The OpenAPI document is public.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Authentication
 
@@ -24,7 +24,7 @@ Send `Authorization: Bearer <token>` with a scoped YG personal access token (`yg
 | `documents:write` | Create, patch, and link documents |
 | `admin` | Satisfies all PAT scope checks. Workspace permissions still apply. |
 
-The browser CORS allow-list is `https://yg-project-management.web.app`, `https://yg-project-management.firebaseapp.com`, and `http://localhost:5173`. CORS allows `Authorization`, `Content-Type`, and `Idempotency-Key`.
+The server listens on this PC only. A browser request is accepted from `http://localhost:47100` (and the Vite dev server with `npm run dev`). CORS allows `Authorization`, `Content-Type`, `Idempotency-Key` and `X-YG-Agent`.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Responses and pagination
 
@@ -123,7 +123,7 @@ Reports return `truncated: true` when scan or output limits leave out data. Issu
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Attachments
 
-Attachment routes use issue and attachment document IDs. List and content routes require `read` for PATs. Delete requires `read` and `issues:write` for an uploader PAT, or `admin` for a workspace admin PAT. Successful deletion returns `{"data":{"id":"…","deleted":true}}`. Content responses stream bytes with a verified MIME type, inline disposition only for PNG/JPEG/GIF/WebP, a sandbox CSP, `nosniff`, and private cache control. Pending and rejected content returns 404. Use the Firebase `createAttachmentUpload` callable and the Storage SDK to upload. See [Issue attachments](ATTACHMENTS.md) for the upload flow.
+Attachment routes use issue and attachment document IDs. List and content routes require `read` for PATs. Delete requires `read` and `issues:write` for an uploader PAT, or `admin` for a workspace admin PAT. Successful deletion returns `{"data":{"id":"…","deleted":true}}`. Content responses stream bytes with a verified MIME type, inline disposition only for PNG/JPEG/GIF/WebP, a sandbox CSP, `nosniff`, and private cache control. Pending and rejected content returns 404. Uploads go through the app, up to 25 MiB a file and 50 files an issue.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Workspace import and export
 

@@ -8,7 +8,7 @@
 
 <br>
 
-YG is where the team writes a task, and where that task is sent to a coding agent on one of the team's own machines. The agent works on a branch; a person raises and merges the pull request from the issue. Linear is not involved. Paradev is one way a device runs work (see Adapters).
+YG is where the team writes a task, and where that task is sent to a coding agent on one of the team's own machines. The agent works on a branch; a person raises and merges the pull request from the issue. Paradev is one way a device runs work (see Adapters).
 
 ```
  Issue title + description ──Start agent / automation──▶ agentRuns/{id} (queued, prompt rendered)
@@ -49,7 +49,7 @@ Every run is told to finish the whole task, test it, and fix and retest until it
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Starting a run
 
 - **By hand**: the Start agent button on the issue (permission `agents.run`, members and up). Run again starts a new run from the task as it is now.
-- **Automation**: action "Start coding agent" (`start_agent_run`, optional device). Issues in a project with no code set up are skipped, so a rule like "status changes to In Progress → start coding agent" replaces the old Linear + Paradev automation.
+- **Automation**: action "Start coding agent" (`start_agent_run`, optional device). Issues in a project with no code set up are skipped.
 - **API / MCP**: `POST /api/v1/issues/{id}/agent-runs`; MCP `start_agent_run`. From an MCP agent it needs a human approval in the inbox (approval action `agent.run`).
 
 One active run per issue. On dispatch the server picks devices that can take it, and stores them as the run's candidates. A device can take the run when it is not paused, has the repository mapped (a Paradev project for the Paradev adapter, or a checkout path for the command adapter), has the agent installed, allows the developer, and has an identity for the developer (or `allowAnyUser`). If the start or the automation names a device, only that device is a candidate. Online devices with free slots come first.
@@ -58,7 +58,7 @@ The prompt is rendered on the server at dispatch, from the issue title and descr
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Assigned tasks (automatic start)
 
-Each person chooses under **Settings → Linked accounts → AI agent**: *Off* (default), *Ask me first* or *Start automatically*, and Claude Code, Codex or Antigravity. It applies to tasks assigned to them afterwards, in YG or synced from Plane or Linear.
+Each person chooses under **Settings → Linked accounts → AI agent**: *Off* (default), *Ask me first* or *Start automatically*, and Claude Code, Codex or Antigravity. It applies to tasks assigned to them afterwards.
 
 - The agent works from the title and the description. The description is optional.
 - Repository: the only candidate, else a repository URL, `owner/name` or `repo:name` label in the task, else its name and keywords. Still unclear: the person's own online PC is asked (no tools allowed); unsure, or no PC online, the issue shows "Which repository is this about?".
@@ -96,7 +96,7 @@ On the device:
 
 ```bash
 npm install && npm run build -w packages/domain -w packages/runner
-node packages/runner/bin/yg-runner.js login --url https://yg-project-management.web.app --token ygd_…
+node packages/runner/bin/yg-runner.js login --url http://localhost:47100 --token ygd_…
 node packages/runner/bin/yg-runner.js status          # one check-in; the device shows Online in Settings
 node packages/runner/bin/yg-runner.js install-service # macOS: launchd agent, keeps it running; prints the bootstrap command
 ```
@@ -105,7 +105,7 @@ Config lives in `~/.yg-runner/config.json` (mode 0600; `YG_RUNNER_HOME` moves it
 
 ```json
 {
-  "apiUrl": "https://yg-project-management.web.app",
+  "apiUrl": "http://localhost:47100",
   "token": "ygd_…",
   "pollSeconds": 30,
   "allowAnyUser": false,
@@ -138,7 +138,7 @@ To offer more than one account from the same machine, sign in to another directo
 
 **Antigravity** runs as `agy` with `--mode accept-edits` and, for that session only, permission to run any command (its rules only match whole command lines, so programs cannot be listed). Unlike Codex it is not sandboxed. Its git is given a push address that goes nowhere, so only the runner pushes. It signs in by running `agy` once; `agy usage` gives the limits shown in the desktop app (Gemini pool).
 
-Codex does not report an email, so its accounts are told apart by device and directory. Update Functions before runners: an older server rejects the `accounts` field.
+Codex does not report an email, so its accounts are told apart by device and directory. Update the app before runners: an older server rejects the `accounts` field.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Adapters
 
@@ -169,7 +169,7 @@ The run gets the PR and preview links. If the agent didn't report a preview, YG 
 
 - Device tokens: 32 random bytes; only a SHA-256 hash is stored, in a collection no client can read; compared in constant time. A token only works for its own workspace and device, and only on the runner endpoints.
 - The server checks every run, repository, device and developer against the workspace. Devices only see runs they are a candidate for. Developers must be active members, and the device must allow them.
-- Firestore rules: devices are readable by members and up; repositories by members; runs, events and prompts only by people who can see the issue's team (private teams stay private). All client writes are denied, so everything goes through Functions with the authz helpers.
+- Firestore rules: devices are readable by members and up; repositories by members; runs, events and prompts only by people who can see the issue's team (private teams stay private). All client writes are denied, so everything goes through the server with the authz helpers.
 - Permissions: `agents.manage` (admins: devices, repositories) and `agents.run` (members: start, cancel). API tokens need the `admin` scope for `agents.manage` and `issues:write` for `agents.run`. MCP agents need a human approval to start a run.
 - The runner never uses a shell for commands, keeps its config at mode 0600, accepts only https (or http on localhost) API URLs, and keeps Paradev API keys in the device's environment.
 - Links (PR, preview, workspace) are shown only when they are https.
@@ -180,7 +180,7 @@ Each online device checks in every `pollSeconds` (default 30 s, allowed 10–300
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Not done yet
 
-See `docs/PROGRESS.md` (T-AGENT-RUNS) for limitations and follow-ups.
+See [PROGRESS.md](PROGRESS.md) for current limitations.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Documents and media
 

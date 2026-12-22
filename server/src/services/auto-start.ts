@@ -1,5 +1,5 @@
 /**
- * A task assigned to someone who connected an AI agent (docs/AUTOMATION_PLAN.md): pick the repository,
+ * A task assigned to someone who connected an AI agent (docs/AGENT_RUNS.md): pick the repository,
  * then start the run or ask first. One automatic attempt per task.
  *
  *   agentPrefs/{uid}     — the person's choice (off / ask / auto)

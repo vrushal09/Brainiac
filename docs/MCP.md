@@ -72,7 +72,7 @@ npm run build -w packages/domain
 npm run build -w packages/mcp
 ```
 
-Launch your MCP client with `YG_API_TOKEN` set to a scoped PAT and `YG_API_URL` set to the REST base URL. Use `http://127.0.0.1:5100/api/v1` for local Firebase Hosting. The deployed Hosting base URL will be `https://yg-project-management.web.app/api/v1`. Replace `/absolute/path/to/yg` with your checkout path. Keep PAT values in your process environment and out of shared configuration.
+Launch your MCP client with `YG_API_TOKEN` set to a scoped PAT and `YG_API_URL` set to the REST base URL. With the app running, that is `http://localhost:47100/api/v1`. Replace `/absolute/path/to/yg` with your checkout path. Keep PAT values in your process environment and out of shared configuration.
 
 ### Claude Code
 
@@ -122,7 +122,7 @@ Use the read-only endpoint for browsing. Use the full `/mcp` endpoint for update
 
 ```toml
 [mcp_servers.yg_remote]
-url = "https://yg-project-management.web.app/mcp/readonly"
+url = "http://localhost:47100/mcp/readonly"
 bearer_token_env_var = "YG_API_TOKEN"
 ```
 
@@ -130,7 +130,7 @@ Claude Code can register a per-user HTTP connection with a Bearer header. This w
 
 ```sh
 claude mcp add --scope user --transport http \
-  yg-remote https://yg-project-management.web.app/mcp/readonly \
+  yg-remote http://localhost:47100/mcp/readonly \
   --header "Authorization: Bearer $YG_API_TOKEN"
 ```
 
@@ -140,14 +140,14 @@ Cursor supports a `url` and `headers` entry instead of the stdio command.
 {
   "mcpServers": {
     "yg-remote": {
-      "url": "https://yg-project-management.web.app/mcp/readonly",
+      "url": "http://localhost:47100/mcp/readonly",
       "headers": { "Authorization": "Bearer ${env:YG_API_TOKEN}" }
     }
   }
 }
 ```
 
-The integration suite exercises stdio, authenticated Streamable HTTP, metadata discovery, and the read-only subset against the Firebase emulators. The Claude Code and Codex examples were validated with their CLIs. The Cursor examples were checked as JSON and still need an in-client test. See [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports).
+The integration suite exercises stdio, authenticated Streamable HTTP, metadata discovery, and the read-only subset. The Claude Code and Codex examples were validated with their CLIs. The Cursor examples were checked as JSON and still need an in-client test. See [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports).
 
 <br>
 

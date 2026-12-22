@@ -1,5 +1,5 @@
 /**
- * Pull requests for agent runs (docs/AUTOMATION_PLAN.md): a person raises one into the branch they choose,
+ * Pull requests for agent runs (docs/AGENT_RUNS.md): a person raises one into the branch they choose,
  * follows its checks and merges it. Brainiac acts on GitHub only for the workspace's repositories, only
  * on the run's own branch, and never around branch protection.
  */

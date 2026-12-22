@@ -18,7 +18,7 @@ export default tseslint.config(
     files: ['apps/web/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     // Core hook rules are errors. React Compiler advisories (purity, set-state-in-effect, refs)
-    // are warnings: we don't use the compiler yet; tracked in docs/KNOWN_ISSUES.md.
+    // are warnings: we don't use the compiler yet; tracked in docs/PROGRESS.md.
     rules: {
       ...Object.fromEntries(Object.keys(reactHooks.configs.recommended.rules).map((r) => [r, 'warn'])),
       'react-hooks/rules-of-hooks': 'error',
