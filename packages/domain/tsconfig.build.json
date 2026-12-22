@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.json", "compilerOptions": { "declaration": true, "sourceMap": true }, "exclude": ["src/**/*.test.ts"] }

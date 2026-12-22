@@ -1,0 +1,23 @@
+{
+  "name": "@yg/mcp",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "description": "Official Brainiac MCP server (stdio). Talks to the Brainiac REST API with a scoped token.",
+  "bin": {
+    "yg-mcp": "bin/yg-mcp.js"
+  },
+  "main": "dist/index.js",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@yg/domain": "*",
+    "zod": "^4.6.7"
+  }
+}

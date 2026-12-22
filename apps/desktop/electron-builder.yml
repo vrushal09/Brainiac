@@ -1,0 +1,32 @@
+# Installers for the release workflow (.github/workflows/release.yml), which adds the version and release repository.
+appId: app.web.yg-project-management
+productName: Brainiac
+directories:
+  output: release
+# main.js is bundled, so there are no node_modules to ship.
+npmRebuild: false
+files:
+  - dist/**
+  - package.json
+extraResources:
+  - from: ../web/dist
+    to: apps/web/dist
+    filter: ['**/*', '!**/*.map']
+  # what "Publish" in cloud setup uploads to the person's own Firebase project
+  - from: ../../firebase.json
+    to: cloud/firebase.json
+  - from: ../../firestore.rules
+    to: cloud/firestore.rules
+  - from: ../../firestore.indexes.json
+    to: cloud/firestore.indexes.json
+  - from: ../../hosting
+    to: cloud/hosting
+win:
+  icon: icon.png
+  # the file name stays, so taskbar pins of the installed app keep working
+  executableName: YG
+  target: nsis
+  artifactName: Brainiac-${version}-win.${ext}
+nsis:
+  oneClick: true
+  perMachine: false

@@ -1,0 +1,30 @@
+# Firebase and ImageKit
+
+Brainiac's Firebase project is built into the app (`server/src/cloud/config.ts`): everyone signs in with Google and can
+invite others, with nothing to set up on their PC (details and limits: `docs/TEAM_MODE.md`).
+
+- **Sign-in:** the app opens a page on Firebase Hosting in your browser (`hosting/`), which posts the result back to
+  the app on the same computer. “Connect with GitHub” is approved on the same page.
+- **Data:** Firestore holds the shared records; `firestore.rules` enforces roles. A local copy (`team.db`) keeps
+  the app working and syncs both ways.
+- **Files:** shared through Firestore. A PC with ImageKit keys also keeps a backup copy there.
+
+## Set up the project (once, not per PC)
+
+1. Firebase console → **Firestore Database** → Create database (production mode).
+2. **Authentication** → Sign-in method → enable **Google**, and under Email/Password enable **Email link** (for
+   invitation emails). For GitHub, create an OAuth app at github.com → Settings → Developer settings, with the
+   callback URL Firebase shows, and paste its id and secret.
+3. Publish the rules, index and sign-in page: `firebase deploy --only "firestore,hosting" --project <project id>`.
+   Redeploy whenever they change. This works on the free plan.
+
+To use another project, put its web settings in `.env` (see `.env.example`; for the installed app,
+`%LOCALAPPDATA%\YG\.env`). ImageKit keys go there too; never give them to others.
+
+## First-run setup (desktop app)
+
+A PC with no choice yet asks for **Local host** (no cloud) or **Cloud host** (create with guided steps, or join with a
+team key). The choice is kept in `mode.json` in the data folder; an env file still wins over it. A PC that already has
+`team.db` or a team sign-in is not asked and stays on the built-in project.
+
+Profile → General has **Disconnect**: it shows that screen again without deleting anything, with a Reconnect button.
