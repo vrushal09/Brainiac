@@ -4,8 +4,6 @@
 
 **Team mode (2026-12-16):** shared records go through Firestore with each person's own sign-in; see docs/TEAM_MODE.md for what is shared and what runs where. **Firebase Functions have been removed** (local server + SQLite; see ARCHITECTURE.md). Notes below about production, emulators and deploys are history. Not yet done: a check in a real browser, rewriting the removed end-to-end tests, and updating the older docs.
 
-**Brainiac Mobile (2026-12-19):** a phone companion app in `apps/mobile` (React 19 + Capacitor Android shell) signs in with the same Google account, reads the shared records from Firestore, pushes alerts through the Android live-sync service, and can reply to an ongoing agent run from the phone; see docs/MOBILE.md. Its server/rules side shares `agentRuns/{id}/messages` and `events` (the rendered prompt stays on the PC) and lets the run's developer or an admin queue a reply. Verified on this PC: typecheck, lint, unit tests (all workspaces), Firestore rules tests (28) and server integration tests (122). Not yet done: install the release APK on a real Android phone and try a PC↔phone chat round trip.
-
 Last updated: 2026-12-19.
 
 ## Where things are

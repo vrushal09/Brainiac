@@ -86,7 +86,6 @@ Checks: <code>npm test</code>, <code>npm run test:integration</code>, <code>npm 
 | `server` | Local server for the web app, its data and files, REST `/api/v1` and MCP `/mcp` |
 | `apps/web` | React 19, Vite 8 and Tailwind CSS 4 app |
 | `apps/desktop` | Electron app for Windows ([docs/DESKTOP.md](docs/DESKTOP.md)) |
-| `apps/mobile` | Android companion app, not released for now ([docs/MOBILE.md](docs/MOBILE.md)) |
 | `packages/mcp` | MCP server over stdio (`yg-mcp`), using a scoped API token |
 | `packages/runner` | `yg-runner` device agent ([docs/AGENT_RUNS.md](docs/AGENT_RUNS.md)) |
 

@@ -15,8 +15,7 @@
     "server",
     "packages/mcp",
     "packages/runner",
-    "apps/desktop",
-    "apps/mobile"
+    "apps/desktop"
   ],
   "scripts": {
     "dev": "npm run build -w @yg/domain && npm run build -w @yg/mcp && concurrently \"npm run dev -w @yg/server\" \"npm run dev -w apps/web\"",
@@ -30,9 +29,7 @@
     "test:integration": "npm run test:integration -w @yg/server",
     "desktop": "npm run build -w packages/domain && npm run build -w @yg/mcp && npm run build -w apps/web && npm run build -w apps/desktop && npm run start -w apps/desktop",
     "test:rules": "firebase emulators:exec --only firestore --project demo-vbot \"vitest run --config tests/rules/vitest.config.mjs\"",
-    "backfill:review-dates": "npm run build -w @yg/server && node server/lib/backfill-review-dates.js",
-    "mobile:dev": "npm run build -w @yg/domain && npm run dev -w apps/mobile",
-    "mobile:build": "npm run build -w @yg/domain && npm run build -w apps/mobile"
+    "backfill:review-dates": "npm run build -w @yg/server && node server/lib/backfill-review-dates.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

@@ -8,7 +8,6 @@ import {
 const query = new URLSearchParams(location.search);
 const state = query.get('state');
 const port = Number(query.get('port'));
-const mobile = query.get('platform') === 'mobile';
 const github = query.get('provider') === 'github';
 const button = document.getElementById('go');
 const problem = document.getElementById('problem');
@@ -23,17 +22,6 @@ function returnToApp(fields) {
   }
   document.body.append(form);
   form.submit();
-}
-
-function returnToMobile(fields) {
-  const hash = new URLSearchParams({ state, ...fields }).toString();
-  const deepLink = `brainiac://auth#${hash}`;
-  document.getElementById('intro').textContent = 'Signed in! Returning to Brainiac Mobile…';
-  button.textContent = 'Open Brainiac Mobile';
-  button.disabled = false;
-  button.hidden = false;
-  button.onclick = () => { location.href = deepLink; };
-  location.replace(deepLink);
 }
 
 async function githubToken(user) {
@@ -57,9 +45,8 @@ async function start() {
     document.getElementById('intro').textContent = 'You have been invited. Open the Brainiac app and sign in with Google using the address this email came to.';
     return;
   }
-  const validMobile = mobile && /^[A-Za-z0-9_-]{16,128}$/.test(state ?? '') && !github;
-  const validDesktop = !mobile && !!state && Number.isInteger(port) && port >= 1 && port <= 65535;
-  if (!validMobile && !validDesktop) {
+  const validDesktop = !!state && Number.isInteger(port) && port >= 1 && port <= 65535;
+  if (!validDesktop) {
     problem.textContent = 'Open this page from the Brainiac app.';
     return;
   }
@@ -80,17 +67,7 @@ async function start() {
         returnToApp({ idToken: await auth.currentUser.getIdToken(), githubToken: token });
         return;
       }
-      const result = await signInWithPopup(auth, new GoogleAuthProvider());
-      const { user } = result;
-      if (validMobile) {
-        const cred = GoogleAuthProvider.credentialFromResult(result);
-        if (!cred?.idToken && !cred?.accessToken) throw new Error('Google did not return a sign-in credential');
-        returnToMobile({
-          ...(cred.idToken ? { googleIdToken: cred.idToken } : {}),
-          ...(cred.accessToken ? { googleAccessToken: cred.accessToken } : {}),
-        });
-        return;
-      }
+      const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
       // The refresh token lets the app on this computer keep working as you (team mode).
       if (!github) returnToApp({ idToken: await user.getIdToken(), refreshToken: user.refreshToken });
     } catch (error) {

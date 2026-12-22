@@ -4,19 +4,6 @@ Last updated: 2026-12-19. Status: `done` (merged to main + verified by lead), `i
 Priorities: P0 = release-blocking, P1 = release-required, P2 = post-release.
 Test results are only recorded here when the lead re-ran them; claims by workers are marked "(worker)".
 
-## Brainiac Mobile companion (`apps/mobile`) (2026-12-19)
-
-**2026-12-22: not released for now.** Releases are Windows only; the source is kept.
-
-Dedicated phone companion app (`apps/mobile`, React 19 + Vite 8 + Tailwind 4 + Vaul bottom sheets + Radix UI + Capacitor 9 Android shell; see [how it works](MOBILE.md)):
-- Google sign-in shared with Brainiac PC (`hosting/signin.js` `brainiac://auth` deep-link bridge on native Android/iOS + popup in mobile web).
-- Post-login Slack-style Workspaces & Invitations hub (`Accept` / `Decline` live invitations) + 5-tab bottom navigation (`Projects`, `Automations`, `Inbox`, `Reports`, `Account`) and Vaul workspace/task bottom sheets.
-- Live connection to Brainiac PC via Firestore: real-time push notifications (`@capacitor/local-notifications` + Android `LiveSyncService` foreground data-sync service) when workspace invitations arrive, when tasks start or finish on PC, when agents ask a question, and on Inbox DMs/mentions.
-- Ongoing task chat from phone: `agentRuns/{runId}/messages` and `events` sync both ways through `team-sync.ts` and `firestore.rules`, so replies sent on mobile resume the active coding agent on Brainiac PC.
-- Strict companion boundary: no workspace/project settings, no user/role edits, no task/workflow creation or PR merging on mobile.
-- Separate GitHub release workflow (`.github/workflows/release-mobile.yml`) publishing `mobile-v0.1.N` (`Brainiac-Mobile-0.1.N.apk`) with `--latest=false` alongside the PC `v0.1.N` release.
-- Tests: mobile utilities & reply permissions, the PC↔phone chat round trip in the rules tests, and the agent-run notification. Re-ran on 2026-12-19: typecheck, lint, unit tests, rules (28) and integration (122) pass. Not done: install the release APK on a real phone and try a live chat from it.
-
 ## Workflows (cron) (2026-12-15)
 
 Workspace sidebar page (read only) and a project page (create, edit, run now, pause, delete): a plain-words task done by Claude Code on this PC, by hand or on a plain-English schedule, tested once before it is created; the report lands on the project's Docs page ([how it works](WORKFLOWS.md)). Agent run summaries are also saved as project documents. Tests: domain schedule parser, server workflows (fake agent), agent notes. Shared workspaces: a workflow is private to the PC that made it (teammates see only its reports). A workflow can also carry encrypted secrets and packages that are installed when needed (see WORKFLOWS.md). Not done: running on another member's PC when the creator's is unreachable (needs shared workflows, a workspace key and claims in Firebase; designed in WORKFLOWS.md), email (removed), Codex.

@@ -16,13 +16,6 @@ test-results/
 .vite/
 *.tsbuildinfo
 apps/desktop/release/
-apps/mobile/release/
-apps/mobile/android/.gradle/
-apps/mobile/android/build/
-apps/mobile/android/app/build/
-apps/mobile/android/local.properties
-apps/mobile/android/captures/
-apps/mobile/android/.idea/
 .firebase/
 # Keys for moving between cloud accounts.
 transfer/
