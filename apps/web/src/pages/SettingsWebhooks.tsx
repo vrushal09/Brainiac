@@ -6,6 +6,7 @@ import { useWorkspace } from '@/data/workspace';
 import { rest, restJson } from '@/lib/rest';
 import { cn, timeAgo } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { StatusBadge } from '@/components/ui/Chips';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Field, inputCls } from '@/components/ui/misc';
 
@@ -151,9 +152,9 @@ function HookRow({ hook, base, onToggle, onRotate, onDelete }: { hook: Webhook; 
           <p className="truncate font-mono text-xs">{hook.url}</p>
           <p className="truncate text-xs text-fg-subtle">{hook.events.map((e) => EVENT_LABEL[e]).join(' · ')}{ws.singleTeam ? '' : teams ? ` — ${teams}` : ' — all projects'}</p>
         </div>
-        <span className={cn('rounded-full px-2 py-0.5 text-xs', hook.enabled ? 'bg-success/10 text-success' : 'bg-bg-subtle text-fg-muted')}>
+        <StatusBadge tone={hook.enabled ? 'success' : 'neutral'}>
           {hook.enabled ? 'Enabled' : autoDisabled ? 'Disabled after failures' : 'Disabled'}
-        </span>
+        </StatusBadge>
         <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           <input type="checkbox" role="switch" className="accent-[var(--yg-accent)]" checked={hook.enabled} onChange={onToggle} aria-label={`Enable webhook to ${hook.url}`} />
         </label>

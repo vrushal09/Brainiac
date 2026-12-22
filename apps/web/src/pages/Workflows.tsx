@@ -17,6 +17,7 @@ import { useWorkflowRuns, useWorkflows, workflowCall } from '@/data/workflows';
 import { errorMessage } from '@/lib/api';
 import { cn, timeAgo } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { StatusBadge as StatusChip } from '@/components/ui/Chips';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState, Field, inputCls, ListSkeleton } from '@/components/ui/misc';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
@@ -285,12 +286,9 @@ function WorkflowTreeItem({
   );
 }
 
-function Badge({ tone, children }: { tone: 'ok' | 'error' | 'off' | 'busy'; children: ReactNode }) {
-  return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs', tone === 'ok' && 'bg-success/10 text-success', tone === 'error' && 'bg-danger/10 text-danger', tone === 'off' && 'bg-hover text-fg-muted', tone === 'busy' && 'bg-accent-soft text-accent-text')}>
-      {children}
-    </span>
-  );
+const BADGE_TONE = { ok: 'success', error: 'danger', off: 'neutral', busy: 'accent' } as const;
+function Badge({ tone, children }: { tone: keyof typeof BADGE_TONE; children: ReactNode }) {
+  return <StatusChip tone={BADGE_TONE[tone]}>{children}</StatusChip>;
 }
 
 /** What the workflow is doing now: checking, failed, ready (for a moment after a check passes), running, or its schedule state. */

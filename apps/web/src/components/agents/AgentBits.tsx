@@ -6,23 +6,23 @@ import type { WorkspaceData } from '@/data/workspace';
 import { useRunEvents, useRunPrompt } from '@/data/agents';
 import { cn, timeAgo } from '@/lib/utils';
 import { Spinner } from '@/components/ui/misc';
+import { StatusBadge, type StatusTone } from '@/components/ui/Chips';
 
-const STATUS_CLS: Record<AgentRunStatus, string> = {
-  queued: 'bg-hover text-fg-muted',
-  starting: 'bg-accent-soft text-accent-text',
-  running: 'bg-accent-soft text-accent-text',
-  review: 'border border-success/50 text-success',
-  failed: 'border border-danger/50 text-danger',
-  canceled: 'bg-hover text-fg-subtle',
+const STATUS_TONE: Record<AgentRunStatus, StatusTone> = {
+  queued: 'neutral',
+  starting: 'accent',
+  running: 'accent',
+  review: 'success',
+  failed: 'danger',
+  canceled: 'neutral',
 };
 
 export function RunStatusBadge({ status }: { status: AgentRunStatus }) {
   const busy = status === 'starting' || status === 'running';
   return (
-    <span className={cn('inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 text-xs font-medium', STATUS_CLS[status])}>
-      {busy && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden />}
+    <StatusBadge tone={STATUS_TONE[status]} icon={busy ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" aria-hidden /> : undefined}>
       {AGENT_RUN_STATUS_LABEL[status]}
-    </span>
+    </StatusBadge>
   );
 }
 
