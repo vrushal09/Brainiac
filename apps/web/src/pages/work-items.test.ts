@@ -11,26 +11,29 @@ describe('workItems', () => {
       [run('old', 'a', { status: 'failed' }), run('new', 'a', { createdAt: 2, updatedAt: 9 }), run('asks', 'b', { waiting: true }), run('rev', 'c', { status: 'review' }), run('merged', 'd', { status: 'review', pr: { state: 'merged' } as AgentRun['pr'] })],
       [issue('a'), issue('b'), issue('c'), issue('d'), issue('e'), issue('f', { statusCategory: 'unstarted' })], {},
     );
-    expect(out.active.map((i) => i.key)).toEqual(['new', 'e']);
+    expect(out.active.map((i) => i.key)).toEqual(['new']);
     expect(out.blocked.map((i) => i.key)).toEqual(['asks']);
     expect(out.review.map((i) => i.key)).toEqual(['rev']);
     expect(out.done.map((i) => i.key)).toEqual(['merged']);
   });
-  it('keeps a task in progress after its agent failed, and filters by project and person', () => {
-    const runs = [run('r', 'a', { status: 'failed' })];
+  it('never lists a task that has no agent run', () => {
+    const out = workItems([], [issue('a'), issue('b', { statusCategory: 'unstarted' })], {});
+    expect(Object.values(out).flat()).toHaveLength(0);
+  });
+  it('filters by project and person', () => {
+    const runs = [run('ra', 'a'), run('rb', 'b', { teamId: 't2', runAsUserId: 'bob' })];
     const issues = [issue('a'), issue('b', { teamId: 't2', assigneeIds: ['bob'] })];
-    expect(workItems(runs, issues, {}).active.map((i) => i.key)).toEqual(['a', 'b']);
-    expect(workItems(runs, issues, { teamId: 't2' }).active.map((i) => i.key)).toEqual(['b']);
-    expect(workItems(runs, issues, { userId: 'ann' }).active.map((i) => i.key)).toEqual(['a']);
+    expect(workItems(runs, issues, {}).active.map((i) => i.key).sort()).toEqual(['ra', 'rb']);
+    expect(workItems(runs, issues, { teamId: 't2' }).active.map((i) => i.key)).toEqual(['rb']);
+    expect(workItems(runs, issues, { userId: 'ann' }).active.map((i) => i.key)).toEqual(['ra']);
   });
 });
 
 describe('work that is not going on', () => {
-  it('keeps blocked and in-review tasks out of In progress', () => {
-    const out = workItems([run('r', 'a', { status: 'failed' })], [issue('a', { statusCategory: 'blocked' }), issue('b', { statusId: 'rev' })], { reviewStatusIds: new Set(['rev']) });
+  it('keeps blocked tasks out of In progress', () => {
+    const out = workItems([run('r', 'a', { status: 'failed' })], [issue('a', { statusCategory: 'blocked' })], {});
     expect(out.active).toHaveLength(0);
     expect(out.blocked.map((i) => i.key)).toEqual(['r']);
-    expect(out.review.map((i) => i.key)).toEqual(['b']);
   });
 });
 

@@ -1,7 +1,7 @@
 import { isActiveRunStatus, type AgentRun, type Issue } from '@yg/domain';
 
 export type WorkTab = 'active' | 'blocked' | 'review' | 'done';
-export interface WorkItem { key: string; teamId: string; identifier: string; title: string; userIds: string[]; at: number; priority: number; labelIds: string[]; run?: AgentRun }
+export interface WorkItem { key: string; teamId: string; identifier: string; title: string; userIds: string[]; at: number; priority: number; labelIds: string[]; run: AgentRun }
 
 /** Who is looking: admins see every task's work; everyone else only the tasks they are on. */
 export interface WorkViewer { userId: string; admin: boolean }
@@ -17,11 +17,9 @@ export interface WorkFilter {
   teamId?: string; userId?: string; priority?: number; labelId?: string;
   /** Only work touched at or after this time (epoch ms). */
   since?: number; viewer?: WorkViewer;
-  /** Statuses that mean "in review": they share a category with "in progress", so they are told apart by id. */
-  reviewStatusIds?: ReadonlySet<string>;
 }
 
-/** One row per task: its latest agent run, or the task itself while someone has it in progress. */
+/** One row per task handed to an agent: its latest run. Tasks only people work on are not listed. */
 export function workItems(
   runs: readonly AgentRun[], issues: readonly Issue[], filter: WorkFilter,
 ): Record<WorkTab, WorkItem[]> {
@@ -49,13 +47,6 @@ export function workItems(
       key: run.id, teamId: run.teamId, identifier: run.identifier, title: issue?.title ?? run.issueTitle,
       userIds: [...new Set([run.runAsUserId, ...(issue?.assigneeIds ?? [])])], at: run.updatedAt, priority: issue?.priority ?? 0, labelIds: issue?.labelIds ?? [], run,
     });
-  }
-  for (const issue of issues) {
-    if (issue.statusCategory !== 'started' || issue.draft || !canSeeWork(filter.viewer, issue)) continue;
-    const run = latest.get(issue.id);
-    // Its run already has a row, unless that run is over and a person is still on the task.
-    if (run && run.status !== 'failed' && run.status !== 'canceled') continue;
-    add(filter.reviewStatusIds?.has(issue.statusId) ? 'review' : 'active', issue.teamId, { key: issue.id, teamId: issue.teamId, identifier: issue.identifier, title: issue.title, userIds: issue.assigneeIds ?? [], at: issue.updatedAt, priority: issue.priority ?? 0, labelIds: issue.labelIds ?? [] });
   }
   // Questions first, then the newest.
   for (const list of Object.values(out)) list.sort((a, b) => Number(!!b.run?.waiting) - Number(!!a.run?.waiting) || b.at - a.at);

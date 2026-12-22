@@ -59,7 +59,7 @@ function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: strin
   /** Saying no puts the task back where it was. */
   const cancel = () => {
     close();
-    if (issue.data) void updateIssue(ws, issue.data, { statusId: fromStatusId }).catch((e: unknown) => toast.error(errorMessage(e)));
+    if (issue.data && issue.data.statusId !== fromStatusId) void updateIssue(ws, issue.data, { statusId: fromStatusId }).catch((e: unknown) => toast.error(errorMessage(e)));
   };
   const setUp = () => {
     const teamId = issue.data!.teamId;
@@ -69,8 +69,13 @@ function Start({ issueId, fromStatusId }: { issueId: string; fromStatusId: strin
   const start = async () => {
     setBusy(true);
     try {
-      await connectThisPc(workspaceId, ws.me.userId);
-      await agentCall({ action: 'startTask', workspaceId, issueId, fromStatusId, agent });
+      // The desktop app runs it on this PC; a browser hands it to any free device.
+      if (desktop) {
+        await connectThisPc(workspaceId, ws.me.userId);
+        await agentCall({ action: 'startTask', workspaceId, issueId, fromStatusId, agent });
+      } else {
+        await agentCall({ action: 'startRun', workspaceId, issueId, agent });
+      }
       toast.success('The agent is on it');
       close();
     } catch (e) {

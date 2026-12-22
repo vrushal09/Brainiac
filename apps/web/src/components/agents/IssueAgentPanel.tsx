@@ -1,29 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { Bot, MessageSquare, Play, Square, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { AGENT_KINDS, AGENT_LABEL, isActiveRunStatus, PREVIEW_REQUEST, projectRepo, type AgentKind, type AgentRun, type Issue } from '@yg/domain';
+import { isActiveRunStatus, PREVIEW_REQUEST, projectRepo, type AgentRun, type Issue } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
-import { agentCall, useAgentRepos, useAutoStart, useIssueRuns } from '@/data/agents';
+import { agentCall, useAgentRepos, useIssueRuns } from '@/data/agents';
 import { errorMessage } from '@/lib/api';
-import { desktop } from '@/lib/desktop';
-import { useProviders } from '@/stores/providers';
+import { useStartTask } from '@/stores/start-task';
 import { Button } from '@/components/ui/Button';
 import { RunRow, RunStatusBadge } from './AgentBits';
 import { PullRequestPanel } from './PullRequestPanel';
-import { connectThisPc } from './StartTaskDialog';
 
 /** Starting, watching and canceling agent runs on an issue. The agent works from the title and description. */
 export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runId: string) => void }) {
   const ws = useWorkspace();
   const repos = useAgentRepos(ws);
-  const pref = useAutoStart(ws);
   const runs = useIssueRuns(ws, issue);
   const [busy, setBusy] = useState<null | 'start' | 'cancel'>(null);
-  const [picked, setPicked] = useState<AgentKind | null>(null);
-  const selected = useProviders((s) => s.data?.selected ?? s.data?.priority?.[0] ?? null);
-  const loadProviders = useProviders((s) => s.load);
-  useEffect(() => { void loadProviders(); }, [loadProviders]);
 
   const active = runs.data.find((r) => isActiveRunStatus(r.status)) ?? null;
   const canRun = ws.can('agents.run');
@@ -41,29 +34,10 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
   }
 
   const repo = projectRepo(repos.data, issue.teamId);
-  // The agent the next run uses: chosen here, else the one in use on this PC, else priority #1, else the project's.
-  const agent = picked ?? selected ?? pref.data?.priority?.[0] ?? ws.me.aiAgent ?? repo?.agent ?? 'claude';
   // Assigned to other people only: theirs to start.
   const theirs = issue.assigneeIds.length > 0 && !issue.assigneeIds.includes(ws.me.userId);
   const whyNot = theirs ? `Only ${issue.assigneeIds.map((id) => ws.memberById.get(id)?.displayName ?? 'the assignee').join(', ')} can start an agent on this`
     : !repo ? 'Choose this project’s code in its settings' : null;
-  const start = async () => {
-    setBusy('start');
-    try {
-      // The desktop app runs it on this PC; a browser hands it to any free device.
-      if (desktop) {
-        await connectThisPc(ws.workspace.id, ws.me.userId);
-        await agentCall({ action: 'startTask', workspaceId: ws.workspace.id, issueId: issue.id, fromStatusId: issue.statusId, agent });
-      } else {
-        await agentCall({ action: 'startRun', workspaceId: ws.workspace.id, issueId: issue.id, agent });
-      }
-      toast.success('The agent is on it');
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  };
   const cancel = async (run: AgentRun) => {
     if (!confirm(`Cancel the agent run on ${run.deviceName ?? 'its device'}? Work already pushed stays on ${run.branch}.`)) return;
     setBusy('cancel');
@@ -101,12 +75,8 @@ export function IssueAgentPanel({ issue, onChat }: { issue: Issue; onChat: (runI
           {active && canRun && <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => cancel(active)}><Square size={12} />Cancel run</Button>}
           {!active && canRun && (
             <>
-              <select aria-label="Agent for this run" className="h-7 rounded-md border border-border bg-bg px-1.5 text-xs" value={agent} disabled={busy !== null}
-                onChange={(e) => setPicked(e.target.value as AgentKind)}>
-                {AGENT_KINDS.map((k) => <option key={k} value={k}>{AGENT_LABEL[k]}</option>)}
-              </select>
-              <Button size="sm" variant="primary" disabled={!!whyNot || busy !== null} onClick={start} title={whyNot ?? 'Start a coding agent on this task'}>
-                <Play size={12} />{busy === 'start' ? 'Starting…' : runs.data.length ? 'Run again' : 'Start agent'}
+              <Button size="sm" variant="primary" disabled={!!whyNot || busy !== null} onClick={() => useStartTask.getState().offer(issue.id, issue.statusId)} title={whyNot ?? 'Choose an agent for this task'}>
+                <Play size={12} />{runs.data.length ? 'Run again' : 'Assign to agent'}
               </Button>
             </>
           )}

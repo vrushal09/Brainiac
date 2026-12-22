@@ -13,7 +13,6 @@ import { EmptyState, inputCls, ListSkeleton } from '@/components/ui/misc';
 import { RunStatusBadge } from '@/components/agents/AgentBits';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { RunChat } from '@/components/agents/RunChat';
-import { IssueAgentPanel } from '@/components/agents/IssueAgentPanel';
 import { Approvals } from '@/components/agents/Approvals';
 import { AutomationRules } from './SettingsAutomations';
 import { workItems, type WorkTab } from './work-items';
@@ -43,7 +42,7 @@ function Filter({ icon: Icon, children }: { icon: typeof Eye; children: React.Re
  */
 export function AutomationsPage() {
   const ws = useWorkspace();
-  const { project, base } = useProjectScope();
+  const { project } = useProjectScope();
   const runs = useWorkspaceRuns(ws);
   const issues = useWorkspaceIssues(ws);
   const [params, setParams] = useSearchParams();
@@ -72,12 +71,11 @@ export function AutomationsPage() {
   }, { replace: true });
 
   const viewer = useMemo(() => ({ userId: ws.me.userId, admin: ws.isAdmin }), [ws.me.userId, ws.isAdmin]);
-  const reviewStatusIds = useMemo(() => new Set([...ws.statusById.values()].filter((s) => /review/i.test(s.name)).map((s) => s.id)), [ws.statusById]);
   const all = useMemo(() => workItems(runs.data, issues.data, {
-    teamId: only || undefined, userId: person || undefined, viewer, reviewStatusIds,
+    teamId: only || undefined, userId: person || undefined, viewer,
     priority: priority ? Number(priority) : undefined, labelId: labelId || undefined,
     since: days > 0 ? Date.now() - days * 86_400_000 : undefined,
-  }), [runs.data, issues.data, only, person, viewer, priority, labelId, days, reviewStatusIds]);
+  }), [runs.data, issues.data, only, person, viewer, priority, labelId, days]);
   // Opening a tab is seeing what is in it, so its number goes.
   const seen = useSeen((s) => s.keys);
   useEffect(() => { if (tab !== 'rules') useSeen.getState().mark(all[tab]); }, [all, tab]);
@@ -85,13 +83,10 @@ export function AutomationsPage() {
   const words = search.trim().toLowerCase();
   const list = tab === 'rules' ? [] : all[tab].filter((i) => !words || `${i.identifier} ${i.title}`.toLowerCase().includes(words));
   // Only a run in the list can be opened: someone not on the task cannot reach it through a link either.
-  // A row without a run opens its chat pane too, where the agent is started; never the task's details.
   const taskId = params.get('task');
-  const picked = list.find((i) => (taskId ? i.key === taskId || i.run?.issueId === taskId : i.run?.id === params.get('run')))
-    ?? list.find((i) => i.run) ?? list[0];
+  const picked = list.find((i) => (taskId ? i.run.issueId === taskId : i.run.id === params.get('run'))) ?? list[0];
   const selected = picked?.run;
   const issueById = useMemo(() => new Map(issues.data.map((i) => [i.id, i])), [issues.data]);
-  const unstarted = picked && !picked.run ? issueById.get(picked.key) : undefined;
   const teamById = useMemo(() => new Map(ws.teams.map((t) => [t.id, t])), [ws.teams]);
   const name = (uid: string) => (uid === ws.me.userId ? 'You' : ws.memberById.get(uid)?.displayName ?? 'Someone');
   const chip = (active: boolean) => cn('inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm', active ? 'bg-active text-fg' : 'text-fg-muted hover:bg-hover');
@@ -196,8 +191,8 @@ export function AutomationsPage() {
                         <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
                       </span>
                       <span className="mt-1 flex items-center gap-2 text-xs text-fg-muted">
-                        {item.run?.waiting ? <span className="inline-flex h-5 items-center rounded bg-warning/15 px-1.5 text-warning" title="Needs answer"><TriangleAlert size={12} aria-hidden /><span className="sr-only">Needs answer</span></span>
-                          : item.run ? <RunStatusBadge status={item.run.status} /> : <span title="No agent"><Bot size={13} className="text-fg-subtle" aria-label="No agent" /></span>}
+                        {item.run.waiting ? <span className="inline-flex h-5 items-center rounded bg-warning/15 px-1.5 text-warning" title="Needs answer"><TriangleAlert size={12} aria-hidden /><span className="sr-only">Needs answer</span></span>
+                          : <RunStatusBadge status={item.run.status} />}
                         <span className="flex shrink-0 -space-x-1">
                           {item.userIds.slice(0, 3).map((id) => <Avatar key={id} id={id} name={ws.memberById.get(id)?.displayName ?? 'Someone'} photoURL={ws.memberById.get(id)?.photoURL} size={16} />)}
                         </span>
@@ -209,7 +204,7 @@ export function AutomationsPage() {
                   const cls = cn('block w-full px-3 py-2.5 text-left hover:bg-hover', item.key === picked?.key && 'bg-active');
                   return (
                     <li key={item.key}>
-                      <button type="button" className={cls} aria-current={item.key === picked?.key} onClick={() => (item.run ? set('run', item.run.id) : set('task', item.key))}>{body}</button>
+                      <button type="button" className={cls} aria-current={item.key === picked?.key} onClick={() => set('run', item.run.id)}>{body}</button>
                     </li>
                   );
                 })}
@@ -218,18 +213,7 @@ export function AutomationsPage() {
           </div>
           <div className="min-h-0 min-w-0 flex-1">
             {selected ? <RunChat key={selected.id} run={selected} issue={issueById.get(selected.issueId)} />
-              : unstarted ? (
-                <div key={unstarted.id} className="h-full overflow-y-auto">
-                  <header className="border-b border-border px-4 py-2">
-                    <h2 className="truncate text-sm font-medium">{unstarted.title}</h2>
-                    <Link to={`${base}/issue/${unstarted.identifier}`} className="font-mono text-xs text-fg-subtle hover:underline">{unstarted.identifier}</Link>
-                  </header>
-                  <div className="mx-auto max-w-2xl px-4 py-6">
-                    <p className="text-sm text-fg-subtle">No chat yet. Start an agent to open one.</p>
-                    <IssueAgentPanel issue={unstarted} onChat={(runId) => set('run', runId)} />
-                  </div>
-                </div>
-              ) : <EmptyState className="h-full" icon={<Bot size={22} />} title="No task selected" />}
+              : <EmptyState className="h-full" icon={<Bot size={22} />} title="No task selected" body="Assign a task to an agent from the task page." />}
           </div>
         </div>
       )}
