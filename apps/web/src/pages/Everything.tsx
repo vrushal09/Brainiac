@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState, Spinner } from '@/components/ui/misc';
 import { Picker } from '@/components/ui/Picker';
 import { PriorityIcon, StatusIcon } from '@/components/ui/icons';
+import { StatusPill } from '@/components/ui/Chips';
 
 /** Every workflow, whatever its custom state names, maps onto these shared columns. */
 const GROUPS = (['started', 'blocked', 'unstarted', 'backlog', 'completed', 'canceled'] as const)
@@ -253,7 +254,7 @@ function IssueBoardView({ rows, groups, onStatus, onMove }: {
                       onChange={(id) => void onStatus(r, id)}
                       placeholder="Change status…"
                       options={statuses.map((s) => ({ value: s.id, label: s.name, icon: <StatusIcon category={s.category} color={s.color} /> }))}
-                      trigger={<button aria-label={`Status: ${status?.name ?? 'unknown'}`} className="flex items-center gap-1 rounded px-1 py-0.5 text-xs text-fg-muted hover:bg-hover hover:text-fg"><StatusIcon category={r.statusCategory} color={status?.color ?? STATUS_CATEGORY_COLOR[r.statusCategory]} />{status?.name}</button>}
+                      trigger={<button aria-label={`Status: ${status?.name ?? 'unknown'}`} className="rounded-md hover:opacity-80"><StatusPill category={r.statusCategory} color={status?.color ?? STATUS_CATEGORY_COLOR[r.statusCategory]}>{status?.name ?? 'Unknown'}</StatusPill></button>}
                     />
                     <PriorityIcon priority={r.priority} />
                     {r.dueDate && <span className="text-xs text-fg-subtle">{formatDate(r.dueDate)}</span>}

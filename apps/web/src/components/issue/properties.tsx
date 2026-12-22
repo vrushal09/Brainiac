@@ -9,6 +9,7 @@ import { cn, formatDate, today } from '@/lib/utils';
 import { Avatar } from '../ui/Avatar';
 import { LabelDot, PriorityIcon, StatusIcon } from '../ui/icons';
 import { Picker } from '../ui/Picker';
+import { LabelTag } from '../ui/Chips';
 
 export const PRIORITY_ORDER: Priority[] = [1, 2, 3, 4, 0];
 
@@ -124,10 +125,7 @@ export function LabelPicker({ issue, open, onOpenChange, compact }: { issue: Iss
         <button className={cn(chip, 'flex-wrap')} aria-label={labels.length ? `Labels: ${labels.map((l) => l!.name).join(', ')}` : compact ? 'Labels' : 'Add label'}>
           {labels.length ? (
             labels.slice(0, compact ? 2 : 10).map((l) => (
-              <span key={l!.id} className="inline-flex h-5 items-center gap-1 rounded-full border border-border px-1.5 text-xs">
-                <LabelDot color={l!.color} />
-                {l!.name}
-              </span>
+              <LabelTag key={l!.id} color={l!.color}>{l!.name}</LabelTag>
             ))
           ) : compact ? null : (
             <>

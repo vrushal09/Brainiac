@@ -19,6 +19,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, Spinner } from '@/components/ui/misc';
 import { StatusIcon } from '@/components/ui/icons';
+import { StatusPill } from '@/components/ui/Chips';
 import { CustomFieldRows } from '@/components/issue/CustomFields';
 import { Attachments, MarkdownImage, useImportedFiles } from '@/components/issue/Attachments';
 import { AssigneePicker, DueDatePicker, LabelPicker, PriorityPicker, StatusPicker, usePatchIssue } from '@/components/issue/properties';
@@ -201,9 +202,8 @@ function StatusChip({ issue, ...props }: { issue: Issue } & React.ComponentProps
   const ws = useWorkspace();
   const s = ws.statusById.get(issue.statusId);
   return (
-    <button {...props} aria-label={`Status: ${s?.name ?? 'Unknown'}`} className="inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-sm hover:bg-hover">
-      {s && <StatusIcon category={s.category} color={s.color} />}
-      {s?.name ?? 'Unknown'}
+    <button {...props} aria-label={`Status: ${s?.name ?? 'Unknown'}`} className="rounded-md hover:opacity-80">
+      {s ? <StatusPill category={s.category} color={s.color}>{s.name}</StatusPill> : <span className="px-1.5 text-sm text-fg-muted">Unknown</span>}
     </button>
   );
 }

@@ -10,6 +10,7 @@ import { useUi } from '@/stores/ui';
 import { LabelDot, PriorityIcon, StatusIcon } from '../ui/icons';
 import { Avatar } from '../ui/Avatar';
 import { ProjectIcon } from '../ui/ProjectIcon';
+import { LabelTag } from '../ui/Chips';
 import { AssigneePicker, DueDatePicker, LabelPicker, PRIORITY_ORDER, PriorityPicker, StatusPicker } from './properties';
 import { BulkBar } from './BulkBar';
 import { GitIssueBadge } from './GitIssueBadge';
@@ -289,9 +290,7 @@ export function LabelList({ ids }: { ids: string[] }) {
   return (
     <span className="flex gap-1">
       {ids.map((id) => ws.labelById.get(id)).filter(Boolean).map((l) => (
-        <span key={l!.id} className="inline-flex h-5 items-center gap-1 rounded-full border border-border px-1.5 text-xs text-fg-muted">
-          <LabelDot color={l!.color} />{l!.name}
-        </span>
+        <LabelTag key={l!.id} color={l!.color}>{l!.name}</LabelTag>
       ))}
     </span>
   );
