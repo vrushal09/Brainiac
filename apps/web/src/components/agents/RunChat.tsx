@@ -14,6 +14,7 @@ import { db, uploadFile } from '@/lib/local';
 import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { StatusBadge } from '@/components/ui/Chips';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { RunStatusBadge } from './AgentBits';
 import { PullRequestPanel } from './PullRequestPanel';
@@ -174,7 +175,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
             <span className="font-mono">{run.identifier}</span><GitBranch size={11} className="shrink-0" /><span className="truncate">{run.repoName}</span>
           </p>
         </div>
-        {run.waiting ? <span className="inline-flex items-center gap-1 rounded bg-warning/15 px-1.5 text-xs font-medium text-warning"><TriangleAlert size={11} />Answer needed</span> : <RunStatusBadge status={run.status} />}
+        {run.waiting ? <StatusBadge tone="warning" icon={<TriangleAlert size={11} />}>Answer needed</StatusBadge> : <RunStatusBadge status={run.status} />}
         {previewUrl && (
           <a href={previewUrl} target="_blank" rel="noopener noreferrer" aria-label="Open the preview" title="Open the preview" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-hover">
             <ExternalLink size={13} />

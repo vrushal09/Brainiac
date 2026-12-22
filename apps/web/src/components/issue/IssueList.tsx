@@ -279,9 +279,7 @@ function FieldChips({ issue }: { issue: Issue }) {
     })
     .filter((c) => c !== null);
   return chips.map((c) => (
-    <span key={c.id} title={c.label} aria-label={c.label} className="inline-flex h-5 max-w-32 items-center truncate rounded-full border border-border px-1.5 text-xs text-fg-muted">
-      {c.text}
-    </span>
+    <LabelTag key={c.id} className="max-w-32" >{c.text}</LabelTag>
   ));
 }
 

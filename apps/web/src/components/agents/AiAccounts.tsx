@@ -10,6 +10,7 @@ import { errorMessage } from '@/lib/api';
 import { runnerUrl } from '@/lib/rest';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { StatusBadge } from '@/components/ui/Chips';
 import { Dialog } from '@/components/ui/Dialog';
 import { inputCls } from '@/components/ui/misc';
 import { AntigravityLogo, ClaudeLogo, OpenAiLogo } from '@/components/ui/BrandIcons';
@@ -300,7 +301,7 @@ function DeviceProviders() {
             <Button key={agent} title={mine.account ? 'Click to disconnect' : undefined}
               onClick={() => (mine.account ? void select(agent, null) : setOpen(agent))}>
               <Logo />{AGENT_LABEL[agent]}
-              <span className={cn('rounded-full px-1.5 text-xs', mine.account ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger')}>{mine.account ? 'Connected' : 'Signed out'}</span>
+              <StatusBadge tone={mine.account ? 'success' : 'danger'}>{mine.account ? 'Connected' : 'Signed out'}</StatusBadge>
               {!mine.account && <ChevronRight size={14} aria-hidden />}
             </Button>
           );
