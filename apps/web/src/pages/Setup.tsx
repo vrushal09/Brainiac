@@ -8,6 +8,7 @@ import {
 } from '@yg/domain';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { BrainiacLogo } from '@/components/ui/BrainiacLogo';
 import { Button } from '@/components/ui/Button';
 import { inputCls, Spinner } from '@/components/ui/misc';
 
@@ -56,7 +57,7 @@ export function SetupPage({ setup, canRun, previous }: { setup: SetupBridge; can
       <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center gap-4 p-6">
         {view === 'mode' && (
           <>
-            <img src="/favicon.svg" alt="" className="size-14" />
+            <BrainiacLogo size={56} />
             <h1 className="text-2xl font-semibold">Where should Brainiac keep your work?</h1>
             <div className="flex flex-wrap justify-center gap-3">
               {choice('Local host', 'Everything stays on this PC. No sign-in.', HardDrive, () => void save({ mode: 'local' }, restart))}

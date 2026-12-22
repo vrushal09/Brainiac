@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { desktop } from '@/lib/desktop';
 import { signInWithGoogle, type LocalUser } from '@/lib/local';
+import { BrainiacLogo } from '@/components/ui/BrainiacLogo';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/misc';
 
@@ -24,7 +25,7 @@ export function SignInPage({ problem, onSignedIn }: { problem: string | null; on
   };
   return (
     <main className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <img src="/favicon.svg" alt="" className="size-14" />
+      <BrainiacLogo size={56} />
       <h1 className="text-2xl font-semibold">Brainiac</h1>
       <p className="text-sm text-fg-muted">Your Work. Your Control.</p>
       <Button variant="primary" disabled={busy} onClick={() => void signIn()}>{busy ? <Spinner /> : null}Continue with Google</Button>

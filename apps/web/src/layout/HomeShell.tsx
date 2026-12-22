@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 import { Cable, ChevronRight, CircleUser, LayoutGrid, Mail, Menu } from 'lucide-react';
 import { useInvites } from '@/data/invites';
 import { Avatar } from '@/components/ui/Avatar';
+import { BrainiacLogo } from '@/components/ui/BrainiacLogo';
 import { BuildInfo, useUpdateShortcut } from '@/components/ui/BuildInfo';
 import { useSession } from '@/stores/session';
 import { NavItem, ThemeSwitch } from './Sidebar';
@@ -30,7 +31,7 @@ export function HomeShell() {
   const sidebar = (
     <nav aria-label="Main" className="flex h-full w-60 flex-col bg-panel px-2 py-2 text-base">
       <div className="mb-3 flex h-8 items-center gap-2 px-2">
-        <img src="/favicon.svg" alt="" className="h-5 w-5" />
+        <BrainiacLogo size={20} />
         <span className="font-semibold">Brainiac</span>
       </div>
       <div className="-mt-1 mb-1.5"><BuildInfo /></div>
