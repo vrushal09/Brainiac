@@ -1,15 +1,23 @@
-# Changelog
+<a href="README.md"><img src=".github/readme/logo.svg" width="64" alt="Brainiac"></a>
 
-## Unreleased: open source
+## <img src=".github/readme/i-rotate-ccw-clock.svg" width="20" alt=""> Changelog
+
+<p>
+  What changed, release by release.
+</p>
+
+<br>
+
+## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Unreleased: open source
 - Licensed under AGPL-3.0-only, with a required credit (NOTICE.md), shown in the About section of the web and phone apps.
 - Updates no longer need a GitHub sign-in once the repository is public.
 
-## Unreleased
+## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Unreleased
 - Removed Firebase. YG now runs entirely on this PC: a local server, a SQLite database and local files; no sign-in.
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer once released.
 
-## [Unreleased]
+## <img src=".github/readme/i-book-open.svg" width="20" alt=""> [Unreleased]
 ### Added
 - Monorepo foundation: domain package (types, zod schemas, RBAC, fractional ordering, filters), Firebase config, emulator setup.
 - Firestore rules (deny-by-default, tenant isolation, team privacy, transactional issue IDs) with 33 emulator tests; 36 composite indexes.
@@ -55,3 +63,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer once
 - Automated WCAG 2.2 AA audit (axe) on all main screens in both themes. Fixes: text-contrast tokens (`fg-subtle`, separate `accent-text`, dark accent), uniform-lightness avatar colors, grid semantics for the issue list, a separate keyboard drag handle on board cards (no nested interactive controls), and accessible names that include the visible text.
 ### Performance
 - Memoized issue rows: keyboard navigation 114 ms → 17 ms per step at 1,000 issues.
+
+<br>
+
+<p>
+  <a href="README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="NOTICE.md">Notice</a>
+</p>

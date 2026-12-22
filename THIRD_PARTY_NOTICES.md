@@ -1,8 +1,16 @@
-# Third-Party Notices
+<a href="README.md"><img src=".github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src=".github/readme/i-scale.svg" width="20" alt=""> Third-Party Notices
+
+<p>
+  Libraries and their licenses.
+</p>
+
+<br>
 
 Brainiac is a clean-room implementation. No source code from Plane (AGPL-3.0), Leantime (AGPL-3.0), AppFlowy (AGPL-3.0), OpenProject (GPL-3.0), Linear, Jira or other products was copied. Competitive research (docs/COMPETITOR_ANALYSIS.md) covered public documentation and product behavior only.
 
-## Production dependencies (generated 2026-12-08 from `npm query .prod`)
+## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Production dependencies (generated 2026-12-08 from `npm query .prod`)
 
 No GPL/AGPL/SSPL-licensed production dependencies. License summary:
 
@@ -18,7 +26,7 @@ No GPL/AGPL/SSPL-licensed production dependencies. License summary:
 
 Full texts ship inside each package in `node_modules/<pkg>/LICENSE*`. Regenerate this file when dependencies change.
 
-## Package list
+## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Package list
 
 | Package | License |
 |---|---|
@@ -439,3 +447,9 @@ Full texts ship inside each package in `node_modules/<pkg>/LICENSE*`. Regenerate
 | zod@4.6.7 | MIT |
 | zustand@5.1.0 | MIT |
 | zwitch@2.0.4 | MIT |
+
+<br>
+
+<p>
+  <a href="README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="NOTICE.md">Notice</a>
+</p>

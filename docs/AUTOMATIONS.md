@@ -1,8 +1,16 @@
-# Workspace automations
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Workspace automations
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 An automation evaluates one trigger and all its conditions, then applies its actions in order. Create and manage automations through the [REST API](API.md#workspace-automations). Each workspace can store up to 50 automations, including disabled ones. Each automation has up to 10 conditions and 1–10 actions. Omit `teamIds` or use an empty list for all teams. You can scope a rule to up to 100 team document IDs. Use `teamIds: null` on PATCH to clear the team filter.
 
-## Triggers
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Triggers
 
 Set `trigger.type` to one of the following values. Events use the issue state at the time of the change. Comment events use the issue state when processed. Draft, archived, and trashed issues are excluded.
 
@@ -18,7 +26,7 @@ Set `trigger.type` to one of the following values. Events use the issue state at
 
 The daily due-date scheduler runs at midnight UTC in `asia-south1`. All due dates are date-only strings. A qualifying issue can match on successive days, including its due date.
 
-## Conditions
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Conditions
 
 Each condition has a `field`, an `op`, and a `value` where indicated. All conditions must match the issue after the event. An empty condition list matches any issue in scope.
 
@@ -29,7 +37,7 @@ Each condition has a `field`, an `op`, and a `value` where indicated. All condit
 | `assigneeIds` | `empty`, `contains` | Omit `value` for `empty`, supply a user ID for `contains` |
 | `title`, `description` | `contains` | Case-insensitive substring, 1–255 characters |
 
-## Actions
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Actions
 
 Each action has a `type` and the fields below. Values use workspace document IDs. If a target is invalid, the whole attempt fails and records an error. For notifications, eligible recipients still receive the notification when others are filtered out.
 
@@ -48,7 +56,7 @@ Each action has a `type` and the fields below. Values use workspace document IDs
 
 The explicit webhook action uses the subscription's destination, team filter, signing credentials, and delivery policy. Its payload contains `automationId`, `automationName`, `issueId`, `issueIdentifier`, `teamId`, and `teamPrivate`. The subscription's event list controls its automatic event deliveries independently. Repeating the same webhook or notification recipient in a single run produces a single delivery or inbox item.
 
-## Permissions, retries, and history
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Permissions, retries, and history
 
 Active workspace admins and owners need `automations.manage` to use the API. Scoped tokens also need `admin`. At execution time, YG checks the creator's current membership and effective `automations.manage` permission. A creator with a custom role must be able to see the relevant team. The creator also needs the action's underlying issue, comment, or webhook permission where applicable. Demotion, deactivation, or loss of team access can cause an attempt to fail. Edits to an automation preserve its creator. The server only executes definitions it registered through the API.
 
@@ -56,6 +64,12 @@ Every source change can start a chain of up to three automation executions along
 
 Runs store the issue ID, time, applied actions, and any error. A run with no issue changes can still produce comments, notifications, or webhook deliveries. Issue activity includes the automation name. Issue and comment triggers commit their activity and notifications before running automations. Unexpected execution errors are logged independently. Firestore TTL makes run entries eligible for deletion after 30 days. The REST run list filters to that window. Deleting an automation removes its definition and leaves its run documents for TTL cleanup.
 
-## Costs
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Costs
 
 One scheduled invocation per day performs a bounded collection-group lookup for enabled due-date rules. With none enabled, the scheduler makes one empty Firestore query and writes nothing. Each enabled date rule reads its indexed due-date candidates in bounded pages. Event-driven rules run inside the existing issue and comment triggers and add a bounded lookup for eligible source writes. Matches read the affected issue, membership, team, and action targets. They write the rule statistics and run record, plus any side effects. Cloud Tasks delivery costs apply to queued webhooks, and Firestore bills for run storage and TTL deletes. Deploy the automation indexes and run TTL policy alongside the functions.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

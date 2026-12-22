@@ -1,4 +1,12 @@
-# Brainiac
+<a href="README.md"><img src=".github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src=".github/readme/i-scale.svg" width="20" alt=""> Notice
+
+<p>
+  Copyright, license and the credit terms.
+</p>
+
+<br>
 
 Copyright (c) 2026 Mehta Vrushal.
 
@@ -6,7 +14,7 @@ Brainiac is free software: you can redistribute it and/or modify it under the te
 GNU Affero General Public License, version 3 (`AGPL-3.0-only`), as published by the Free Software
 Foundation. It comes with no warranty. The full text is in [LICENSE](LICENSE).
 
-## Additional terms (section 7 of the license)
+## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Additional terms (section 7 of the license)
 
 These terms supplement the license and apply to all material in this repository that is copyrighted
 by Mehta Vrushal.
@@ -26,3 +34,9 @@ by Mehta Vrushal.
 4. **No trademark rights (section 7(e)).** The license grants no right to use the name "Brainiac" or its
    logo as the name or branding of another product. Saying truthfully that a product is based on
    Brainiac is allowed.
+
+<br>
+
+<p>
+  <a href="README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <b>Notice</b>
+</p>

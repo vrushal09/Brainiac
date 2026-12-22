@@ -1,4 +1,12 @@
-# Known Issues & Limitations
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Known Issues & Limitations
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 | # | Area | Issue | Impact | Plan |
 |---|---|---|---|---|
@@ -23,3 +31,9 @@
 | K21 | Automations | No MCP tools for automations (REST + web UI only). The run log shows the issue id, not its identifier. Conditions on custom fields are not supported. | Low | Add read-only MCP listing; resolve identifiers in the run log. |
 | K24 | Integrations | Comments imported before linked accounts existed don't record the remote author, so linking that person later doesn't re-attribute them (new imports do). Re-attribution covers up to 5,000 synced issues per integration. | Low | Backfill on next full re-import if needed. |
 | K22 | Attachments | Web UI, MCP operations, automatic cleanup of abandoned reservations and issue purge are deferred. JSON export includes metadata only and restore skips attachments. | Low | Web integration and attachment lifecycle follow-up. |
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

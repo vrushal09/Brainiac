@@ -1,4 +1,12 @@
-# YG — Research Notes
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> YG — Research Notes
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 _Research date: 2026-12-08. Every version, license and price below was checked against a live source (GitHub API, npm registry, official docs) on that date unless it is marked **[unverified]**. Re-check before you pin anything in a lockfile or contract._
 
@@ -9,7 +17,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 
 ---
 
-## 0. TL;DR on licenses (clean-room rules)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 0. TL;DR on licenses (clean-room rules)
 
 | Project | SPDX (GitHub-detected) | Can YG (proprietary, Firebase) copy code? |
 |---|---|---|
@@ -26,7 +34,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 
 ---
 
-## 1. Linear (+ developer platform)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 1. Linear (+ developer platform)
 
 - **Sources:** https://linear.app, https://linear.app/pricing, https://linear.app/developers, https://linear.app/docs/mcp, https://github.com/linear/linear
 - **License:** the product is proprietary SaaS. `linear/linear` (SDK, importer, codegen) is **MIT** (GitHub API). The latest tag seen is `@linear/import@4.0.11` (2026-12-02), and `@linear/sdk` is **104.1.0** on npm (2026-12-02, MIT).
@@ -56,7 +64,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
   - The official **remote MCP server** is `https://mcp.linear.app/mcp` (Streamable HTTP + OAuth 2.1 with DCR). A `/mcp/readonly` variant exists. The SSE endpoint is deprecated ([docs](https://linear.app/docs/mcp)).
   - **Lessons for YG:** offer a read-only MCP endpoint and treat MCP as a first-class client of the same domain layer.
 
-## 2. Plane Community Edition (+ Pro/Business/Enterprise)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 2. Plane Community Edition (+ Pro/Business/Enterprise)
 
 - **Sources:** https://github.com/makeplane/plane, https://plane.so/pricing, https://plane.so/changelog, https://developers.plane.so/api-reference/introduction, https://github.com/makeplane/plane-mcp-server
 - **License:** **AGPL-3.0** (GitHub API; README: "licensed under the GNU Affero General Public License v3.0"). About 64k stars, and pushed today.
@@ -105,7 +113,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 
   - **Design takeaway:** coarse "resource + action" tools keep the tool list small for LLM context. We can mimic the *idea* (an MIT repo, and not code-level anyway).
 
-## 3. Jira (Atlassian)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 3. Jira (Atlassian)
 
 - **Sources:**
   - https://www.atlassian.com/software/jira/release
@@ -123,7 +131,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
   - The command palette is now in Jira ([Atlassian docs](https://support.atlassian.com/jira-software-cloud/docs/what-is-the-command-palette)).
 - **MCP:** the **Atlassian Rovo MCP Server** is GA. It is a remote server exposing Jira, Confluence and Compass, and it respects user permissions. GA was reported in Feb 2026 ([Futurum](https://futurumgroup.com/insights/rovo-mcp-server-formalizes-ai-access-to-enterprise-work-data/)).
 
-## 4. ClickUp
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 4. ClickUp
 
 - **Sources:**
   - https://clickup.com
@@ -141,7 +149,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
   - Status conflicts across sources: the developer docs (Aug 2026) say "public beta", while some third parties say GA.
   - Rate limits differ by plan and also between sources (50 vs 100 calls/day on Free).
 
-## 5. Asana
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 5. Asana
 
 - **Sources:**
   - https://developers.asana.com/docs/integrating-with-asanas-mcp-server
@@ -155,7 +163,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
   - It **does not support DCR**: clients must pre-register an app.
   - This shows the ecosystem moving away from DCR, which matches the spec deprecation (§MCP below).
 
-## 6. Huly (hcengineering/platform)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 6. Huly (hcengineering/platform)
 
 - **Sources:** https://github.com/hcengineering/platform, https://raw.githubusercontent.com/hcengineering/platform/develop/README.md
 - **License:** **EPL-2.0** (GitHub API).
@@ -171,7 +179,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
   - Real-time collaborative everything.
   - Unified inbox across chat and tasks.
 
-## 7. OpenProject
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 7. OpenProject
 
 - **Sources:** https://github.com/opf/openproject, https://www.openproject.org/docs/release-notes/17-0-0/, https://www.openproject.org/blog/openproject-17-0-release/
 - **License:** **GPL-3.0** (GitHub API).
@@ -184,7 +192,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
   - Time and cost tracking, meetings, BCF (construction).
   - Strong on "classic PM" features (traditional, non-agile). Its weakness is speed and keyboard ergonomics.
 
-## 8. Leantime
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 8. Leantime
 
 - **Sources:** https://github.com/Leantime/leantime
 - **License:** **AGPL-3.0**.
@@ -192,7 +200,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 - **Stack:** PHP (Laravel components), MySQL.
 - **UX worth noting:** aimed at non-PM users and neurodivergent-friendly design. It offers a "My Work" dashboard, goals/strategy canvases (Lean canvas, SWOT) and time tracking. YG could take the idea of a personal "My Work" home focused on focus and next actions.
 
-## 9. AppFlowy
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 9. AppFlowy
 
 - **Sources:** https://github.com/AppFlowy-IO/AppFlowy
 - **License:** **AGPL-3.0**.
@@ -200,7 +208,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 - **Stack:** Flutter UI with a Rust core. It uses CRDT (Yrs/Yjs-compatible) collab and AppFlowy Cloud (Rust, Postgres).
 - **Relevance:** Notion-like docs and databases (grid/board/calendar views over the same rows). This is a good mental model for YG "Docs" plus "Views over the same records". Local-first/offline is a key differentiator.
 
-## 10. Firebase-based PM apps
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 10. Firebase-based PM apps
 
 - No notable, maintained, production-grade open-source PM app built on Firebase was found. GitHub search results are hobby projects, for example:
   - [binaryshrey/chronos](https://awesome.ecosyste.ms/projects/github.com%2Fbinaryshrey%2Fchronos) (~1 star)
@@ -211,7 +219,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 
 ---
 
-## 11. Technology selection (verified 2026-12-08 on npm unless noted)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 11. Technology selection (verified 2026-12-08 on npm unless noted)
 
 | Package | Latest stable | Published | License | Engines / notes |
 |---|---|---|---|---|
@@ -313,7 +321,7 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 
 ---
 
-## 12. Firestore search
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> 12. Firestore search
 
 ### What Firestore can do natively (Dec 2026)
 
@@ -354,3 +362,9 @@ _Research date: 2026-12-08. Every version, license and price below was checked a
 - **v1:** MiniSearch in a worker over the bounded workspace issue set, plus Firestore prefix query on `identifier` (e.g. `YG-123`) for exact jumps.
 - **v1.5:** Firestore vector search for duplicate detection in Triage and for MCP semantic search.
 - **v2 (large workspaces / doc bodies):** Firestore Enterprise full-text search if it is GA and the economics work. Otherwise a self-written sync to Typesense with scoped keys.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

@@ -1,8 +1,16 @@
-# Workspace import and export
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Workspace import and export
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 All routes use the [REST API](API.md) and an authenticated Firebase ID token or workspace-bound PAT. Export requires a workspace owner or admin with `export.run`. A PAT also needs the `admin` scope. Exports include private teams, private projects, private views, and member email addresses under this admin authorization. Keep backups where only authorized workspace operators can access them.
 
-## Download a JSON backup
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Download a JSON backup
 
 1. Fetch `GET /api/v1/workspaces/{workspaceId}/export/manifest`. The manifest identifies the backup format and version and contains the source workspace name, kind, settings, and list of collections.
 2. Fetch `GET …/export?collection=teams` for each collection from the manifest. Concatenate the response's `data` arrays and pass `nextCursor` as the next request's `cursor` until it is absent. Pages are ordered by document ID, default to 100 records, and return at most 500. Pages with large records may stop earlier to bound the response size. JSON and CSV cursors expire after one hour and are bound to the caller and the full export query.
@@ -13,7 +21,7 @@ The web app does all of this under **Settings → Import & export**: it builds t
 
 Pages reflect live data. Pause workspace changes while collecting a backup when related records need to agree across pages. Documents include their latest Markdown and version number. The backup excludes older document revisions, issue activity, attachments, credentials, invitations, integrations, automation definitions, audit history, and user preferences.
 
-## Restore a JSON backup
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Restore a JSON backup
 
 Send the assembled object as `backup` in a JSON request to `POST /api/v1/workspaces/{workspaceId}/import/json`. The path workspace authorizes the operation via `import.run` and requires a base admin or owner. With no `newWorkspace` field, it is also the destination and must contain no workspace content. Standard workspace creation seeds a team, statuses, and labels, so use `newWorkspace: { "slug": "restored-workspace" }` for a fresh destination. Creating that destination requires a Firebase ID token. The new workspace uses the backup's name and kind and appears in the caller's workspace list after all content commits.
 
@@ -21,7 +29,7 @@ Restore preserves record IDs, team issue numbers and counter high-water marks, a
 
 Send `dryRun: true` first to check the payload and destination. A single JSON restore accepts up to 5,000 records across all collections and a 16 MB request. Larger exports can still be downloaded.
 
-## Move issues with CSV
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Move issues with CSV
 
 Download `GET /api/v1/workspaces/{workspaceId}/export/issues.csv` with any [issue list filters](API.md#routes). Each download contains a header and up to 50 issues. Pass the `X-YG-Next-Cursor` response header back as `cursor` with the same filters when it is present. A filtered page can have a header and a cursor even when it contains no matching issue rows.
 
@@ -42,8 +50,14 @@ Linear recognizes its standard headers, including `Assignee`, `Due Date`, and `E
 
 YG prefixes spreadsheet formula cells with an apostrophe. Set `escapedFormulas: true` when importing an untouched YG CSV export to recover the original text. If combining multiple pages, keep only the first header row and retain CSV quoting and record boundaries.
 
-## Reports and retries
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Reports and retries
 
 Reports include `rows`, `imported`, `errors`, `warnings`, and up to 100 `diagnostics` entries with a row, level, and code. CSV record numbering includes the header. JSON numbering is one-based across the manifest collection order, with row 0 for backup-wide checks. A dry run or validation error writes no imported content or import audit entries.
 
 For a real import, send an `Idempotency-Key` and reuse the same key, credential, request path, and payload if a request is interrupted. Successful replays return the saved report. Checkpoints commit with each write group, which lets retries continue without recreating finished rows. Each group has at most 400 writes, including its audit record. CSV imports allocate numbers using the destination team counter in those transactions. Split CSV files exceeding 5,000 rows or 16 MB into separate requests, each with its own header and key.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

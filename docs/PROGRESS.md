@@ -1,14 +1,22 @@
-# Progress & Backlog
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Progress & Backlog
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 Last updated: 2026-12-19. Status: `done` (merged to main + verified by lead), `in-progress`, `ready`, `blocked`, `planned`.
 Priorities: P0 = release-blocking, P1 = release-required, P2 = post-release.
 Test results are only recorded here when the lead re-ran them; claims by workers are marked "(worker)".
 
-## Workflows (cron) (2026-12-15)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Workflows (cron) (2026-12-15)
 
 Workspace sidebar page (read only) and a project page (create, edit, run now, pause, delete): a plain-words task done by Claude Code on this PC, by hand or on a plain-English schedule, tested once before it is created; the report lands on the project's Docs page ([how it works](WORKFLOWS.md)). Agent run summaries are also saved as project documents. Tests: domain schedule parser, server workflows (fake agent), agent notes. Shared workspaces: a workflow is private to the PC that made it (teammates see only its reports). A workflow can also carry encrypted secrets and packages that are installed when needed (see WORKFLOWS.md). Not done: running on another member's PC when the creator's is unreachable (needs shared workflows, a workspace key and claims in Firebase; designed in WORKFLOWS.md), email (removed), Codex.
 
-## Settings, profile and chat rework (2026-12-14)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Settings, profile and chat rework (2026-12-14)
 
 Workspace settings hold workspace things only; sign-ins, preferences, API tokens and invitations moved to the profile. Statuses are one list per workspace. A project whose repository you cannot push to is read only for you (in the app; GitHub itself refuses the push). Turned off:
 - Custom fields: not shown or editable; stored values are kept.
@@ -17,13 +25,13 @@ Workspace settings hold workspace things only; sign-ins, preferences, API tokens
 
 Checked in a test copy (2026-12-14, local mode): new-issue drafts, settings, status, audit log, profile pages, Automations badge and chat composer. Not verified yet: the read-only banner, Google pictures and invitations (need sign-in), the usage ring (desktop); Claude slash commands, model/effort and plan mode in a live run; Windows voice typing; the Claude plan limits (undocumented Anthropic endpoint). Not done: the workspace-wide issue lists do not apply the read-only rule, and voice input is missing in the Inbox chat.
 
-## Agent automation (branch `feat/agent-automation`, 2026-12-12, not deployed)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Agent automation (branch `feat/agent-automation`, 2026-12-12, not deployed)
 
 Built: assigned task → repository pick → agent on the person's PC → Raise PR → Merge; the Automations page shows work in progress with a chat per agent run ([plan](AUTOMATION_PLAN.md), [how it works](AGENT_RUNS.md)). Open before release:
 - Trial with real GitHub and a real Claude Code run; Codex is not installed on the test PC.
 - The automation-rules E2E test is skipped (no "New automation" button). No Playwright test yet for the new screens; "Ask me first" has no one-click Start in the inbox (open the issue).
 
-## Verified test status on `main` (lead-run, 2026-12-08)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Verified test status on `main` (lead-run, 2026-12-08)
 
 | Suite | Command | Result |
 |---|---|---|
@@ -38,7 +46,7 @@ Built: assigned task → repository pick → agent on the person's PC → Raise 
 | Dependency audit | `npm audit --omit=dev --audit-level=high` | 0 vulnerabilities ✅ |
 | CI (GitHub Actions) | `.github/workflows/ci.yml` | ✅ green on main (run 48130756495, c9f4b51) |
 
-## Backlog
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Backlog
 
 | ID | Item | P | Depends | Agent | Status | Acceptance criteria |
 |---|---|---|---|---|---|---|
@@ -77,7 +85,7 @@ Built: assigned task → repository pick → agent on the person's PC → Raise 
 | T-AI-ACCOUNTS | Connect Claude Code / Codex under Settings → Integrations: pick a signed-in CLI account reported by a device (`selectedAccounts`) | P1 | T-AGENT-RUNS | Claude | partial: connect-by-command popup built 2026-12-11, not deployed. Device settings turned off in the UI (agents.spec.ts skipped), so agent runs can't be set up until it returns. Nothing uses the chosen account yet (owner to say where). When it does, run the CLI with that account's config directory and without `ANTHROPIC_API_KEY`. Codex detection not tried on a real CLI; npm `.cmd` shims on Windows are not detected |
 | T-DEPLOY | First production deploy (rules, indexes, functions, hosting) | P0 | all P0 | — | blocked: needs explicit owner approval | smoke test on web.app |
 
-## Workspaces flow and chat (branch `feat/workspaces-flow`)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Workspaces flow and chat (branch `feat/workspaces-flow`)
 
 Built: Google-only sign-in, workspace cards with pause/revive and logo, team UI hidden, Inbox tabs, workspace/project/direct chat with mentions and files, and issue updates from group chat messages (fixed phrases, `packages/domain/src/chat-updates.ts`).
 
@@ -90,27 +98,33 @@ Not done:
 - No integration test for the chat trigger or download route alone (covered by `tests/e2e/chat.spec.ts`).
 - Browser tests for agents, approvals, attachments, automations, portability, webhooks and OAuth connect have not been rerun since the rework.
 
-## Project menu and inherited access (2026-12-10, not committed or deployed)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Project menu and inherited access (2026-12-10, not committed or deployed)
 
 - Done locally: shared projects inherit workspace members (project access: all + new, current, picked); project menu with Issues, Triage, Cycles, Roadmap, Views, Documents, Automations; project cards with edit/delete (delete archives); Roadmap page; Settings icons.
 - Not built: per-project overrides of workspace settings (labels, workflow, integrations); workspace connections and secrets; restoring a deleted project from the UI.
 - Test note: `tests/rules/security-review.test.ts` and `storage.test.ts` hardcode ports 8180/9199; make them read `RULES_PORT` / `RULES_STORAGE_PORT` like `chat.test.ts`.
 
-## T-DESKTOP: desktop app with Claude Code (2026-12-12)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> T-DESKTOP: desktop app with Claude Code (2026-12-12)
 
 - Done: Electron shell, browser sign-in, Claude account / session / model / permission selection, continue or start a session, start from an issue. See `docs/DESKTOP.md`.
 - Verified by the owner (2026-12-12): Google sign-in, Claude and Codex selection, Plane sign-in page opens.
 - Open: how YG uses the chosen provider (owner to decide); Codex chat; installer; per-tool approvals; record a run on the issue.
 
-## PRJ-1: AI usage in the sidebar (2026-12-13)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> PRJ-1: AI usage in the sidebar (2026-12-13)
 
 - Done (desktop app only): a ring around each provider's logo at the bottom of the sidebar; click opens a popover with overall vs. by-Brainiac tokens for the last 5 hours and 7 days, sessions and top models. Read from the CLIs' own local logs (`apps/desktop/src/usage.ts`); "by Brainiac" = sessions that ran in a `.yg-runner` folder.
 - Codex shows its real quota percentage and reset time (from its logs). Claude Code keeps no quota locally, so Claude shows token counts only, with a full ring.
 - Open: not checked in the running Electron app; the browser version has no access to local logs, so it shows nothing.
 
-## Setup modes: not done
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Setup modes: not done
 - Local host for other PCs (invite key, join, accounts, encrypted network access). Only "this PC" exists, so no join is shown.
 - A join key lets a person sign in; they still need an email invitation. No approve-to-join request.
 - The cloud setup steps have not been run against a real new Firebase project.
 - Sign-in does not yet run the allowed/blocked rules check.
 - The built-in Firebase project is still in `config.ts`.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

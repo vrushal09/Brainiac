@@ -1,8 +1,16 @@
-# YG REST API
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> YG REST API
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 The API base path is `/api/v1`. `GET /api/v1/openapi.json` returns the OpenAPI 3.1 contract, including request fields, defaults, and validation constraints. The OpenAPI document is public. Local development uses the `demo-yg` Firebase emulators.
 
-## Authentication
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Authentication
 
 Send `Authorization: Bearer <token>` with a scoped YG personal access token (`ygp_…`) or a Firebase ID token. A PAT is bound to its issuing workspace and capped by both its scopes and its creator’s current workspace permissions. Firebase ID tokens use the signed-in user’s current workspace permissions. Inaccessible resources return `not-found`. A token used against another workspace returns `permission-denied`.
 
@@ -18,7 +26,7 @@ Send `Authorization: Bearer <token>` with a scoped YG personal access token (`yg
 
 The browser CORS allow-list is `https://yg-project-management.web.app`, `https://yg-project-management.firebaseapp.com`, and `http://localhost:5173`. CORS allows `Authorization`, `Content-Type`, and `Idempotency-Key`.
 
-## Responses and pagination
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Responses and pagination
 
 Successful responses are `{"data": ...}`. Create and link POSTs return HTTP 201. Other successful operations return HTTP 200. All API resource timestamps are integer epoch milliseconds and calendar dates use `YYYY-MM-DD`.
 
@@ -39,11 +47,13 @@ Errors are `{"error":{"code":"…","message":"…","details":null}}`. Input vali
 
 Each user or PAT can make 120 authenticated API requests per fixed one-minute window. Read-only automation previews have a separate limit of 120 per credential per API instance. A 429 includes `Retry-After: 60`.
 
-## Idempotency
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Idempotency
 
 POST and PATCH accept an optional `Idempotency-Key` containing 1–200 printable ASCII characters without spaces. Generate one key per intended mutation and retry with the same path and payload. The API reserves the key before executing the mutation and replays the successful response for 24 hours after reservation, subject to current authorization. The key is scoped to the credential, actor, operation, and resource path. Reusing a key with a different payload returns 409. A concurrent same-key request can return 409 while the first is running. After an unexpected failure, a reservation with an uncertain result returns 409 for the rest of its lifetime. Check the resource before repeating that mutation with a new key.
 
-## Routes
+<a id="routes"></a>
+
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Routes
 
 Paths are relative to `/api/v1`. In the table, `W` means `/workspaces/{workspaceId}`. Issue endpoint parameters accept an issue ID or identifier. Fields such as `parentId`, `targetId` for document links, and other stored references use document IDs. JSON request bodies and query parameters are validated against the generated contract.
 
@@ -111,17 +121,19 @@ Document search matches the first searchable ASCII word prefix from `q` against 
 Reports return `truncated: true` when scan or output limits leave out data. Issue reports scan up to five pages of 100 visible matching issues, with bounded lookahead for filters. Risk reporting marks started issues stale after 14 days without an update. Workload gives each assignee the full estimate on shared issues. Personal due-this-week counts cover today through Sunday, in UTC. Cycle burndown applies issue completion timestamps to the current scope and includes up to 60 calendar days. Recent activity reads the activity of up to 50 recently updated visible issues.
 
 
-## Attachments
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Attachments
 
 Attachment routes use issue and attachment document IDs. List and content routes require `read` for PATs. Delete requires `read` and `issues:write` for an uploader PAT, or `admin` for a workspace admin PAT. Successful deletion returns `{"data":{"id":"…","deleted":true}}`. Content responses stream bytes with a verified MIME type, inline disposition only for PNG/JPEG/GIF/WebP, a sandbox CSP, `nosniff`, and private cache control. Pending and rejected content returns 404. Use the Firebase `createAttachmentUpload` callable and the Storage SDK to upload. See [Issue attachments](ATTACHMENTS.md) for the upload flow.
 
-## Workspace import and export
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Workspace import and export
 
 Export routes require a workspace admin or owner with `export.run` and an `admin` scope for PATs. The admin export includes private team and project data. Attachment export is metadata only. JSON restore skips attachment records. JSON export returns up to 500 records per page in document ID order with an opaque cursor. CSV export returns `text/csv` with up to 50 issues and an optional `X-YG-Next-Cursor` header.
 
 The three CSV import routes accept `{teamId, csv, mapping?, escapedFormulas?, dryRun?}` and require `issues.create` in the destination team. The JSON restore route accepts `{backup, newWorkspace?, dryRun?}` and requires an admin or owner with `import.run`. All import routes return HTTP 200 with a validation or import report and require `Idempotency-Key` for writes. Bulk import checkpoints persist for same-key retries and replays independently of the 24-hour reservation used by other write routes. See [Workspace import and export](IMPORT_EXPORT.md) for the backup format, limits, and a CSV example.
 
-## Outbound webhooks
+<a id="outbound-webhooks"></a>
+
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Outbound webhooks
 
 All routes require an active workspace admin or owner with `webhooks.manage`. PATs also need the `admin` scope. Paths below are relative to `/api/v1`, with `W` denoting `/workspaces/{workspaceId}`.
 
@@ -136,7 +148,7 @@ All routes require an active workspace admin or owner with `webhooks.manage`. PA
 
 Lists return their arrays in `data`. Delivery summaries include the source event ID, status, attempt count and timestamps. Webhook routes reject `Idempotency-Key` because the create and rotate responses contain one-time secrets. To change a destination URL, create a replacement subscription and delete the original. See [Outbound webhooks](WEBHOOKS.md) for the event names, visibility, receiver signature verification, retries and destination policy.
 
-## Agent runs
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Agent runs
 
 See [AGENT_RUNS.md](AGENT_RUNS.md). Run routes need `agents.run` (PATs: `issues:write`); reads need `read`.
 
@@ -148,7 +160,9 @@ See [AGENT_RUNS.md](AGENT_RUNS.md). Run routes need `agents.run` (PATs: `issues:
 
 Devices use separate runner endpoints (`POST /runner/heartbeat`, `/runner/claim`, `/runner/runs/{runId}/report`) with a device token (`ygd_…`), not a PAT. Browser requests are refused.
 
-## Workspace automations
+<a id="workspace-automations"></a>
+
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Workspace automations
 
 All routes require an active workspace admin or owner with `automations.manage`. PATs also need the `admin` scope. Use workspace document IDs. The [automation reference](AUTOMATIONS.md) describes the trigger, condition, and action objects.
 
@@ -163,3 +177,9 @@ All routes require an active workspace admin or owner with `automations.manage`.
 | POST | `W/automations/{automationId}/test` | Return `{actions}` for `{issueId, before?, day?}` with HTTP 200 |
 
 The test route also previews disabled rules. By default it simulates the configured trigger against the current issue and checks the destination status selector when present. Supply `before` with prior `statusId`, `statusCategory`, `priority`, `assigneeIds`, or `labelIds` to test a specific transition. Due-date previews use `day` or the current UTC date. The response is a plan. Reference availability, recipient filtering, and creator permissions are checked during execution. A successful preview performs no Firestore writes.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

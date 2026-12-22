@@ -1,4 +1,12 @@
-# Firebase and ImageKit
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Firebase and ImageKit
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 Brainiac's Firebase project is built into the app (`server/src/cloud/config.ts`): everyone signs in with Google and can
 invite others, with nothing to set up on their PC (details and limits: `docs/TEAM_MODE.md`).
@@ -9,7 +17,7 @@ invite others, with nothing to set up on their PC (details and limits: `docs/TEA
   the app working and syncs both ways.
 - **Files:** shared through Firestore. A PC with ImageKit keys also keeps a backup copy there.
 
-## Set up the project (once, not per PC)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Set up the project (once, not per PC)
 
 1. Firebase console → **Firestore Database** → Create database (production mode).
 2. **Authentication** → Sign-in method → enable **Google**, and under Email/Password enable **Email link** (for
@@ -21,10 +29,16 @@ invite others, with nothing to set up on their PC (details and limits: `docs/TEA
 To use another project, put its web settings in `.env` (see `.env.example`; for the installed app,
 `%LOCALAPPDATA%\YG\.env`). ImageKit keys go there too; never give them to others.
 
-## First-run setup (desktop app)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> First-run setup (desktop app)
 
 A PC with no choice yet asks for **Local host** (no cloud) or **Cloud host** (create with guided steps, or join with a
 team key). The choice is kept in `mode.json` in the data folder; an env file still wins over it. A PC that already has
 `team.db` or a team sign-in is not asked and stays on the built-in project.
 
 Profile → General has **Disconnect**: it shows that screen again without deleting anything, with a Reconnect button.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

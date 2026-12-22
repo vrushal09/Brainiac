@@ -1,4 +1,12 @@
-# Architecture
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Architecture
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 Everything runs on one PC; signed-in data is shared through Firestore (docs/FIREBASE.md).
 
@@ -13,3 +21,9 @@ MCP / REST clients, yg-runner ────────────────�
 - **Live updates**: the server streams the names of changed collections; the page re-runs the queries it is showing.
 - **Security**: loopback only, Host and Origin checks, and a session token that the server hands to its own page. The page's direct writes are not validated field by field; records starting with `_` are server-only.
 - **Needs the internet**: GitHub (docs/GITHUB.md), outbound webhooks and AI agent runs talk to their services when you set them up.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

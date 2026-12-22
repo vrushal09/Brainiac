@@ -1,4 +1,12 @@
-# OAuth 2.1 for remote MCP
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> OAuth 2.1 for remote MCP
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 YG runs its own OAuth 2.1 authorization server so MCP clients can connect to `/mcp` and `/mcp/readonly` without
 anyone pasting a token. It follows the MCP authorization specification (protocol version 2026-07-28). Personal access
@@ -7,7 +15,7 @@ tokens (`ygp_…`) keep working everywhere they worked before.
 Code: `functions/src/oauth/server.ts` (server), `packages/domain/src/oauth.ts` (pure checks, unit-tested),
 `apps/web/src/pages/Connect.tsx` (consent), Settings → API tokens → Connected apps.
 
-## Flow
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Flow
 
 ```
 MCP client                      YG (mcp function)                         Browser (YG web app)
@@ -22,7 +30,7 @@ MCP client                      YG (mcp function)                         Browse
     │ POST /mcp  Authorization: Bearer ygo_… ───────▶ tools
 ```
 
-## Server rules
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Server rules
 
 | Area | Behaviour |
 |---|---|
@@ -40,21 +48,27 @@ MCP client                      YG (mcp function)                         Browse
 | CORS | Metadata, token and revocation endpoints allow any origin (cookie-less public-client endpoints). The authorize endpoint is a top-level navigation. |
 | Rate limits | All `/oauth/*` requests go through the pre-auth IP limiter; failed code/refresh exchanges count as auth failures. |
 
-## Storage
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Storage
 
 `_server/oauth/{clients,requests,codes,grants}` (server-only; rules deny all client access to `_server`).
 Each document has `oauthExpireAt`; enable a Firestore TTL policy on it (docs/DEPLOYMENT.md).
 
-## Configuration
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Configuration
 
 `YG_PUBLIC_ORIGIN` sets the issuer and resource base (default `https://yg-project-management.web.app`).
 Hosting rewrites send `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token` and
 `/oauth/revoke` to the `mcp` function. The consent page lives at `/connect` in the SPA.
 
-## Tests
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Tests
 
 - `packages/domain/src/oauth.test.ts`: scope parsing (never `admin`), client-id URL validation, redirect matching, resource canonicalisation, metadata checks.
 - `functions/test/integration/oauth.test.ts`: metadata, no open redirect, error redirects with `state`/`iss`, consent permissions, PKCE, code replay, audience binding, REST rejection, refresh rotation and reuse detection, membership change, user and RFC 7009 revocation.
 - `tests/e2e/oauth-connect.spec.ts`: consent page (axe), real token endpoint and `/mcp` call on the emulator, disconnect.
 
 Not yet validated against third-party MCP clients in production: that needs the production deploy (owner approval).
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

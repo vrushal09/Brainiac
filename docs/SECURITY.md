@@ -1,16 +1,24 @@
-# Security & Threat Model
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-shield.svg" width="20" alt=""> Security & Threat Model
+
+<p>
+  Security and threat model.
+</p>
+
+<br>
 
 Release requirement: no known unresolved critical/high issues. Independent review (Codex, 2026-12-08) found 0 critical and 5 high issues. All 5 high issues are fixed with regression tests; mediums and lows are tracked. See [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
 
-## Assets
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Assets
 Workspace data (issues, docs, comments), membership/roles, API tokens, audit logs, AI provider keys (future), webhook signing secrets, Linear/Plane API keys.
 
-## Trust boundaries
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Trust boundaries
 1. Browser ↔ Firestore (Security Rules are the boundary — the client is untrusted).
 2. Browser/AI client ↔ Functions (callables, REST, MCP) — Admin SDK bypasses rules, so services re-authorize.
 3. Functions ↔ external services (webhooks, Linear/Plane sync, future AI providers). Data from Linear/Plane is untrusted input.
 
-## Threats & mitigations (STRIDE)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Threats & mitigations (STRIDE)
 
 | # | Threat | Mitigation | Verified by |
 |---|---|---|---|
@@ -35,14 +43,20 @@ Workspace data (issues, docs, comments), membership/roles, API tokens, audit log
 | X4 | Linear/Plane key theft, forged sync webhooks, cross-tenant sync, OAuth login CSRF | One-click connect: PKCE (Linear), single-use 10-minute state, and a finish step that only the same signed-in YG user can complete. Keys, OAuth tokens and webhook secrets AES-256-GCM sealed (`INTEGRATION_KEY` secret, bound to workspace + integration) in server-only docs; callable checks `integrations.manage`; webhooks HMAC-verified and re-read from the provider API (payload is only a hint); provider HTTP via the SSRF-guarded transport; clients can't forge `external` (issues, comments, projects) or a team's `integration` marker; creating a project in Linear needs `projects.update` plus visibility of the project and the linked team | functions unit + integration (integrations.test.ts), rules integrations.test.ts |
 | C1 | Clickjacking, MIME sniffing, script injection | Hosting headers: CSP (strict script-src, frame-ancestors 'none', object-src 'none'), X-Frame-Options DENY, nosniff, HSTS, Referrer-Policy, Permissions-Policy, COOP | firebase.json; E2E fails on any CSP violation (dev server sends the same policy plus dev-only allowances) |
 
-## Known gaps (tracked in KNOWN_ISSUES.md)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Known gaps (tracked in KNOWN_ISSUES.md)
 - CSP is enforced (firebase.json) with strict `script-src` (no inline/eval); `style-src` still allows inline styles.
 - App Check not yet enforced (requires reCAPTCHA Enterprise site key — approval needed).
 - Reactions: rules allow any visible member to modify the reactions map (cannot prove only own uid changed). Low impact; move to subcollection if needed.
 - Changing a team's privacy needs a server migration of `teamPrivate` (callable not built yet; UI doesn't expose the toggle).
 
-## Secrets
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Secrets
 No secrets in git (`.gitignore` blocks env files, service accounts). Firebase web config is public by design. Deployment secrets use Secret Manager via `firebase functions:secrets:set`. Per-subscription webhook signing secrets live in server-only Firestore documents under `_server/webhookSecrets/items`. Linear/Plane API keys and their webhook secrets are encrypted with the `INTEGRATION_KEY` secret in `_server/integrationSecrets/items` (docs/INTEGRATIONS.md). CI should use Workload Identity Federation, not JSON keys (DEPLOYMENT.md).
 
-## Reporting
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Reporting
 See `/SECURITY.md`.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

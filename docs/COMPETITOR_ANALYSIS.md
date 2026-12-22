@@ -1,4 +1,12 @@
-# YG — Competitor Analysis
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> YG — Competitor Analysis
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions are in [RESEARCH.md](./RESEARCH.md). This document gives judgement and recommendations._
 
@@ -6,7 +14,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
 
 ---
 
-## Linear — the UX bar
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Linear — the UX bar
 
 - **Strengths**
   - Speed, from a local-first sync engine and optimistic UI.
@@ -29,7 +37,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   5. Project updates with a health status.
   6. A read-only MCP endpoint, and MCP available on the free tier.
 
-## Plane (CE and paid) — the flexibility bar and closest open-source analogue
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Plane (CE and paid) — the flexibility bar and closest open-source analogue
 
 - **Strengths**
   - Feature breadth in the free CE: cycles, modules, views, pages, intake, analytics ([README](https://github.com/makeplane/plane)).
@@ -51,7 +59,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   5. MCP tool granularity (resource + action).
   6. Positioning: ship the types and custom properties that Plane charges for in YG's base tier, as a differentiator.
 
-## Jira — the enterprise incumbent
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Jira — the enterprise incumbent
 
 - **Strengths**
   - Infinite configurability: issue types, workflows with validators, schemes.
@@ -69,7 +77,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   2. **Workflow transitions** with optional guards, as a premium feature.
   3. Agentic "standup digest / project health" summaries as MCP prompts and server-side scheduled functions.
 
-## ClickUp — maximal flexibility
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> ClickUp — maximal flexibility
 
 - **Strengths**
   - Everything in one app: docs, whiteboards, chat, goals, many view types, custom fields everywhere, automations.
@@ -83,7 +91,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   - Custom fields and multiple views over the same data.
   - **Avoid** the deep hierarchy and the feature sprawl. YG's guardrail: no feature ships unless it is keyboard-reachable, has a command-menu entry and stays inside the latency budget.
 
-## Asana — work management for non-engineers
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Asana — work management for non-engineers
 
 - **Strengths**
   - Polished, approachable UI.
@@ -100,7 +108,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   - Simple "when X then Y" rules.
   - On MCP onboarding friction: support CIMD so clients do not have to pre-register.
 
-## Huly — open-source all-in-one with Linear-like tracker
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Huly — open-source all-in-one with Linear-like tracker
 
 - **Strengths**
   - Tracker, docs, chat, video, HR/CRM/ATS in one product.
@@ -116,7 +124,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   - A unified inbox (notifications, mentions, assignments) with keyboard triage.
   - Do **not** chase all-in-one scope (chat/HR/CRM).
 
-## OpenProject — classic PM / PMI
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> OpenProject — classic PM / PMI
 
 - **Strengths**
   - Gantt with dependencies and baselines, time and cost tracking, meetings, Programs/Portfolios.
@@ -130,7 +138,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   - Dependencies (blocks / blocked-by) visualised on a timeline.
   - Baseline comparison as a premium planning feature, later.
 
-## Leantime & AppFlowy (adjacent)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Leantime & AppFlowy (adjacent)
 
 - **Leantime** (AGPL-3.0):
   - Its "My Work" dashboard and approachable, neurodivergent-friendly framing are a good idea for YG's personal home and focus mode.
@@ -139,7 +147,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
   - This validates "views as lenses over one record set" and offline-first.
 - **No code reuse** from either.
 
-## Firebase-native competitors
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Firebase-native competitors
 
 - None of significance exist (RESEARCH.md §10). That is both the **opportunity** and the risk: there are no proven patterns for PM-scale Firestore modelling.
 - Key risks to design for:
@@ -150,7 +158,7 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
 
 ---
 
-## Strategic summary for YG
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Strategic summary for YG
 
 | Axis | Leader | YG move |
 |---|---|---|
@@ -161,3 +169,9 @@ _Date: 2026-12-08. Sources are cited inline. Facts about licenses and versions a
 | AI/MCP | Linear (all plans), Atlassian/Asana (GA) | Spec 2026-07-28, stateless Streamable HTTP, CIMD-first OAuth, read-only endpoint, the same authz layer as the UI, audit log, MCP on free tier |
 | Ops cost | (none) | Firebase serverless: ~$0 up to tens of users (see FIREBASE_COSTS.md) |
 | Licensing | — | 100% clean-room. No AGPL/GPL/EPL code. Only permissive dependencies (MIT/Apache/ISC) |
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

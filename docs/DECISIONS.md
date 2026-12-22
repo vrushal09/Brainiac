@@ -1,4 +1,12 @@
-# Architecture Decision Records
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Architecture Decision Records
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 | # | Date | Decision | Why | Alternatives rejected |
 |---|---|---|---|---|
@@ -16,3 +24,9 @@
 | D12 | 2026-12-08 | Override `@grpc/grpc-js` ≥1.14.7 under `@firebase/firestore` | Fix high-severity advisories without downgrading Firebase | `npm audit fix --force` (downgrades to firebase 9) |
 | D13 (replaced 2026-12-22: AGPL-3.0-only with credit terms, see NOTICE.md) | 2026-12-08 | License: proprietary, all rights reserved (default for private repo) | Owner can relicense; safest default | MIT/Apache (owner decision) |
 | D14 | 2026-12-08 | Title/ID prefix-token search only (no external index yet) | No external data transfer or extra cost without approval | Typesense/Algolia now |
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

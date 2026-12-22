@@ -1,4 +1,12 @@
-# YG — Feature Matrix
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> YG — Feature Matrix
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 _Date: 2026-12-08._
 
@@ -74,3 +82,9 @@ Some cells come from general product knowledge rather than a page fetched today.
 | | GitHub/GitLab | ✅ | ❌ | ✅ Pro+ | ✅ | ✅ | ✅ (GitHub) | ✅ (GitHub/GitLab) | ✅ v1 GitHub, v2 GitLab |
 | | Slack | ✅ (intake Business+) | ❌ | ✅ Pro+ | ✅ | ✅ | ? | 🟡 | v2 |
 | | Importers (Jira/Linear/etc.) | ✅ | ✅ | ✅ | ✅ | ✅ | ? | ✅ | v2 (Linear, Jira, Plane via APIs) |
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

@@ -1,4 +1,12 @@
-# Brainiac desktop app (apps/desktop)
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Brainiac desktop app (apps/desktop)
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 An Electron window on the Brainiac web app, plus Claude Code on the same PC. Run it from the repository:
 
@@ -9,7 +17,7 @@ npm run desktop   # builds domain, web and desktop, then opens the app
 
 The app runs the Brainiac server itself on `http://localhost:47100`; data is in `%LOCALAPPDATA%\YG`. No sign-in.
 
-## What it does
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> What it does
 
 - **Settings → Integrations → AI integration** (desktop only): one button each for Claude Code and Codex.
   Clicking it signs in with the CLI's own page if needed and makes it the one in use (saved on this PC).
@@ -18,7 +26,7 @@ The app runs the Brainiac server itself on `http://localhost:47100`; data is in 
   written as the first message. Nothing is sent until you press Send.
 - Session contents stay on the PC.
 
-## How it works
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> How it works
 
 - `sessions.ts` reads `<config dir>/projects/*/<id>.jsonl`. `claude.ts` runs
   `claude -p --output-format stream-json [--resume <id>]` in the session's folder.
@@ -26,7 +34,7 @@ The app runs the Brainiac server itself on `http://localhost:47100`; data is in 
   app's own dialog (or one that already has a session). "Edit and run commands" asks in a native dialog first.
 - `ANTHROPIC_API_KEY` is removed from Claude's environment so usage stays on the signed-in subscription.
 
-## Permissions
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Permissions
 
 | Choice | Claude may |
 |---|---|
@@ -36,14 +44,14 @@ The app runs the Brainiac server itself on `http://localhost:47100`; data is in 
 
 There are no per-tool approval prompts yet: anything outside the chosen permission is refused.
 
-## Not done yet
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Not done yet
 
 - Codex: can be connected and chosen, but there is no Codex session or chat screen.
 - Agent runs (`docs/AGENT_RUNS.md`) are separate: the app doesn't claim or report them, so a conversation
   started from an issue does not update the issue.
 - Don't continue a session here while it is running somewhere else; both would write to the same file.
 
-## Releases and updates
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Releases and updates
 
 Windows only. Every push to `main` runs `.github/workflows/release.yml`, which builds version `0.1.N` (`N` is the
 workflow run number, shown in the sidebar) and publishes release `v0.1.N` marked **Latest**.
@@ -60,3 +68,9 @@ A public repository needs no sign-in. For a private one (a private fork), the ap
 
 Install the first build by hand from the Releases page. The installer is not signed, so Windows SmartScreen asks to
 confirm (More info → Run anyway).
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

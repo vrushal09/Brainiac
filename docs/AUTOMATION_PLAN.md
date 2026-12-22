@@ -1,19 +1,27 @@
-# Plan: assigned task → AI agent → pull request → merge
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Plan: assigned task → AI agent → pull request → merge
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 Status: **proposed**, 2026-12-12. Nothing here is built yet.
 
-## Status (2026-12-12)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Status (2026-12-12)
 
 All four phases are built and pass emulator tests on the branch `feat/agent-automation`; not deployed. Not yet tried against real GitHub or with a real Claude Code or Codex run.
 
-## Goal
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Goal
 1. Someone assigns you a task in Plane or Linear (or in YG). It shows up in YG.
 2. If you have an AI agent connected, it starts on the task by itself.
 3. YG works out which repository the task belongs to.
 4. When the work is ready, you press **Raise PR** and pick the branch it merges into.
 5. After the PR exists, you press **Merge**.
 
-## What already works
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> What already works
 | Piece | State |
 |---|---|
 | Plane / Linear assignments arrive in YG (webhook, or 5-minute poll), matched to you by email or linked account | Built |
@@ -22,7 +30,7 @@ All four phases are built and pass emulator tests on the branch `feat/agent-auto
 | PR link back on the issue, issue → In Review, synced back to Plane / Linear | Built |
 | Repository list, limited to chosen projects | Built |
 
-## What is missing
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> What is missing
 | Gap | Why it blocks |
 |---|---|
 | Nothing starts a run on assignment | The only triggers are the button, an automation rule, API and MCP |
@@ -32,7 +40,7 @@ All four phases are built and pass emulator tests on the branch `feat/agent-auto
 | Device settings page is turned off (2026-12-11) | No way to map a repository to a checkout |
 | Checkout path must start with `/` or `~/` | Windows paths like `D:\code\app` are rejected |
 
-## Flow
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Flow
 ```
 Plane / Linear assign → YG issue → auto-start check → pick repository ─┬─ sure ──► queue run
                                                                       └─ unsure ► ask you (inbox)
@@ -40,7 +48,7 @@ queued run → yg-runner on your PC → agent codes, tests, pushes branch → "R
   → [Raise PR ▾ base branch] → PR open → [Merge] → issue Done → synced to Plane / Linear
 ```
 
-## Phases
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Phases
 Each phase is one pull request and can ship on its own.
 
 ### 1. Run one task end to end on a real PC
@@ -81,17 +89,23 @@ The chosen repository and the reason are shown on the issue, and you can change 
 - One task that needs two repositories: one run and one PR for each. Version 1 picks one and tells you the other was mentioned.
 - Run the agent from the desktop app, without a separate runner process.
 
-## Safety
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Safety
 - Task text comes from other people, and it drives an agent on your PC. Anyone who can write and assign a task in Plane or Linear can influence it. **Start automatically** should be used only where you trust everyone with that access.
 - The agent keeps a limited command list, works on a new branch in its own worktree, and never opens or merges a PR.
 - Merging is always a person's click.
 
-## Needs the owner
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Needs the owner
 - Approve the new GitHub App permissions on GitHub, and re-approve each installation.
 - Set the new Functions secret.
 - Approve each production deploy (functions, rules, hosting).
 
-## Choices made here (change if wrong)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Choices made here (change if wrong)
 - The PR is opened when you press **Raise PR**, not automatically, so you choose the branch first.
 - One agent run per task at a time.
 - GitHub only; GitLab and Bitbucket are out of scope.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

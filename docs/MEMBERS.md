@@ -1,6 +1,14 @@
-# People, teams and workspace administration
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
 
-## Invite someone to the workspace
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> People, teams and workspace administration
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
+
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Invite someone to the workspace
 1. **Settings → Members** (admins and owners).
 2. Enter their email and pick a role: Admin, Member, Guest or Read-only.
 3. Optional: **Teams…** picks the teams they join on accept. Private teams are included.
@@ -14,7 +22,7 @@
 - Invites expire after 14 days. Pending invites are listed under the member list, with their teams; **Revoke** cancels one. A declined invite disappears from the list.
 - Inviting an email that already has a pending invite adds the newly picked teams to that invite.
 
-## Add people to a team (or remove them)
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Add people to a team (or remove them)
 - **Settings → Teams → Manage** on a team → **Add member**, or **Remove** next to a person.
   Needs `teams.manage`, which admins and owners have.
 - For a private team, this is what gives someone access.
@@ -22,12 +30,12 @@
 - The same dialog renames the team and edits its description.
 - The team key (used in issue IDs such as `ENG-12`) and its privacy are fixed at creation.
 
-## Change workspace details
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Change workspace details
 - **Settings → General**: name, brand color.
   A rename updates the workspace switcher for every member (`onWorkspaceRenamed` trigger).
 - The URL key is fixed at creation.
 
-## Delete a workspace
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Delete a workspace
 - **Settings → General → Danger zone → Delete workspace**. Only owners can do this.
 - To confirm, type the workspace URL key.
 - **Download a backup first** (Settings → Import & export) if you might need the data again.
@@ -42,7 +50,7 @@
   - Access is cut first.
   - If it's interrupted, the same owner can run it again; it resumes from `_server/workspaceDeletions/items/{ws}`.
 
-## All workspaces dashboard
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> All workspaces dashboard
 **All workspaces** in the sidebar (`g a`) shows everything assigned to you, across every workspace you belong to, in one place. Personal workspaces open on it.
 
 - **Issues** are grouped by the state's category (In progress, Todo, Triage, Backlog, Done, Canceled). Each team's own state names map onto these shared columns.
@@ -53,3 +61,9 @@
 - **Filters:** by workspace, and by source (YG, Linear, Plane).
 - Linear/Plane work appears here once the integration links its team (Settings → Integrations).
 - **Server:** the `myDashboard` callable covers up to 20 workspaces, 200 open issues and 100 projects per workspace. It checks visibility the same way as everywhere else.
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

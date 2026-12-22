@@ -1,8 +1,16 @@
-# YG MCP
+<a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
+
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> YG MCP
+
+<p>
+  Brainiac documentation.
+</p>
+
+<br>
 
 YG uses the v2 TypeScript SDK and the 2026-07-28 MCP protocol. The local `yg-mcp` command serves stdio and calls the REST API with a personal access token (PAT). The remote Cloud Function serves stateless Streamable HTTP at `/mcp` and `/mcp/readonly`. Both use the same Zod tool definitions and server-side services. The remote server calls those services in-process and records `via: "mcp"`. The stdio client goes through REST and records `via: "api"`. See the [REST API](API.md) for the corresponding operations and response fields.
 
-## Security
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Security
 
 Remote HTTP accepts scoped `ygp_…` PATs or OAuth access tokens issued by YG's own authorization server (docs/OAUTH.md). Each call checks workspace membership, role permissions, token scopes, and resource visibility. A PAT works only in its issuing workspace. Role permissions still apply when a token has the `admin` scope. Remote requests are limited to 120 per token per fixed minute. The read-only endpoint registers only read-only tools, including when a caller provides a write-capable PAT.
 
@@ -10,7 +18,7 @@ Every tool description marks issue, comment, and document text as untrusted user
 
 The resource publishes RFC 9728 metadata at `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp`, and `/.well-known/oauth-protected-resource/mcp/readonly`. An unauthenticated request receives HTTP 401 with a Bearer challenge pointing to the metadata for that endpoint. The metadata names YG as the authorization server, so MCP clients that support OAuth can connect with a browser sign-in and consent (Client ID Metadata Documents, PKCE S256, audience-bound rotating tokens; see docs/OAUTH.md). Clients without OAuth support send a PAT as a Bearer header. [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)
 
-## Tools and scopes
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Tools and scopes
 
 For `manage_milestone`, list and get require `read`, creation and updates require `projects:write`, and deletion requires `projects:write` plus the user's approval in the YG Inbox. This mixed tool is available on the full endpoint. Each of the other read tools is available on both endpoints.
 
@@ -54,7 +62,7 @@ For `manage_milestone`, list and get require `read`, creation and updates requir
 | `list_agent_runs` | `read` | List agent runs for the workspace or one issue, with PR and preview links |
 | `list_agent_targets` | `read` | List repositories and devices a run can use |
 
-## Local setup
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Local setup
 
 Build from the repository with Node 24.
 
@@ -108,7 +116,7 @@ Use `~/.cursor/mcp.json` or the project’s `.cursor/mcp.json` and launch Cursor
 
 [Cursor MCP configuration](https://cursor.com/docs/context/mcp)
 
-## Remote HTTP
+## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Remote HTTP
 
 Use the read-only endpoint for browsing. Use the full `/mcp` endpoint for updates with the corresponding PAT scopes. In Codex, configure the header via the variable’s name.
 
@@ -140,3 +148,9 @@ Cursor supports a `url` and `headers` entry instead of the stdio command.
 ```
 
 The integration suite exercises stdio, authenticated Streamable HTTP, metadata discovery, and the read-only subset against the Firebase emulators. The Claude Code and Codex examples were validated with their CLIs. The Cursor examples were checked as JSON and still need an in-client test. See [MCP transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports).
+
+<br>
+
+<p>
+  <a href="../README.md">Overview</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="../NOTICE.md">Notice</a>
+</p>

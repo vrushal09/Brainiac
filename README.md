@@ -1,83 +1,81 @@
-<p align="center">
-  <a href="README.md"><img src="./.github/readme/banner.webp" alt="Comic-style header: BRAINIAC, a local-first project manager. Your work. Your control." width="100%"></a>
+<img src=".github/readme/logo.svg" width="64" alt="Brainiac logo">
+
+## <img src=".github/readme/i-brain.svg" width="20" alt=""> Brainiac. Your work. Your control.
+
+<p>
+  A project manager that runs on your PC.
+  Issues, roadmap and docs stay on your machine,
+  and AI coding agents work the board alongside you.
 </p>
 
-<h3 align="center">A project manager that runs on your PC</h3>
-
-<p align="center">Issues, roadmap and docs stay on your machine, and AI coding agents work the board alongside you.</p>
-
-<p align="center">
-  <a href="https://github.com/vrushal09/Brainiac/releases/latest"><b>⬇️ Download for Windows</b></a>
+<p>
+  <a href="https://github.com/vrushal09/Brainiac/releases/latest"><b>Download for Windows</b></a>
 </p>
 
 <p align="center">
-  <a href="#-features">Features</a> &nbsp;·&nbsp;
-  <a href="#-setup">Setup</a> &nbsp;·&nbsp;
-  <a href="#-technical-details">Technical details</a> &nbsp;·&nbsp;
-  <a href="CONTRIBUTING.md">Contributing</a> &nbsp;·&nbsp;
-  <a href="SECURITY.md">Security</a> &nbsp;·&nbsp;
-  <a href="LICENSE">License</a>
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/bento-dark.svg"><img src=".github/readme/bento-light.svg" alt="AI agents: Claude Code, Codex and Antigravity pick up tasks assigned to them. Issues and boards: teams, labels, statuses and your own workflow; Backlog, Todo, In Progress, In Review, Blocked, Done, Canceled. Roadmap and docs: plan projects, save filters, write Markdown with images and videos. Tools: MCP server at /mcp and REST API at /api/v1, with scoped tokens." width="100%"></picture>
 </p>
 
----
+<br>
 
-## ✨ Features
+<a id="features"></a>
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><h3>📋 Issues and boards</h3>
-      Teams, labels, statuses and your own workflow.</td>
-    <td width="50%" valign="top"><h3>🗺️ Roadmap and views</h3>
-      Plan projects and save the filters you use.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><h3>📝 Project docs</h3>
-      Markdown, with images and videos.</td>
-    <td width="50%" valign="top"><h3>⌨️ Inbox and command palette</h3>
-      Catch up and jump anywhere.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><h3>🤖 AI agents</h3>
-      Claude Code, Codex and Antigravity pick up tasks assigned to them. <a href="docs/AGENT_RUNS.md">Agent runs</a></td>
-    <td width="50%" valign="top"><h3>🔀 GitHub pull requests</h3>
-      Opened from agent work and linked to the issue.</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><h3>🔌 MCP server and REST API</h3>
-      Scoped tokens for your own tools.</td>
-    <td width="50%" valign="top"></td>
-  </tr>
-</table>
+## <img src=".github/readme/i-inbox.svg" width="20" alt=""> Also in the app
 
-## 🏠 Local or cloud, chosen on first run
+<p>
+  <b>Inbox and command palette.</b> Catch up and jump anywhere.<br>
+  <kbd>Ctrl</kbd> <kbd>K</kbd> command palette &nbsp; <kbd>C</kbd> new issue &nbsp; <kbd>/</kbd> search &nbsp; <kbd>?</kbd> shortcuts
+</p>
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><h3>💻 Local host</h3>
-      Everything stays on this PC. No account, no cloud.</td>
-    <td width="50%" valign="top"><h3>☁️ Cloud host</h3>
-      Connect a Firebase project to sign in with Google and share a workspace with your team. <a href="docs/TEAM_MODE.md">Team mode</a></td>
-  </tr>
-</table>
+<p>
+  <b>GitHub pull requests.</b> Opened from agent work and linked to the issue.
+</p>
 
-## 🚀 Setup
+<p>
+  <b>AI agents.</b> Claude Code, Codex and Antigravity pick up tasks assigned to them.
+  <a href="docs/AGENT_RUNS.md">How agent runs work</a>
+</p>
 
-**Requirements:** Node.js 24.
+<br>
+
+<a id="hosting"></a>
+
+## <img src=".github/readme/i-monitor.svg" width="20" alt=""> Local or cloud, chosen on first run
+
+<p>
+  <b>Local host.</b> Everything stays on this PC. No account, no cloud.
+</p>
+
+<p>
+  <b>Cloud host.</b> Connect a Firebase project to sign in with Google
+  and share a workspace with your team. <a href="docs/TEAM_MODE.md">Team mode</a>
+</p>
+
+<br>
+
+<a id="setup"></a>
+
+## <img src=".github/readme/i-terminal.svg" width="20" alt=""> Setup
+
+<p>
+  <b>Requirements:</b> Node.js 24.
+</p>
 
 ```bash
 npm install
 npm run dev                    # http://localhost:5173
 ```
 
-The built app: <code>npm run build</code> then <code>npm start</code> (http://localhost:47100), or <code>npm run desktop</code>.
+<p>
+  The built app: <code>npm run build</code> then <code>npm start</code> (http://localhost:47100), or <code>npm run desktop</code>.<br>
+  Checks: <code>npm test</code>, <code>npm run test:integration</code>, <code>npm run typecheck</code>, <code>npm run lint</code>.
+</p>
 
-Checks: <code>npm test</code>, <code>npm run test:integration</code>, <code>npm run typecheck</code>, <code>npm run lint</code>.
-
-## 🧩 Technical details
-
-<details>
-<summary><b>Folders, data, backups and updates</b></summary>
 <br>
+
+<a id="technical"></a>
+
+## <img src=".github/readme/i-layers.svg" width="20" alt=""> Technical details
 
 | Folder | What it is |
 |---|---|
@@ -89,20 +87,61 @@ Checks: <code>npm test</code>, <code>npm run test:integration</code>, <code>npm 
 | `packages/mcp` | MCP server over stdio (`yg-mcp`), using a scoped API token |
 | `packages/runner` | `yg-runner` device agent ([docs/AGENT_RUNS.md](docs/AGENT_RUNS.md)) |
 
-- **Local first.** The app and its server run on your PC. The server listens on the loopback address and checks Host, Origin and the session token. In **Local host** mode, nothing leaves your machine; in **Cloud host** mode, sign-in and sharing go through Firebase, and ImageKit file backup is optional ([docs/FIREBASE.md](docs/FIREBASE.md)).
-- **Your data** is a SQLite file plus uploaded files in `%LOCALAPPDATA%\YG`. Brainiac copies the database into `backups\` there once a day and keeps the last 30. To restore one, close the app, copy it over `yg.db` and delete `yg.db-wal` and `yg.db-shm`. Uploaded files are copied to `backups\files` too. Updates replace the app, not this folder. Run one copy of the app at a time.
-- **Updates.** Every push to `main` publishes a Windows installer, and the installed app picks updates up automatically. No GitHub sign-in is needed.
+<p>
+  <b>Local first.</b> The app and its server run on your PC. The server listens on the loopback address
+  and checks Host, Origin and the session token. In Local host mode, nothing leaves your machine;
+  in Cloud host mode, sign-in and sharing go through Firebase,
+  and ImageKit file backup is optional (<a href="docs/FIREBASE.md">Firebase</a>).
+</p>
 
-Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Backlog: [docs/PROGRESS.md](docs/PROGRESS.md).
+<p>
+  <b>Your data</b> is a SQLite file plus uploaded files in <code>%LOCALAPPDATA%\YG</code>.
+  Brainiac copies the database into <code>backups\</code> there once a day and keeps the last 30.
+  To restore one, close the app, copy it over <code>yg.db</code> and delete <code>yg.db-wal</code> and <code>yg.db-shm</code>.
+  Uploaded files are copied to <code>backups\files</code> too.
+  Updates replace the app, not this folder. Run one copy of the app at a time.
+</p>
 
-</details>
+<p>
+  <b>Updates.</b> Every push to <code>main</code> publishes a Windows installer,
+  and the installed app picks updates up automatically. No GitHub sign-in is needed.
+</p>
 
-## 📄 License
+<p>
+  <a href="docs/ARCHITECTURE.md">Architecture</a> &nbsp;&nbsp; <a href="docs/PROGRESS.md">Backlog</a>
+</p>
 
-Brainiac is open source under [AGPL-3.0](LICENSE). Copyright (c) 2026 Mehta Vrushal.
+<br>
 
-- You may use, change and share it. If you share a changed version, or let people use one over a network, you must offer them its source under the same license.
-- Keep the credit: copies and changed versions must show "Based on Brainiac by Mehta Vrushal" with a link to this repository.
-- The license does not let you use the Brainiac name or logo for your own product.
+<a id="license"></a>
 
-The exact terms are in [NOTICE.md](NOTICE.md). Libraries keep their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## <img src=".github/readme/i-scale.svg" width="20" alt=""> License
+
+<p>
+  Brainiac is open source under <a href="LICENSE">AGPL-3.0</a>. Copyright (c) 2026 Mehta Vrushal.
+</p>
+
+<p>
+  You may use, change and share it. If you share a changed version, or let people use one over a network,
+  you must offer them its source under the same license.
+</p>
+
+<p>
+  Keep the credit: copies and changed versions must show "Based on Brainiac by Mehta Vrushal"
+  with a link to this repository.
+</p>
+
+<p>
+  The license does not let you use the Brainiac name or logo for your own product.
+</p>
+
+<p>
+  The exact terms are in <a href="NOTICE.md">NOTICE.md</a>. Libraries keep their own licenses:
+  <a href="THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.
+</p>
+
+<br>
+
+<p>
+  <b>Overview</b> &nbsp;&nbsp;&nbsp;&nbsp; <a href="CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="NOTICE.md">Notice</a>
+</p>
