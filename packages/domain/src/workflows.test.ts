@@ -83,6 +83,14 @@ describe('buildWorkflowPrompt', () => {
     expect(p).toContain('P-1 | Fix | it | Doing | high | Sam | 2026-12-01');
     expect(p).toContain('cannot run shell commands');
   });
+  it('sends the agent to the project’s folder when one is chosen', () => {
+    const o = { name: 'n', task: 'Fix the bugs you find.', project: 'P', now: 0, manual: true, allowCommands: true, issues: [], total: 0, statusName: () => '', personName: () => '' };
+    const p = buildWorkflowPrompt({ ...o, folder: 'D:\\code\\web', outputs: 'C:\\data\\outputs' });
+    expect(p).toContain('D:\\code\\web. Work here. Do not clone');
+    expect(p).toContain('C:\\data\\outputs');
+    expect(p).toContain('outside these two folders');
+    expect(buildWorkflowPrompt(o)).toContain('outside this folder');
+  });
   it('titles documents from file names', () => {
     expect(docTitleFromFile('market-research_v2.md')).toBe('market research v2');
     expect(docTitleFromFile('.md')).toBe('Notes');

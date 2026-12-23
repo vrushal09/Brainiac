@@ -303,18 +303,25 @@ export function buildWorkflowPrompt(o: {
   name: string; task: string; project: string; now: number; manual: boolean; allowCommands: boolean;
   issues: readonly SnapshotIssue[]; total: number; statusName: (id: string) => string; personName: (id: string) => string;
   secretNames?: readonly string[]; packages?: readonly string[];
+  /** The folder on this PC with the project's code, when one is chosen: the agent works there, and `outputs` is where its notes go. */
+  folder?: string; outputs?: string;
 }): string {
   const shown = [...o.issues].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_SNAPSHOT_ISSUES);
   const rows = shown.map((i) => [i.identifier, i.title.replace(/\s+/g, ' ').slice(0, 120), o.statusName(i.statusId), PRIORITY_NAME[i.priority] ?? 'none',
     i.assigneeIds.map(o.personName).join('+') || '-', i.dueDate ?? '-', isoDay(i.updatedAt), i.completedAt ? isoDay(i.completedAt) : '-'].join(' | '));
+  const where = o.folder ? [
+    `- You are in the project’s own folder on this PC: ${o.folder}. Work here. Do not clone the repository or make another copy or worktree of it.`,
+    '- Change the project’s files only when the task asks for it. Leave changes that are already there as they are, and do not commit, push, reset or stash unless the task says so.',
+    `- For longer research or extra notes, write Markdown files into ${o.outputs}; each file is saved as its own document. Where the task says \`outputs/\` or “run folder”, it means that folder, not one in the project.`,
+  ] : ['- For longer research or extra notes, write Markdown files into the `outputs/` folder here; each file is saved as its own document.'];
   return [
     `You are running the workflow “${o.name}” for the project “${o.project}” in Brainiac, a project manager. It was started ${o.manual ? 'by hand' : 'by its schedule'} on ${isoDay(o.now)}.`,
     '', '## The task', '', o.task, '',
     '## How to answer', '',
     '- Do the task, then write the result as a clear Markdown report. Your final message is the report; it is saved as a document on the project’s Docs page.',
     '- Start with a one-line summary. Be specific; cite issue identifiers.',
-    '- For longer research or extra notes, write Markdown files into the `outputs/` folder here; each file is saved as its own document.',
-    `- You ${o.allowCommands ? 'may run shell commands when the task needs them' : 'cannot run shell commands'}. You cannot change Brainiac itself. Do not change files outside this folder.`,
+    ...where,
+    `- You ${o.allowCommands ? 'may run shell commands when the task needs them' : 'cannot run shell commands'}. You cannot change Brainiac’s own data. Do not change files outside ${o.folder ? 'these two folders' : 'this folder'}.`,
     '- If the task cannot be done, say plainly why and finish with a line starting `FAILED:`.',
     ...(o.secretNames?.length ? [`- Secrets are set as environment variables: ${o.secretNames.join(', ')}. Use them by name (for example $${o.secretNames[0]}). Never print, quote or save their values, not even in a report or a file.`] : []),
     ...(o.packages?.length ? [`- Installed for this workflow and ready to use: ${o.packages.join(', ')}.`] : []),
@@ -336,6 +343,8 @@ const MAX_CHAT_FILE_CHARS = 3000;
 export function buildWorkflowChatPrompt(o: {
   workflow: Pick<Workflow, 'name' | 'task' | 'schedule' | 'cron' | 'allowCommands' | 'secretNames' | 'packages' | 'enabled' | 'test' | 'testError' | 'lastStatus' | 'lastError' | 'lastSummary' | 'runCount'>;
   project: string;
+  /** The project's folder on this PC, where runs work. */
+  folder?: string | null;
   recentRuns: readonly Pick<WorkflowRun, 'at' | 'manual' | 'test' | 'status' | 'summary' | 'error' | 'output' | 'documents' | 'durationMs'>[];
   report?: { title: string; content: string } | null;
   files?: readonly { name: string; content: string }[];
@@ -353,6 +362,7 @@ export function buildWorkflowChatPrompt(o: {
     `- Enabled: ${w.enabled ? 'yes' : 'no'}`,
     `- Allow commands: ${w.allowCommands ? 'yes' : 'no'}`,
     `- Packages: ${w.packages?.length ? w.packages.join(', ') : '(none)'}`,
+    `- Runs work in: ${o.folder ?? 'an empty folder of their own (no folder is chosen for this project’s code on this PC)'}. Brainiac sets this from the project’s settings; the task cannot change it.`,
     `- Secrets configured (names only): ${w.secretNames?.length ? w.secretNames.join(', ') : '(none)'}`,
     `- Status: check=${w.test}${w.testError ? ` (${w.testError})` : ''}, lastStatus=${w.lastStatus ?? 'none'}${w.lastError ? ` (${w.lastError})` : ''}, runs=${w.runCount}`,
     '',

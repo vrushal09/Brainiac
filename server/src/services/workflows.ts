@@ -1,8 +1,7 @@
 /** Workflows: a plain-words task per project that an agent on this PC does, by hand or on a schedule. */
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DocumentSnapshot } from '@yg/localdb/admin';
-import { dataDir } from '@yg/localdb/admin';
 import {
   buildSearchTokens, buildWorkflowChatPrompt, buildWorkflowPrompt, dmChatId, docTitleFromFile, parseWorkflowChatReply, teamChatId, WORKSPACE_CHAT, workflowReportMessage, MAX_PROJECT_WORKFLOWS, MAX_RUN_OUTPUT, nextCronRun, parseSchedule, workflowActionSchema,
   type SnapshotIssue, type Workflow, type WorkflowChatResult, type WorkflowRun,
@@ -14,6 +13,7 @@ import { AppError, parse } from '../core/errors.js';
 import { chatParticipants, postAutoMessage } from './chats.js';
 import { agentRunner, customRunner, findClaude } from '../workflows/agent.js';
 import { depsDir, installPackages, pathWith } from '../workflows/deps.js';
+import { clearEarlierRuns, projectFolder, removeFolder, runDir, workflowDir } from '../workflows/folder.js';
 import { deleteSecrets, loadSecrets, saveSecrets, scrub } from '../workflows/pack.js';
 
 export const workflowsCol = (ws: string) => db.collection(`workspaces/${ws}/workflows`);
@@ -166,8 +166,8 @@ export async function workflowAction(actor: Actor, raw: unknown): Promise<unknow
       batch.delete(workflowsCol(ws).doc(current.id));
       await batch.commit();
       await deleteSecrets(ws, current.id);
-      rmSync(depsDir(ws, current.id), { recursive: true, force: true });
-      rmSync(join(dataDir(), 'workflow-runs', ws, current.id), { recursive: true, force: true });
+      removeFolder(depsDir(ws, current.id));
+      removeFolder(workflowDir(ws, current.id));
       await audit(ws, actor, 'workflow.deleted', 'workflow', current.id);
       return { id: current.id };
     }
@@ -201,9 +201,11 @@ export async function workflowAction(actor: Actor, raw: unknown): Promise<unknow
       const report = docSnap?.exists && !docSnap.get('archivedAt')
         ? { title: String(docSnap.get('title') ?? current.name), content: String(docSnap.get('content') ?? '') }
         : null;
-      const dir = join(dataDir(), 'workflow-runs', ws, current.id);
+      const dir = workflowDir(ws, current.id);
       mkdirSync(dir, { recursive: true });
-      const files = outputFiles(join(dir, 'outputs'));
+      const files = recentRuns[0] ? outputFiles(join(runDir(ws, current.id, recentRuns[0].id), 'outputs')) : [];
+      // A chosen folder that is gone is what the last error says; the chat must still open to talk about it.
+      const folder = await projectFolder(ws, current.teamId).catch(() => null);
       writeFileSync(join(dir, 'workflow.json'), JSON.stringify({
         id: current.id, name: current.name, project: team.name, task: current.task, schedule: current.schedule, cron: current.cron,
         enabled: current.enabled, allowCommands: current.allowCommands, packages: current.packages ?? [], secretNames: current.secretNames ?? [],
@@ -211,7 +213,7 @@ export async function workflowAction(actor: Actor, raw: unknown): Promise<unknow
       }, null, 2), 'utf8');
       if (report?.content) writeFileSync(join(dir, 'report.md'), report.content, 'utf8');
       const prompt = buildWorkflowChatPrompt({
-        workflow: current, project: team.name, recentRuns, report, files, history: input.history, message: input.message,
+        workflow: current, project: team.name, folder, recentRuns, report, files, history: input.history, message: input.message,
       });
       const rawReply = (await agentRunner()({
         prompt, dir, allowCommands: false, timeoutMs: Math.min(agentTimeoutMs(), 5 * 60_000),
@@ -304,9 +306,12 @@ async function execute(ws: string, workflow: Workflow, options: { manual: boolea
     const statuses = new Map(statusSnap.docs.map((s) => [s.id, String(s.get('name') ?? s.id)]));
     const people = new Map(memberSnap.docs.map((m) => [m.id, String(m.get('displayName') ?? 'Someone')]));
     const issues = issueSnap.docs.filter((d) => d.get('deletedAt') == null && d.get('draft') !== true).map((d) => d.data() as unknown as SnapshotIssue);
-    const dir = join(dataDir(), 'workflow-runs', ws, workflow.id);
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(join(dir, 'outputs'), { recursive: true });
+    // Each run has a new folder, so one that an earlier run's program still has open is never in the way.
+    clearEarlierRuns(ws, workflow.id);
+    const own = runDir(ws, workflow.id, run.id);
+    const outputs = join(own, 'outputs');
+    mkdirSync(outputs, { recursive: true });
+    const folder = await projectFolder(ws, team.id);
     // Everything the task needs, put together here: its secrets (decrypted for this run only) and its dependencies.
     const packages = workflow.allowCommands ? workflow.packages ?? [] : [];
     secrets = workflow.allowCommands ? await loadSecrets(ws, workflow.id) : {};
@@ -314,10 +319,10 @@ async function execute(ws: string, workflow: Workflow, options: { manual: boolea
     const prompt = buildWorkflowPrompt({
       name: workflow.name, task: workflow.task, project: team.name, now: started, manual: options.manual, allowCommands: workflow.allowCommands,
       issues, total: issues.length, statusName: (id) => statuses.get(id) ?? 'Unknown', personName: (id) => people.get(id) ?? 'Someone',
-      secretNames: Object.keys(secrets), packages,
+      secretNames: Object.keys(secrets), packages, ...(folder ? { folder, outputs } : {}),
     });
     const env = { ...secrets, ...installed.env, ...(installed.path.length ? { PATH: pathWith(installed.path) } : {}) };
-    const report = scrub((await agentRunner()({ prompt, dir, allowCommands: workflow.allowCommands, timeoutMs: agentTimeoutMs(), env })).trim(), secrets);
+    const report = scrub((await agentRunner()({ prompt, dir: folder ?? own, ...(folder ? { addDir: outputs } : {}), allowCommands: workflow.allowCommands, timeoutMs: agentTimeoutMs(), env })).trim(), secrets);
     if (!report) throw new Error('The agent finished without writing a report');
     const failed = /^FAILED:\s*(.*)$/m.exec(report);
     if (failed) throw new Error(failed[1]?.trim() || 'The agent said it could not do the task');
@@ -326,7 +331,7 @@ async function execute(ws: string, workflow: Workflow, options: { manual: boolea
     run.documents.push(workflow.name);
     run.documentIds!.push(documentId);
     run.output = report.slice(0, MAX_RUN_OUTPUT);
-    for (const file of outputFiles(join(dir, 'outputs'))) {
+    for (const file of outputFiles(outputs)) {
       const title = `${workflow.name}: ${docTitleFromFile(file.name)}`;
       extra[file.name] = await saveDocument(ws, workflow, team, extra[file.name], title, scrub(file.content, secrets), t);
       run.documents.push(title);
