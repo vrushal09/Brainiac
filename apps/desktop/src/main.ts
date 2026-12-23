@@ -322,7 +322,7 @@ else {
     const webDir = join(repo, 'apps', 'web', 'dist');
     try {
       if (!existsSync(join(webDir, 'index.html'))) throw new Error('Build the web app first: npm run desktop');
-      server = await startServer({ webDir, port: PORT, onSignedIn: showWindow });
+      server = await startServer({ webDir, port: PORT, onSignedIn: showWindow, codeFolder });
     } catch (error) {
       dialog.showErrorBox('Brainiac could not start', (error as Error).message);
       app.quit();

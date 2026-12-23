@@ -15,6 +15,7 @@ import { cloudConfig } from './cloud/config.js';
 import { browserSignIn } from './cloud/browser-signin.js';
 import { teamMode } from './cloud/team.js';
 import { addBlockedStatuses, unifyAllStatuses } from './services/workflow.js';
+import { setCodeFolderLookup, type CodeFolderLookup } from './workflows/folder.js';
 import * as exported from './index.js';
 import { auth, owner, ownerToken } from './platform/auth.js';
 import { startSchedules, startTriggers, sweepExpired } from './platform/events.js';
@@ -30,6 +31,8 @@ export interface ServerOptions {
   port?: number;
   /** Called when a sign-in in the browser succeeded, so a desktop window can come to the front. */
   onSignedIn?(): void;
+  /** The folder chosen on this PC for a repository's code: workflows work there. */
+  codeFolder?: CodeFolderLookup;
 }
 
 export { workflowsBusy } from './services/workflows.js';
@@ -51,6 +54,7 @@ const internal = (path: string) => path.startsWith('_');
 
 export async function startServer(options: ServerOptions = {}): Promise<YgServer> {
   const port = options.port ?? (Number(process.env.YG_PORT) || 47100);
+  setCodeFolderLookup(options.codeFolder ?? null);
   const { firebase } = cloudConfig();
   const db = getDatabase();
   const team = firebase ? teamMode(firebase, db) : null;

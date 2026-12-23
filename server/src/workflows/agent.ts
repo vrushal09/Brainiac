@@ -1,11 +1,13 @@
 /** Runs one workflow task with Claude Code on this PC (`claude -p`), the way the desktop AI page does. */
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 export interface AgentJob {
   prompt: string; dir: string; allowCommands: boolean; timeoutMs: number;
+  /** Another folder the agent may write in, besides `dir`. */
+  addDir?: string;
   /** Secrets and dependency locations, added to the agent's environment. */
   env?: Record<string, string>;
 }
@@ -28,9 +30,15 @@ export function findClaude(env: NodeJS.ProcessEnv = process.env, home = homedir(
   return candidates.find((c) => existsSync(c)) ?? null;
 }
 
-export function claudeArgs(allowCommands: boolean): string[] {
+export function claudeArgs(allowCommands: boolean, addDir?: string): string[] {
   const tools = ['Read', 'Grep', 'Glob', 'Write', 'Edit', 'WebSearch', 'WebFetch', ...(allowCommands ? ['Bash'] : [])];
-  return ['-p', '--output-format', 'json', '--permission-mode', 'acceptEdits', '--allowedTools', tools.join(',')];
+  return ['-p', '--output-format', 'json', ...(addDir ? ['--add-dir', addDir] : []), '--permission-mode', 'acceptEdits', '--allowedTools', tools.join(',')];
+}
+
+/** Stops the agent and what it started. On Windows `kill` ends only the agent, and its commands would keep the folder open. */
+export function stopAgent(child: ChildProcess) {
+  if (process.platform !== 'win32' || !child.pid) return void child.kill();
+  spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill());
 }
 
 /** Billing must stay on the person's own Claude sign-in, and a nested Claude Code must not think it is inside another. */
@@ -45,11 +53,11 @@ export function childEnv(env: NodeJS.ProcessEnv, extra: Record<string, string> =
 export const claudeRunner: AgentRunner = (job) => new Promise((resolve, reject) => {
   const binary = findClaude();
   if (!binary) return reject(new Error('Claude Code was not found on this PC. Install it and sign in, then try again.'));
-  const child = spawn(binary, claudeArgs(job.allowCommands), { cwd: job.dir, env: childEnv(process.env, job.env), windowsHide: true });
+  const child = spawn(binary, claudeArgs(job.allowCommands, job.addDir), { cwd: job.dir, env: childEnv(process.env, job.env), windowsHide: true });
   let out = '';
   let err = '';
   let timedOut = false;
-  const timer = setTimeout(() => { timedOut = true; child.kill(); }, job.timeoutMs);
+  const timer = setTimeout(() => { timedOut = true; stopAgent(child); }, job.timeoutMs);
   child.stdout.on('data', (c: Buffer) => { out = (out + c.toString()).slice(-2_000_000); });
   child.stderr.on('data', (c: Buffer) => { err = (err + c.toString()).slice(-2000); });
   child.on('error', (e) => { clearTimeout(timer); reject(new Error(`Could not start Claude Code: ${e.message}`)); });

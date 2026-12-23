@@ -1,4 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import type { WorkflowChatResult } from '@yg/domain';
@@ -6,7 +9,8 @@ import { auth, db, now } from '../../src/core/admin.js';
 import { type Actor } from '../../src/core/authz.js';
 import { createTeam, createWorkspace } from '../../src/services/workspaces.js';
 import { idleWorkflows, runDueWorkflows, workflowAction } from '../../src/services/workflows.js';
-import { setAgentRunner, type AgentJob } from '../../src/workflows/agent.js';
+import { claudeArgs, setAgentRunner, stopAgent, type AgentJob } from '../../src/workflows/agent.js';
+import { setCodeFolderLookup } from '../../src/workflows/folder.js';
 import { setInstaller } from '../../src/workflows/deps.js';
 
 async function user(name: string): Promise<Actor> {
@@ -234,3 +238,76 @@ it('opens edit chat with workflow context and files, and applies validated workf
   expect(badRes.updated).toBe(false);
   expect(badRes.updateError).toMatch(/run commands/);
 });
+
+it('works in the folder chosen for the project, and never clears it', async () => {
+  const { owner, workspaceId, teamId } = await setup();
+  const folder = mkdtempSync(join(tmpdir(), 'yg-project-'));
+  writeFileSync(join(folder, 'package.json'), '{}');
+  await db.doc(`workspaces/${workspaceId}/agentRepos/r1`).set({ id: 'r1', name: 'web', repoUrl: 'https://github.com/acme/web', teamIds: [teamId], updatedAt: 1 });
+  setCodeFolderLookup(async (url) => (url === 'https://github.com/acme/web' ? folder : null));
+  try {
+    answer = (job) => { writeFileSync(join(job.addDir!, 'fix.md'), '# Fix'); return '# Done'; };
+    const id = await create(owner, workspaceId, teamId, { ...base, allowCommands: true });
+    expect(jobs[0]!.dir).toBe(folder);
+    expect(jobs[0]!.addDir).not.toContain(folder);
+    expect(jobs[0]!.prompt).toContain(folder);
+    expect(jobs[0]!.prompt).toContain(jobs[0]!.addDir);
+    // Its schedule uses the same folder.
+    await db.doc(`workspaces/${workspaceId}/workflows/${id}`).update({ nextRunAt: now() - 1000 });
+    expect(await runDueWorkflows()).toBe(1);
+    await idleWorkflows();
+    expect(jobs[1]!.dir).toBe(folder);
+    expect(await get(workspaceId, id)).toMatchObject({ runCount: 2, lastStatus: 'ok' });
+    expect((await db.collection(`workspaces/${workspaceId}/documents`).limit(10).get()).docs.map((d) => d.get('title')).sort()).toEqual(['Overdue check', 'Overdue check: fix']);
+
+    // The edit chat sees the last run's files.
+    answer = () => 'Fine.';
+    await workflowAction(owner, { action: 'chat', workspaceId, workflowId: id, message: 'Where does it run?', history: [] });
+    expect(jobs[2]!.prompt).toContain('fix.md');
+    expect(jobs[2]!.prompt).toContain(`Runs work in: ${folder}`);
+
+    await workflowAction(owner, { action: 'delete', workspaceId, workflowId: id });
+    expect(readdirSync(folder)).toEqual(['package.json']);
+
+    // A chosen folder that is gone is said plainly; the agent is not started somewhere else.
+    rmSync(folder, { recursive: true });
+    jobs.length = 0;
+    const gone = await create(owner, workspaceId, teamId);
+    expect((await get(workspaceId, gone)).testError).toContain('was not found on this PC');
+    expect(jobs).toHaveLength(0);
+  } finally { setCodeFolderLookup(null); rmSync(folder, { recursive: true, force: true }); }
+});
+
+it('runs again while a program from an earlier run still has its folder open', async () => {
+  const { owner, workspaceId, teamId } = await setup();
+  const id = await create(owner, workspaceId, teamId);
+  const held = jobs[0]!.dir;
+  const left = spawn(process.execPath, ['-e', 'console.log("up"); setInterval(() => {}, 1000)'], { cwd: held, stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    await once(left.stdout, 'data');
+    await workflowAction(owner, { action: 'run', workspaceId, workflowId: id });
+    await idleWorkflows();
+    expect(await get(workspaceId, id)).toMatchObject({ runCount: 2, lastStatus: 'ok', lastError: null });
+    expect(jobs[1]!.dir).not.toBe(held);
+    await workflowAction(owner, { action: 'delete', workspaceId, workflowId: id });
+    expect((await db.doc(`workspaces/${workspaceId}/workflows/${id}`).get()).exists).toBe(false);
+  } finally { left.kill(); await once(left, 'exit'); }
+});
+
+it('lets the agent write in the notes folder as well as where it works', () => {
+  const args = claudeArgs(true, 'C:\\notes');
+  expect(args[args.indexOf('--add-dir') + 1]).toBe('C:\\notes');
+  expect(args[args.indexOf('--add-dir') + 2]).toBe('--permission-mode'); // the option takes several folders, so another must follow
+  expect(claudeArgs(false)).not.toContain('--add-dir');
+});
+
+it.runIf(process.platform === 'win32')('stops what the agent started along with the agent', async () => {
+  const started = "const c = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); console.log(c.pid); setInterval(() => {}, 1000)";
+  const agent = spawn(process.execPath, ['-e', started], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const pid = Number(String((await once(agent.stdout, 'data'))[0]));
+  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  expect(alive()).toBe(true);
+  stopAgent(agent);
+  await once(agent, 'exit');
+  await expect.poll(alive, { timeout: 5000 }).toBe(false);
+}, 20_000);
