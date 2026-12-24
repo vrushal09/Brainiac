@@ -1,4 +1,4 @@
-<img src=".github/readme/logo.svg" width="64" alt="Brainiac logo">
+<img src=".github/readme/banner.jpg" width="100%" alt="Brainiac">
 
 ## <img src=".github/readme/i-brain.svg" width="20" alt=""> Brainiac. AI automation workflows.
 
@@ -10,6 +10,11 @@
 
 <p>
   <a href="https://github.com/vrushal09/Brainiac/releases/latest"><b>Download for Windows</b></a> &nbsp;&nbsp; Free and open source
+</p>
+
+<p align="center">
+  <img src=".github/readme/demo.webp" width="100%" alt="Animation: by hand, starting an agent, making a branch, opening a pull request and writing a scheduled report are all on you. With Brainiac they are done and ready to merge.">
+  <br><sub>Illustration, not a screen recording.</sub>
 </p>
 
 <p align="center">
