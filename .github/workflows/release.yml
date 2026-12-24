@@ -4,6 +4,8 @@ name: Release
 on:
   push:
     branches: [main]
+    # The website is published by pages.yml; changing only that must not send everyone an app update.
+    paths-ignore: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

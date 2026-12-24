@@ -1,0 +1,57 @@
+# Brainiac
+
+> Brainiac is a free, open source Windows app that runs Claude Code, Codex and Antigravity on your tasks. Each task gets its own branch and pull request.
+
+## Questions and answers
+
+### What is Brainiac?
+
+Brainiac is a free, open source Windows app that turns tasks on a board into pull requests. You write the task, then Claude Code, Codex or Antigravity works on it on its own Git branch, and you review and merge the result.
+
+### Is Brainiac free?
+
+Yes. Brainiac has no subscription, sells no AI credits and is open source under the AGPL-3.0 license. You use your own Claude Code, Codex or Antigravity account, so the work counts against that plan's limits.
+
+### Can I run several coding agents at the same time?
+
+Yes. Brainiac works on two tasks at once by default, and you can set it from one to eight. Each run gets its own copy of the code and its own branch, so agents do not touch each other's work or your uncommitted edits.
+
+### How is Brainiac different from using Claude Code or Codex directly?
+
+Claude Code and Codex are the agents that write the code. Brainiac runs them for you: it adds a task board, a separate branch for each task, pull requests to review, a next agent to take over when one reaches its usage limit, and scheduled jobs.
+
+### Can I schedule Claude Code to run every day?
+
+Yes. Describe the job in plain words and type a schedule such as “every weekday at 9am”. Claude Code runs it while Brainiac is open and saves a report to your project's documents.
+
+### Where is my data kept?
+
+With Local host, tasks, documents and files stay on your PC and no account is needed. What an agent reads goes to that agent's provider, and branches go to your GitHub repository.
+
+### What do I need to run Brainiac?
+
+A Windows PC, Git, the GitHub CLI and at least one coding agent: Claude Code, Codex or Antigravity. The ready-made installer is for Windows only.
+
+## Pages
+
+- [Home](https://vrushal09.github.io/Brainiac/): what Brainiac does, and the Windows download
+- [Docs](https://vrushal09.github.io/Brainiac/docs.html): install, connect GitHub and an AI agent, first task, workflows, automations, shortcuts
+- [Latest release](https://github.com/vrushal09/Brainiac/releases/latest): Windows installer
+- [Source code](https://github.com/vrushal09/Brainiac): AGPL-3.0
+
+## Docs topics
+
+- [Install](https://vrushal09.github.io/Brainiac/docs.html#install): Brainiac runs on Windows. Download the installer and open it.
+- [Your first task](https://vrushal09.github.io/Brainiac/docs.html#first-task)
+- [Connect GitHub](https://vrushal09.github.io/Brainiac/docs.html#github): In Integrations, press Connect with GitHub. If the GitHub CLI is already signed in, it connects at once. If not, your browser opens and the one-time code is copied for you to paste.
+- [Connect your AI](https://vrushal09.github.io/Brainiac/docs.html#ai): In Integrations, pick Claude Code, Codex or Antigravity and sign in. Brainiac uses your own account, so usage counts against the plan you already pay for, within its limits.
+- [How agents work](https://vrushal09.github.io/Brainiac/docs.html#agents): Each run gets a new copy of the code from GitHub, on its own branch. Uncommitted edits in your folder are not touched or included.
+- [Scheduled workflows](https://vrushal09.github.io/Brainiac/docs.html#workflows): A workflow is a job written in plain words that runs on a schedule. Create one inside a project, under Workflows. Its report is saved to the project's documents.
+- [Automations](https://vrushal09.github.io/Brainiac/docs.html#automations): An automation has one trigger, optional conditions and one or more actions. For example: when a task gets the label “agent”, start a coding agent.
+- [MCP, REST API and webhooks](https://vrushal09.github.io/Brainiac/docs.html#connect): Other tools on your PC can read and change your Brainiac work while the app is open.
+- [Share with a team](https://vrushal09.github.io/Brainiac/docs.html#team): Sharing is optional and uses a Firebase project that you own, so your data does not go to Brainiac's author.
+- [Your data and backups](https://vrushal09.github.io/Brainiac/docs.html#data): With Local host, tasks, documents and files are kept in one folder on your PC. Brainiac backs up its database once a day and keeps the last 30 copies. Updates replace the app, not your data.
+- [Updates](https://vrushal09.github.io/Brainiac/docs.html#updates): Brainiac looks for a new version when it starts and every five minutes. It downloads in the background and installs when you close the app. To install sooner, click the icon beside the version number in the sidebar.
+- [Keyboard shortcuts](https://vrushal09.github.io/Brainiac/docs.html#shortcuts)
+- [Build from source](https://vrushal09.github.io/Brainiac/docs.html#source): You need Node.js 24.
+- [Get help](https://vrushal09.github.io/Brainiac/docs.html#help): Found a problem or have an idea? Open an issue on GitHub. For a security problem, follow the security policy instead of posting it in public.

@@ -1,0 +1,5 @@
+# Every search engine and AI assistant may read this site.
+User-agent: *
+Allow: /
+
+Sitemap: https://vrushal09.github.io/Brainiac/sitemap.xml
