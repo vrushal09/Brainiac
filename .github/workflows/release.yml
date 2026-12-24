@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 # One release at a time, in push order: several merges in a row wait their turn instead of replacing each other.
 concurrency:
   group: release
@@ -19,6 +19,8 @@ env:
 
 jobs:
   windows:
+    # A manual run from another branch must not publish a release that installed apps update to.
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -29,8 +31,9 @@ jobs:
         run: |
           echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BUILD_OFFSET))" >> "$GITHUB_ENV"
           echo "VERSION=0.1.$((GITHUB_RUN_NUMBER + BUILD_OFFSET))" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build -w packages/domain
@@ -49,7 +52,7 @@ jobs:
           -c.extraMetadata.version="$VERSION"
           -c.publish.provider=github -c.publish.owner="${GITHUB_REPOSITORY%/*}" -c.publish.repo="${GITHUB_REPOSITORY#*/}"
       - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-release
           path: |
@@ -60,7 +63,10 @@ jobs:
 
   publish:
     needs: [windows]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Number this build
         shell: bash
@@ -68,7 +74,7 @@ jobs:
           echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BUILD_OFFSET))" >> "$GITHUB_ENV"
           echo "VERSION=0.1.$((GITHUB_RUN_NUMBER + BUILD_OFFSET))" >> "$GITHUB_ENV"
       - name: Download release artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: release-assets
           merge-multiple: true

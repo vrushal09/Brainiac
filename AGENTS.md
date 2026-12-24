@@ -17,7 +17,7 @@ The app was called vBot. Internal names keep the old spelling on purpose, so tha
 | `docs/` | Project docs. `docs/PROGRESS.md` = open items and limitations. |
 
 ## Rules
-1. **Local server**: no cloud hosting. Firebase (Google/GitHub sign-in, sharing through Firestore) is built in; ImageKit (file backup) is optional (`docs/FIREBASE.md`). The server listens on the loopback address and checks Host, Origin and the session token; keep it that way.
+1. **Local server**: no cloud hosting. Firebase (Google/GitHub sign-in, sharing through Firestore) is optional, off unless chosen, and uses the person's own project; ImageKit (file backup) is optional (`docs/FIREBASE.md`). The server listens on the loopback address and checks Host, Origin and the session token; keep it that way.
 2. Every action, API and MCP handler calls the helpers in `server/src/core/authz.ts`.
 3. **No secrets in git.** Keys are generated into the data folder (`%LOCALAPPDATA%\YG`).
 4. Automated tests use a throwaway database (`server/vitest.config.ts`), never the real data folder.

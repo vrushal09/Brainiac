@@ -20,7 +20,10 @@ Only the latest `main` / latest release receives fixes.
 ## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Practices
 - The server listens on the loopback address only and checks Host, Origin and a per-install session token; every action, API and MCP handler authorizes. Anything running as your user can read the data folder.
 - No secrets in git; keys are generated into the data folder on your PC. API tokens are stored only as sha256 hashes.
-- Dependency auditing in CI (`npm audit`).
+- The cloud is off unless you choose it, and then uses your own Firebase project.
+- Dependency auditing in CI (`npm audit`). Releases are built from `main` by pinned GitHub Actions.
+- Coding agents and workflows run on your PC with your account's access. Give work only to agents and teammates you trust.
+- The Windows installer is not code signed. Download it only from this repository's Releases page.
 
 <br>
 

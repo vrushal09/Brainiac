@@ -9,6 +9,9 @@
 <br>
 
 ## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Unreleased: open source
+- Running from source no longer connects to the maintainer's cloud: the cloud is off until you choose your own.
+- Added a code of conduct, repository rules, and issue and pull request templates.
+- Releases are built from `main` only, with pinned GitHub Actions.
 - Workflows run in the folder chosen for the project on this PC, and no longer fail with “EPERM, Permission denied” when an earlier run left a program open.
 - Licensed under AGPL-3.0-only, with a required credit (NOTICE.md), shown in the About section of the web and phone apps.
 - Updates no longer need a GitHub sign-in once the repository is public.

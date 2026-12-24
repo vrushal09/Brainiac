@@ -3,16 +3,46 @@
 ## <img src=".github/readme/i-brain.svg" width="20" alt=""> Brainiac. AI automation workflows.
 
 <p>
-  Turn a task into finished work. Move it to In Progress and an AI coding agent picks it up, works on its own branch
-  and opens a pull request. Schedule the rest in plain words. It all runs on your PC: your work, your control.
+  <b>An advanced AI automation tool for Windows that is easy to use.</b><br>
+  Write a task, move it to In Progress, and an AI coding agent picks it up, works on its own branch and opens a pull request.
+  Schedule other jobs in plain English. It uses the Claude Code, Codex or Antigravity account you already have.
 </p>
 
 <p>
-  <a href="https://github.com/vrushal09/Brainiac/releases/latest"><b>Download for Windows</b></a>
+  <a href="https://github.com/vrushal09/Brainiac/releases/latest"><b>Download for Windows</b></a> &nbsp;&nbsp; Free and open source
 </p>
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/bento-dark.svg"><img src=".github/readme/bento-light.svg" alt="AI agents: Claude Code, Codex and Antigravity take tasks on their own branch. From task to merge: Todo, In Progress starts an agent, In Review has a pull request, Done once merged. Scheduled workflows: write a task in plain words, set a schedule such as every weekday at 9am, and Claude Code saves a report to project docs. Connect: MCP server at /mcp and REST API at /api/v1, with scoped tokens." width="100%"></picture>
+</p>
+
+<br>
+
+<a id="start"></a>
+
+## <img src=".github/readme/i-download.svg" width="20" alt=""> Start in four steps
+
+1. Download the installer from [Releases](https://github.com/vrushal09/Brainiac/releases/latest) and run it. It is not code signed yet, so Windows may warn you: choose **More info**, then **Run anyway**.
+2. Choose **Local host**. No account or cloud is needed.
+3. Install [Git](https://git-scm.com/), the [GitHub CLI](https://cli.github.com/) and at least one agent ([Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex) or Antigravity), then sign in to them.
+4. Create a project, connect its GitHub repository, write a task and move it to **In Progress**.
+
+<br>
+
+## <img src=".github/readme/i-bot.svg" width="20" alt=""> No extra AI purchase
+
+<p>
+  Brainiac has no subscription and sells no AI credits. Agents run on your PC with your own sign-in, so their use counts
+  against the plan you already pay for, within its limits. Scheduled workflows run on Claude Code.
+</p>
+
+<br>
+
+## <img src=".github/readme/i-shield.svg" width="20" alt=""> Your data stays yours
+
+<p>
+  Your copy of Brainiac is separate from everyone else's. Local host keeps your work on your PC. If you want to share with a
+  team, you create your own Firebase project; nothing goes to the author's.
 </p>
 
 <br>
@@ -54,7 +84,7 @@
 </p>
 
 <p>
-  <b>Cloud host.</b> Connect a Firebase project to sign in with Google
+  <b>Cloud host.</b> Connect your own Firebase project to sign in with Google
   and share a workspace with your team. <a href="docs/TEAM_MODE.md">Team mode</a>
 </p>
 
@@ -65,7 +95,7 @@
 ## <img src=".github/readme/i-terminal.svg" width="20" alt=""> Setup
 
 <p>
-  <b>Requirements:</b> Node.js 24.
+  <b>To build from source</b> you need Node.js 24.
 </p>
 
 ```bash
@@ -150,7 +180,7 @@ npm run dev                    # http://localhost:5173
 <br>
 
 <p>
-  <b>Overview</b> &nbsp;&nbsp;&nbsp;&nbsp; <a href="CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="NOTICE.md">Notice</a>
+  <b>Overview</b> &nbsp;&nbsp;&nbsp;&nbsp; <a href="CONTRIBUTING.md">Contributing</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="RULES.md">Rules</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="CODE_OF_CONDUCT.md">Code of conduct</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="SECURITY.md">Security</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="LICENSE">License</a> &nbsp;&nbsp;&nbsp;&nbsp; <a href="NOTICE.md">Notice</a>
 </p>
 
 <p>

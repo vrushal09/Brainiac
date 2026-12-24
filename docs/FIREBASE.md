@@ -8,8 +8,8 @@
 
 <br>
 
-Brainiac's Firebase project is built into the app (`server/src/cloud/config.ts`): everyone signs in with Google and can
-invite others, with nothing to set up on their PC (details and limits: `docs/TEAM_MODE.md`).
+The cloud is optional and off by default. A **Cloud host** uses your own Firebase project: you set it up once, and
+your teammates join with a team key (details and limits: `docs/TEAM_MODE.md`). Your data stays in your project.
 
 - **Sign-in:** the app opens a page on Firebase Hosting in your browser (`hosting/`), which posts the result back to
   the app on the same computer. “Connect with GitHub” is approved on the same page.
@@ -33,7 +33,8 @@ To use another project, put its web settings in `.env` (see `.env.example`; for 
 
 A PC with no choice yet asks for **Local host** (no cloud) or **Cloud host** (create with guided steps, or join with a
 team key). The choice is kept in `mode.json` in the data folder; an env file still wins over it. A PC that already has
-`team.db` or a team sign-in is not asked and stays on the built-in project.
+`team.db` or a team sign-in from an earlier version is not asked and keeps the project it used. A run from source follows
+the same rule: without a choice or an env file, it stays local.
 
 Profile → General has **Disconnect**: it shows that screen again without deleting anything, with a Reconnect button.
 

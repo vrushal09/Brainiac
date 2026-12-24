@@ -8,7 +8,7 @@
 
 <br>
 
-YG is where the team writes a task, and where that task is sent to a coding agent on one of the team's own machines. The agent works on a branch; a person raises and merges the pull request from the issue. Paradev is one way a device runs work (see Adapters).
+Brainiac is where the team writes a task, and where that task is sent to a coding agent on one of the team's own machines. The agent works on a branch; a person raises and merges the pull request from the issue. Paradev is one way a device runs work (see Adapters).
 
 ```
  Issue title + description ──Start agent / automation──▶ agentRuns/{id} (queued, prompt rendered)

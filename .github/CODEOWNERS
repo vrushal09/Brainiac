@@ -1,0 +1,11 @@
+# Changes to these need the owner's approval: they decide what runs in CI and what ships to users.
+/.github/                        @vrushal09
+/package.json                    @vrushal09
+/package-lock.json               @vrushal09
+**/package.json                  @vrushal09
+**/build.mjs                     @vrushal09
+/apps/desktop/                   @vrushal09
+/apps/web/vite.config.ts         @vrushal09
+/server/src/cloud/               @vrushal09
+/firestore.rules                 @vrushal09
+/hosting/                        @vrushal09
