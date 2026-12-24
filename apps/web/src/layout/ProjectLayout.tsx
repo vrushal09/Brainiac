@@ -37,7 +37,7 @@ export function ProjectLayout() {
         </div>
         {PAGES.map(({ path, label, icon: Icon }) => (
           <NavLink
-            key={label} to={path ? `${base}/${path}` : base} end={!path}
+            key={label} data-tour={`project-${path || 'issues'}`} to={path ? `${base}/${path}` : base} end={!path}
             className={({ isActive }) => cn('flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-hover', isActive || (path === 'views' && pathname.startsWith(`${base}/view/`)) ? 'bg-hover font-medium text-fg' : 'text-fg-muted')}
           >
             <Icon size={14} />{label}
@@ -46,7 +46,7 @@ export function ProjectLayout() {
         ))}
       </nav>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <RepoGate teamId={project.id}><div className="min-h-0 flex-1"><Outlet /></div></RepoGate>
+        <RepoGate teamId={project.id}><div data-tour="project-page" className="min-h-0 flex-1"><Outlet /></div></RepoGate>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { DropdownMenu } from 'radix-ui';
 import { collection, doc, limit, onSnapshot, query, where } from '@yg/localdb/client';
 import { toast } from 'sonner';
-import { ArrowRightLeft, Bookmark, CalendarClock, ChevronDown, ChevronRight, CircleDot, FileText, Hexagon, Inbox, Link2, Monitor, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, SquarePen, Star, Sun, WifiOff, Workflow, X } from 'lucide-react';
+import { ArrowRightLeft, BookOpen, Bookmark, CalendarClock, ChevronDown, ChevronRight, CircleDot, FileText, Hexagon, Inbox, Link2, Monitor, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, SquarePen, Star, Sun, WifiOff, Workflow, X } from 'lucide-react';
 import { type Team, type Notification, type Workspace } from '@yg/domain';
 import { WorkCount } from '@/components/agents/WorkCount';
 import { UsageRings } from '@/components/agents/UsageRings';
@@ -23,6 +23,7 @@ import { ChartGantt, LayoutGrid, LayoutList, LogOut } from 'lucide-react';
 import { WorkspaceLogo } from '@/components/ui/WorkspaceLogo';
 import { useMemberships } from '@/data/memberships';
 import { useLiveDoc } from '@/hooks/useLive';
+import { useStartTour } from '@/hooks/useStartTour';
 import { Avatar } from '@/components/ui/Avatar';
 import { BuildInfo } from '@/components/ui/BuildInfo';
 import { SortableList } from '@/components/ui/SortableList';
@@ -53,23 +54,23 @@ export function Sidebar() {
           <Search size={13} /> Search <span className="kbd ml-auto">{modKey}K</span>
         </button>
         {ws.can('issues.create') && (
-          <button onClick={() => openCreate()} aria-label="New issue (C)" title="New issue (C)" className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-bg text-fg-muted transition-colors hover:border-border-strong hover:text-fg">
+          <button data-tour="new-issue" onClick={() => openCreate()} aria-label="New issue (C)" title="New issue (C)" className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-bg text-fg-muted transition-colors hover:border-border-strong hover:text-fg">
             <SquarePen size={14} />
           </button>
         )}
       </div>
       <div className="space-y-px">
-        <NavItem to={`${base}/inbox`} icon={<Inbox size={15} />} label="Inbox" badge={<><RequestBadge /><UnreadBadge of={(n) => !!n.chatId} /></>} />
+        <NavItem tour="nav-inbox" to={`${base}/inbox`} icon={<Inbox size={15} />} label="Inbox" badge={<><RequestBadge /><UnreadBadge of={(n) => !!n.chatId} /></>} />
       </div>
       <div className="-mx-2 mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-2 [scrollbar-gutter:stable]">
         <Section id="workspace" label="Workspace" collapsed={side.isCollapsed('section:workspace')} onToggle={() => side.toggleCollapsed('section:workspace')}>
           <div className="space-y-px">
-            <NavItem end to={`${base}/issues`} icon={<LayoutList size={15} />} label="Issues" />
-            <NavItem to={`${base}/roadmap`} icon={<ChartGantt size={15} />} label="Roadmap" />
+            <NavItem end tour="nav-issues" to={`${base}/issues`} icon={<LayoutList size={15} />} label="Issues" />
+            <NavItem tour="nav-roadmap" to={`${base}/roadmap`} icon={<ChartGantt size={15} />} label="Roadmap" />
             <NavItem to={`${base}/views`} icon={<Bookmark size={15} />} label="Views" also={`${base}/view/`} />
-            <NavItem to={`${base}/docs`} icon={<FileText size={15} />} label="Documents" />
-            <NavItem to={`${base}/automations`} icon={<Workflow size={15} />} label="Automations" badge={<WorkCount />} />
-            <NavItem to={`${base}/workflows`} icon={<CalendarClock size={15} />} label="Workflows (cron)" />
+            <NavItem tour="nav-docs" to={`${base}/docs`} icon={<FileText size={15} />} label="Documents" />
+            <NavItem tour="nav-automations" to={`${base}/automations`} icon={<Workflow size={15} />} label="Automations" badge={<WorkCount />} />
+            <NavItem tour="nav-workflows" to={`${base}/workflows`} icon={<CalendarClock size={15} />} label="Workflows (cron)" />
           </div>
         </Section>
         <Favorites base={base} favs={favs} collapsed={side.isCollapsed('section:favorites')} onToggle={() => side.toggleCollapsed('section:favorites')} />
@@ -78,7 +79,7 @@ export function Sidebar() {
       <ConnectionStatus />
       <UsageRings />
       <div className="flex items-center gap-1 border-t border-border pt-1.5">
-        <NavItem to={`${base}/settings`} className="min-w-0 flex-1" icon={<Settings size={15} />} label="Settings" />
+        <NavItem tour="nav-settings" to={`${base}/settings`} className="min-w-0 flex-1" icon={<Settings size={15} />} label="Settings" />
         <ThemeSwitch />
         <ProfileButton />
       </div>
@@ -260,18 +261,20 @@ function Section({ id, label, collapsed, onToggle, action, children }: {
   );
 }
 
-export function NavItem({ to, icon, label, ariaLabel, badge, trailing, end, team, also, className }: {
+export function NavItem({ to, icon, label, ariaLabel, badge, trailing, end, team, also, tour, className }: {
   to: string; end?: boolean; icon: ReactNode; label: string; ariaLabel?: string; badge?: ReactNode; trailing?: ReactNode; className?: string;
   /** For links that differ only by `?team=` (the Projects page): active only when the team filter matches. */
   team?: string | null;
   /** Another path that belongs to this link, e.g. one view under Views. */
   also?: string;
+  /** Its name in the tour (components/tour/steps.ts). */
+  tour?: string;
 }) {
   const location = useLocation();
   const searchMatches = team === undefined || new URLSearchParams(location.search).get('team') === team;
   return (
     <NavLink
-      to={to} end={end} draggable={false} aria-label={ariaLabel}
+      data-tour={tour} to={to} end={end} draggable={false} aria-label={ariaLabel}
       className={({ isActive }) => cn(
         'relative flex h-7 items-center gap-2 rounded-md px-2 text-fg-muted transition-colors duration-100 hover:bg-hover hover:text-fg',
         (isActive || (!!also && location.pathname.startsWith(also))) && searchMatches && 'bg-accent-soft font-medium text-accent-text',
@@ -377,10 +380,11 @@ function WorkspaceSwitcher() {
   const navigate = useNavigate();
   const user = useSession((s) => s.user);
   const memberships = useMemberships().data;
+  const startTour = useStartTour();
   const item = 'flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-base outline-none data-[highlighted]:bg-hover';
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-hover">
+      <DropdownMenu.Trigger data-tour="workspace" className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-hover">
         <WorkspaceLogo name={ws.workspace.name} logoUrl={ws.workspace.settings?.logoUrl} size={20} />
         <span className="flex-1 truncate font-semibold">{ws.workspace.name}</span>
         <ChevronDown size={14} className="text-fg-subtle" />
@@ -401,6 +405,7 @@ function WorkspaceSwitcher() {
           <DropdownMenu.Item onSelect={() => navigate('/profile')} className={item}>
             {user && <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={16} />}Your profile
           </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={startTour} className={item}><BookOpen size={14} />Take the tour</DropdownMenu.Item>
           {googleSignIn && <DropdownMenu.Item onSelect={() => void signOut()} className={item}><LogOut size={14} />Sign out</DropdownMenu.Item>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

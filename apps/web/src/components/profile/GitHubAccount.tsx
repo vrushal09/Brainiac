@@ -68,7 +68,7 @@ export function GitHubAccount() {
   };
 
   return (
-    <section aria-labelledby="git-integration" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-elevated px-4 py-3">
+    <section data-tour="github" aria-labelledby="git-integration" className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-elevated px-4 py-3">
       <h2 id="git-integration" className="mr-auto font-medium">GitHub</h2>
       {login ? (
         <>

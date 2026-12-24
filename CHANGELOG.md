@@ -9,6 +9,7 @@
 <br>
 
 ## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Unreleased: open source
+- Added a tour of the app for new users, starting with GitHub and AI setup. Replay it with **Take the tour** in the workspace menu.
 - Running from source no longer connects to the maintainer's cloud: the cloud is off until you choose your own.
 - Added a code of conduct, repository rules, and issue and pull request templates.
 - Releases are built from `main` only, with pinned GitHub Actions.

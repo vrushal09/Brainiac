@@ -4,12 +4,13 @@ import { Dialog as D } from 'radix-ui';
 import { useNavigate } from 'react-router';
 import { collection, limit, orderBy, query, where, getDocs } from '@yg/localdb/client';
 import MiniSearch from 'minisearch';
-import { FileText, Hexagon, Inbox, Keyboard, LayoutList, Moon, Plus, Settings, Sun, Users, Laptop } from 'lucide-react';
+import { BookOpen, FileText, Hexagon, Inbox, Keyboard, LayoutList, Moon, Plus, Settings, Sun, Users, Laptop } from 'lucide-react';
 import { parseIdentifier, type Issue } from '@yg/domain';
 import { useWorkspace } from '@/data/workspace';
 import { scopedIssueConstraints } from '@/data/issues';
 import { db } from '@/lib/local';
 import { useShortcut } from '@/hooks/useShortcuts';
+import { useStartTour } from '@/hooks/useStartTour';
 import { useSession } from '@/stores/session';
 import { useUi } from '@/stores/ui';
 import { StatusIcon } from '@/components/ui/icons';
@@ -22,6 +23,7 @@ import { StatusIcon } from '@/components/ui/icons';
 export function CommandPalette() {
   const ws = useWorkspace();
   const navigate = useNavigate();
+  const startTour = useStartTour();
   const { paletteOpen, setPalette, openCreate, setShortcuts } = useUi();
   const setTheme = useSession((s) => s.setTheme);
   const [q, setQ] = useState('');
@@ -107,6 +109,7 @@ export function CommandPalette() {
               <Command.Group heading="Actions" className={group}>
                 {ws.can('issues.create') && <Command.Item onSelect={() => run(() => openCreate())} className={item}><Plus size={15} />Create new issue<span className="kbd ml-auto">C</span></Command.Item>}
                 <Command.Item onSelect={() => run(() => setShortcuts(true))} className={item}><Keyboard size={15} />Keyboard shortcuts<span className="kbd ml-auto">?</span></Command.Item>
+                <Command.Item keywords={['help', 'guide', 'tutorial', 'getting started']} onSelect={() => run(startTour)} className={item}><BookOpen size={15} />Take the tour</Command.Item>
               </Command.Group>
               <Command.Group heading="Navigate" className={group}>
                 <Command.Item onSelect={() => go('/inbox')} className={item}><Inbox size={15} />Inbox</Command.Item>

@@ -11,6 +11,7 @@ import { Spinner } from '@/components/ui/misc';
 import { useWorkspace } from '@/data/workspace';
 import { ConnectPage } from '@/pages/Connect';
 import { Onboarding } from '@/pages/Onboarding';
+import { useTour } from '@/stores/tour';
 import { HomeShell } from '@/layout/HomeShell';
 import { WorkspaceRoute } from '@/pages/Workspace';
 import { ProjectLayout } from '@/layout/ProjectLayout';
@@ -19,6 +20,7 @@ import { InboxPage } from '@/pages/Inbox';
 import { IssuePanelContext } from '@/lib/issue-panel';
 
 // Less-frequent screens are code-split.
+const Tour = lazy(() => import('@/components/tour/Tour').then((m) => ({ default: m.Tour })));
 const ProjectsPage = lazy(() => import('@/pages/Projects').then((m) => ({ default: m.ProjectsPage })));
 const ProjectSettingsPage = lazy(() => import('@/pages/ProjectSettings').then((m) => ({ default: m.ProjectSettingsPage })));
 const ProjectPeoplePage = lazy(() => import('@/pages/ProjectPeople').then((m) => ({ default: m.ProjectPeoplePage })));
@@ -121,6 +123,7 @@ function Workbench() {
   const { user, authReady, setUser } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const tour = useTour((s) => s.place);
   useEffect(() => {
     loadSession().then(setUser, (e: unknown) => {
       const message = e instanceof Error ? e.message : 'Cannot reach the Brainiac server';
@@ -136,6 +139,7 @@ function Workbench() {
           <Suspense fallback={<Center />}>
             <AppRoutes />
           </Suspense>
+          {tour && <Suspense fallback={null}><Tour place={tour} /></Suspense>}
         </BrowserRouter>
       )}
     </>

@@ -32,6 +32,8 @@
 3. Install [Git](https://git-scm.com/), the [GitHub CLI](https://cli.github.com/) and at least one agent ([Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex) or Antigravity), then sign in to them.
 4. Create a project, connect its GitHub repository, write a task and move it to **In Progress**.
 
+The first workspace you make opens a [short tour](docs/TOUR.md) that shows where all of this is.
+
 <br>
 
 ## <img src=".github/readme/i-bot.svg" width="20" alt=""> No extra AI purchase

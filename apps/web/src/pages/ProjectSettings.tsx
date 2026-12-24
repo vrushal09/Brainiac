@@ -53,7 +53,7 @@ function Settings({ project }: { project: Team }) {
             {manage && <div className="flex justify-end"><Button type="submit" variant="primary" disabled={!name.trim() || unchanged}>Save</Button></div>}
           </form>
           {ws.can('agents.run') && (
-            <section className="space-y-3">
+            <section data-tour="project-code" className="space-y-3">
               <h2 className="font-semibold">Agent</h2>
               <CodeSource teamId={project.id} />
             </section>
