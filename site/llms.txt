@@ -1,6 +1,6 @@
 # Brainiac
 
-> Brainiac is a free, open source Windows app that runs Claude Code, Codex and Antigravity on your tasks. Each task gets its own branch and pull request.
+> Plan your work in Brainiac, a free, open source Windows app. Your own Claude Code, Codex or Antigravity does each task and opens a pull request.
 
 ## Questions and answers
 
@@ -36,6 +36,7 @@ A Windows PC, Git, the GitHub CLI and at least one coding agent: Claude Code, Co
 
 - [Home](https://vrushal09.github.io/Brainiac/): what Brainiac does, and the Windows download
 - [Docs](https://vrushal09.github.io/Brainiac/docs.html): install, connect GitHub and an AI agent, first task, workflows, automations, shortcuts
+- [Compare](https://vrushal09.github.io/Brainiac/compare.html): Brainiac next to Multica, Kandev, dev-3.0 and Vibe Kanban
 - [Latest release](https://github.com/vrushal09/Brainiac/releases/latest): Windows installer
 - [Source code](https://github.com/vrushal09/Brainiac): AGPL-3.0
 

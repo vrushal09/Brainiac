@@ -66,6 +66,9 @@ button, input { font: inherit; letter-spacing: inherit; }
 .pitch > p { margin-top: 10px; color: var(--soft); }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .pitch .rel { font-size: 12.500px; }
+.now { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.now > span { display: inline-flex; align-items: center; gap: 6px; }
+.now .i { width: 15px; height: 15px; }
 
 /* The app, drawn from Brainiac's own dark theme */
 .app { --b: #212329; --b2: #33363d; --f: #ededed; --f2: #adb1b8; --f3: #969aa2; --a2: #ff8fb0;
@@ -249,23 +252,12 @@ button, input { font: inherit; letter-spacing: inherit; }
 .ft { display: flex; align-items: center; justify-content: flex-end; gap: .7em; margin-top: 1.200em; color: var(--f2); }
 .ft > .i { margin-right: auto; }
 
-/* Questions: closed until pressed, so the page stays short. */
-.faq { border-top: 1px solid var(--line); padding-block: clamp(52px, 6.500vw, 88px); }
-.faq .wrap { display: grid; grid-template-columns: 2fr 3fr; gap: 40px; align-items: start; }
-.faq details { border-bottom: 1px solid var(--line); }
-.faq details:first-child { border-top: 1px solid var(--line); }
-.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding-block: 12px; list-style: none; cursor: pointer; }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: '+'; flex: none; color: var(--pink); font-size: 20px; line-height: 1; transition: transform .25s; }
-.faq [open] summary::after { transform: rotate(45deg); }
-.faq h3 { font-size: 14px; }
-.faq p { max-width: 62ch; padding-bottom: 18px; color: var(--mute); font-size: 13px; }
-
 /* Download */
 .get { color: #25040f; padding-block: clamp(52px, 6.500vw, 88px); }
 .get .note { color: var(--soft); max-width: 34em; margin-top: 16px; font-size: 12.500px; }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 40px; margin-top: 20px; }
-.facts dt { color: var(--soft); font-size: 12px; }
+.facts dt { display: flex; align-items: center; gap: 6px; color: var(--soft); font-size: 12px; }
+.facts .i { width: 15px; height: 15px; }
 .facts dd { font-size: 16px; letter-spacing: -.06em; }
 footer { padding-block: 26px; font-size: 12.500px; color: var(--mute); }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
@@ -309,6 +301,17 @@ footer a:hover { color: var(--ink); }
 .prose :is(th, td) { padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .prose th { color: var(--mute); font-weight: 500; }
 .prose td:first-child { white-space: nowrap; }
+
+/* Compare: names stay in view while the table scrolls sideways on a phone. */
+.compare { padding-block: 48px 96px; }
+.compare table { min-width: 860px; }
+.compare :is(th, td) { width: 17%; }
+.compare thead th { color: var(--ink); }
+.compare :is(thead th, tbody td):nth-child(2) { padding-left: 14px; background: var(--raise); color: var(--ink); }
+.compare :is(tr > :first-child) { position: sticky; left: 0; z-index: 1; background: var(--bg); white-space: normal; }
+.compare :is(thead th, tbody td):nth-child(3) { padding-left: 14px; }
+.compare .note { margin-top: 16px; font-size: 12.500px; }
+.compare .cta { margin-top: 40px; }
 .prose .shot { max-width: 620px; margin-top: 16px; }
 .prose .shot + p { margin-top: 18px; }
 .prose .walk { max-width: 1240px; padding: 0; list-style: none; counter-reset: w; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 32px 24px; }
@@ -354,7 +357,6 @@ footer a:hover { color: var(--ink); }
   .prose :is(p, ul, ol) { max-width: none; }
   .steps .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .steps .wrap > div { position: static; }
-  .faq .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 }
 /* Phones and small tablets: one column. */
 @media (max-width: 760px) {
