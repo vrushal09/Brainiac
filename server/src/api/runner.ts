@@ -1,6 +1,6 @@
 /**
- * Runner protocol for registered devices (`yg-runner`, packages/runner). Authenticated with a device
- * token (`ygd_…`), never a user token, and limited to the device's own runs:
+ * Runner protocol for registered devices (`brainiac-runner`, packages/runner). Authenticated with a device
+ * token (`brd_…`), never a user token, and limited to the device's own runs:
  *
  *   POST /api/v1/runner/heartbeat           → device config + runs to stop
  *   POST /api/v1/runner/claim               → the next queued run (or null)
@@ -11,7 +11,7 @@
  *   POST /api/v1/runner/runs/{runId}/input    → replies the agent hasn't seen
  */
 import type { Request, Response } from '../platform/https.js';
-import { idSchema } from '@yg/domain';
+import { idSchema } from '@brainiac/domain';
 import { answerPick } from '../services/auto-start.js';
 import { addMessages, takeInput } from '../services/run-chat.js';
 import { AppError, parse } from '../core/errors.js';

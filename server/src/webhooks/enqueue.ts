@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { Transaction, WriteBatch } from '@yg/localdb/admin';
-import { webhookBody, webhookMatches, type WebhookChange } from '@yg/domain';
+import type { Transaction, WriteBatch } from '@brainiac/localdb/admin';
+import { webhookBody, webhookMatches, type WebhookChange } from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { MAX_WORKSPACE_WEBHOOKS, webhookCollection, webhookDeliveries, type StoredWebhook, type WebhookDeliveryEvent } from './store.js';
 

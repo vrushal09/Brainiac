@@ -2,7 +2,7 @@
  * "Move a task to In progress and the agent takes it": which code a project uses, the branch the work is merged
  * into, and starting the run on the caller's own PC.
  */
-import { agentRepoInputSchema, projectRepo, repoSlug, statusTransitionPatch, type AgentKind, type AgentRepo, type Issue } from '@yg/domain';
+import { agentRepoInputSchema, projectRepo, repoSlug, statusTransitionPatch, type AgentKind, type AgentRepo, type Issue } from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { assertCanSeeTeam, authorize, type Actor } from '../core/authz.js';

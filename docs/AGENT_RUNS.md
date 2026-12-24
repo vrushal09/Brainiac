@@ -1,6 +1,6 @@
 <a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
 
-## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Agent runs: YG controls coding devices
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Agent runs: Brainiac controls coding devices
 
 <p>
   Brainiac documentation.
@@ -13,10 +13,10 @@ Brainiac is where the team writes a task, and where that task is sent to a codin
 ```
  Issue title + description ──Start agent / automation──▶ agentRuns/{id} (queued, prompt rendered)
                                                         │  device polls (outbound HTTPS only)
-                                    yg-runner on Mac mini ◀─┘ claim (10-min lease)
+                                    brainiac-runner on Mac mini ◀─┘ claim (10-min lease)
                                         │ adapter: paradev workspace │ command in a git worktree
                                         ▼
-                         agent works → yg-runner report (running, PR, preview, review/failed)
+                         agent works → brainiac-runner report (running, PR, preview, review/failed)
                                         ▼
                  issue → "In Review", comment + PR/preview links, inbox notification
 ```
@@ -41,9 +41,9 @@ Every run is told to finish the whole task, test it, and fix and retest until it
 
 | Thing | Where | What |
 |---|---|---|
-| Device | Settings → Device settings; `workspaces/{ws}/devices/{id}` | A machine running `yg-runner`. Name, adapter, runs at the same time (1–8), paused, allowed developers, repository mapping. Its status (online, agents found, Paradev projects, developer identities) comes from the runner's check-ins. |
-| Device token | shown once; hash in `deviceSecrets/{id}` (no client access) | `ygd_<workspace>.<device>.<secret>`. Lets the device take and update runs in this workspace only. Rotate or delete the device to revoke. |
-| Repository | Project settings → Agent; `agentRepos/{id}` | Where code goes: repo URL, default branch, branch prefix (`yg/`), team limits, instructions for the agent, setup/test commands, preview URL pattern, the status to move the issue to on review (default "In Review"). |
+| Device | Settings → Device settings; `workspaces/{ws}/devices/{id}` | A machine running `brainiac-runner`. Name, adapter, runs at the same time (1–8), paused, allowed developers, repository mapping. Its status (online, agents found, Paradev projects, developer identities) comes from the runner's check-ins. |
+| Device token | shown once; hash in `deviceSecrets/{id}` (no client access) | `brd_<workspace>.<device>.<secret>`. Lets the device take and update runs in this workspace only. Rotate or delete the device to revoke. |
+| Repository | Project settings → Agent; `agentRepos/{id}` | Where code goes: repo URL, default branch, branch prefix (`brainiac/`), team limits, instructions for the agent, setup/test commands, preview URL pattern, the status to move the issue to on review (default "In Review"). |
 | Run | `agentRuns/{id}` (+ `events`, `prompt/current`) | One attempt. Status: queued → starting → running → review, or failed / canceled. |
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Starting a run
@@ -54,7 +54,7 @@ Every run is told to finish the whole task, test it, and fix and retest until it
 
 One active run per issue. On dispatch the server picks devices that can take it, and stores them as the run's candidates. A device can take the run when it is not paused, has the repository mapped (a Paradev project for the Paradev adapter, or a checkout path for the command adapter), has the agent installed, allows the developer, and has an identity for the developer (or `allowAnyUser`). If the start or the automation names a device, only that device is a candidate. Online devices with free slots come first.
 
-The prompt is rendered on the server at dispatch, from the issue title and description, the repository instructions and its setup/test commands. It ends with the exact `yg-runner report` commands the agent runs when the PR is open. Anyone who can see the issue can read the prompt under the run's details.
+The prompt is rendered on the server at dispatch, from the issue title and description, the repository instructions and its setup/test commands. It ends with the exact `brainiac-runner report` commands the agent runs when the PR is open. Anyone who can see the issue can read the prompt under the run's details.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Assigned tasks (automatic start)
 
@@ -70,9 +70,9 @@ Each person sets how many of their own tasks work at the same time (Profile → 
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Raise PR and Merge
 
-Every run raises its pull request itself when the agent finishes (into the run's base branch). If GitHub refuses, the issue says why and shows **Raise PR** to try again: choose the branch to merge into, edit title and description. If that branch is not the one the agent started from, YG lists the extra commits that would come along and offers **Redo on this branch** (the agent rebases). **Merge** (squash, merge or rebase) is disabled with a reason while checks fail or run, on conflicts or when GitHub blocks it; **Fix with agent** sends the branch back.
+Every run raises its pull request itself when the agent finishes (into the run's base branch). If GitHub refuses, the issue says why and shows **Raise PR** to try again: choose the branch to merge into, edit title and description. If that branch is not the one the agent started from, Brainiac lists the extra commits that would come along and offers **Redo on this branch** (the agent rebases). **Merge** (squash, merge or rebase) is disabled with a reason while checks fail or run, on conflicts or when GitHub blocks it; **Fix with agent** sends the branch back.
 
-Permission `agents.merge`: the developer the run worked for, or an admin. YG merges with its GitHub App token, so use branch protection where a repository needs more than that. A repository must have been listed with **Add from GitHub** by someone who can push to it.
+Permission `agents.merge`: the developer the run worked for, or an admin. Brainiac merges with its GitHub App token, so use branch protection where a repository needs more than that. A repository must have been listed with **Add from GitHub** by someone who can push to it.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Automations page and chat
 
@@ -88,7 +88,7 @@ Chat needs the runner's built-in Claude Code or Antigravity command (model, effo
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Devices: installing the runner
 
-A member connects their own PC under Settings → Linked accounts → **Connect my PC** (it only runs their tasks); admins can connect shared devices. A command device needs no repository mapping: it clones into `~/.yg-runner/repos` with this PC's git sign-in. Work happens in a new worktree per branch, the agent is not allowed to push, and `yg-runner` pushes the branch when the agent finishes.
+A member connects their own PC under Settings → Linked accounts → **Connect my PC** (it only runs their tasks); admins can connect shared devices. A command device needs no repository mapping: it clones into `~/.brainiac-runner/repos` with this PC's git sign-in. Work happens in a new worktree per branch, the agent is not allowed to push, and `brainiac-runner` pushes the branch when the agent finishes.
 
 To run from a checkout of this repository instead:
 
@@ -96,39 +96,39 @@ On the device:
 
 ```bash
 npm install && npm run build -w packages/domain -w packages/runner
-node packages/runner/bin/yg-runner.js login --url http://localhost:47100 --token ygd_…
-node packages/runner/bin/yg-runner.js status          # one check-in; the device shows Online in Settings
-node packages/runner/bin/yg-runner.js install-service # macOS: launchd agent, keeps it running; prints the bootstrap command
+node packages/runner/bin/brainiac-runner.js login --url http://localhost:47100 --token brd_…
+node packages/runner/bin/brainiac-runner.js status          # one check-in; the device shows Online in Settings
+node packages/runner/bin/brainiac-runner.js install-service # macOS: launchd agent, keeps it running; prints the bootstrap command
 ```
 
-Config lives in `~/.yg-runner/config.json` (mode 0600; `YG_RUNNER_HOME` moves it). For example:
+Config lives in `~/.brainiac-runner/config.json` (mode 0600; `BRAINIAC_RUNNER_HOME` moves it). For example:
 
 ```json
 {
   "apiUrl": "http://localhost:47100",
-  "token": "ygd_…",
+  "token": "brd_…",
   "pollSeconds": 30,
   "allowAnyUser": false,
   "identities": {
     "dev@example.com": { "paradevApiKeyEnv": "PARADEV_KEY_DEV", "gitName": "Dev Name", "gitEmail": "dev@example.com" }
   },
   "command": ["claude", "-p", "--permission-mode", "acceptEdits", "--allowedTools", "Read,Edit,Write,Grep,Glob,Bash(npm:*),Bash(npx:*),Bash(git:*),Bash(node:*)", "--disallowedTools", "Bash(git push:*)"],
-  "worktreesDir": "~/yg-worktrees"
+  "worktreesDir": "~/brainiac-worktrees"
 }
 ```
 
-- `identities`: which YG members this machine can work for, keyed by their YG email. `paradevApiKeyEnv` names an environment variable holding that developer's Paradev API key (the key itself never goes in the file or to YG). `gitName`/`gitEmail` set the commit author for the command adapter.
+- `identities`: which Brainiac members this machine can work for, keyed by their Brainiac email. `paradevApiKeyEnv` names an environment variable holding that developer's Paradev API key (the key itself never goes in the file or to Brainiac). `gitName`/`gitEmail` set the commit author for the command adapter.
 - `allowAnyUser`: work for any allowed member using the machine's own Paradev and git login.
-- `command`, `worktreesDir`: command adapter only. Optional: by default YG runs Claude Code (`claude -p`, the command above) or Codex (`codex exec`) with the run's agent. The prompt goes to stdin unless the command contains `{prompt}` or `{promptFile}`. The command runs unattended, so allow the tools the agent needs to test and commit. Its output goes to `~/.yg-runner/runs/<run>/agent.log`. Don't put `{model}` after a flag unless a model is set, since an empty value is passed as is.
-- Placeholders: `{prompt}`, `{promptFile}`, `{worktree}`, `{branch}`, `{baseBranch}`, `{runId}`, `{model}`, `{effort}`. Arguments go to the program directly (no shell). The process also gets `YG_RUN_ID`, `YG_ISSUE`, `YG_BRANCH`, `YG_BASE_BRANCH` and `YG_PROMPT_FILE`.
+- `command`, `worktreesDir`: command adapter only. Optional: by default Brainiac runs Claude Code (`claude -p`, the command above) or Codex (`codex exec`) with the run's agent. The prompt goes to stdin unless the command contains `{prompt}` or `{promptFile}`. The command runs unattended, so allow the tools the agent needs to test and commit. Its output goes to `~/.brainiac-runner/runs/<run>/agent.log`. Don't put `{model}` after a flag unless a model is set, since an empty value is passed as is.
+- Placeholders: `{prompt}`, `{promptFile}`, `{worktree}`, `{branch}`, `{baseBranch}`, `{runId}`, `{model}`, `{effort}`. Arguments go to the program directly (no shell). The process also gets `BRAINIAC_RUN_ID`, `BRAINIAC_ISSUE`, `BRAINIAC_BRANCH`, `BRAINIAC_BASE_BRANCH` and `BRAINIAC_PROMPT_FILE`.
 
 The runner reports which agents (`claude`, `codex`, `agy`) are on the PATH and, with the Paradev CLI, the local Paradev projects. Settings then offers those projects in each repository's dropdown.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> AI accounts
 
-Profile → Integrations → AI integration → **Connect to Claude Code** / **Connect to Codex** (admins) chooses whose AI sign-in automations use, one per agent. YG never signs in to Claude or Codex itself and never receives their credentials: the runner asks the CLIs on its machine (`claude auth status`, `codex login status`) and reports who is signed in. The choice is stored as `selectedAccounts` on that device. Automatic start uses the person's own PC.
+Profile → Integrations → AI integration → **Connect to Claude Code** / **Connect to Codex** (admins) chooses whose AI sign-in automations use, one per agent. Brainiac never signs in to Claude or Codex itself and never receives their credentials: the runner asks the CLIs on its machine (`claude auth status`, `codex login status`) and reports who is signed in. The choice is stored as `selectedAccounts` on that device. Automatic start uses the person's own PC.
 
-**Device settings is turned off in the UI** (owner, 2026-12-11), so devices and repository mappings can't be edited and the setup steps below that use that page don't apply for now. To connect, the popup shows one command to run on your PC: `yg-runner connect --agent claude|codex|antigravity --url … --token …`. It signs in with the CLI's own page if needed, links the PC and keeps running; the popup then shows the connected account.
+**Device settings is turned off in the UI** (owner, 2026-12-11), so devices and repository mappings can't be edited and the setup steps below that use that page don't apply for now. To connect, the popup shows one command to run on your PC: `brainiac-runner connect --agent claude|codex|antigravity --url … --token …`. It signs in with the CLI's own page if needed, links the PC and keeps running; the popup then shows the connected account.
 
 To offer more than one account from the same machine, sign in to another directory (`CLAUDE_CONFIG_DIR=~/.claude-work claude auth login`, or `CODEX_HOME`) and list it in the runner config:
 
@@ -144,14 +144,14 @@ Codex does not report an email, so its accounts are told apart by device and dir
 
 | Adapter | Starts work with | Finished when |
 |---|---|---|
-| `paradev` (default) | `paradev workspaces create --local --project <mapped project> --branch <branch> --skip-branch-prefix --base-branch <base> --agent <claude|codex> --prompt <prompt> --tag yg --json`, with the developer's `PARADEV_API_KEY` | The agent runs `yg-runner report --status review` (the prompt says how). The runner also finds the PR with `gh pr list --head <branch>` and reports it. |
-| `command` | `git fetch`, `git worktree add -B <branch>` from the mapped checkout, then the configured command in that worktree | The command exits: `yg-runner` commits what is left, pushes the branch and reports review; failed if the command failed or changed nothing. |
+| `paradev` (default) | `paradev workspaces create --local --project <mapped project> --branch <branch> --skip-branch-prefix --base-branch <base> --agent <claude|codex> --prompt <prompt> --tag brainiac --json`, with the developer's `PARADEV_API_KEY` | The agent runs `brainiac-runner report --status review` (the prompt says how). The runner also finds the PR with `gh pr list --head <branch>` and reports it. |
+| `command` | `git fetch`, `git worktree add -B <branch>` from the mapped checkout, then the configured command in that worktree | The command exits: `brainiac-runner` commits what is left, pushes the branch and reports review; failed if the command failed or changed nothing. |
 
 Devices can use different adapters, so each machine can have its own flow. A new adapter goes in `packages/runner/src/adapters/` and `DEVICE_ADAPTERS` in the domain package.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Runner protocol
 
-All calls are `POST /api/v1/runner/…` with `Authorization: Bearer ygd_…`. Requests with an `Origin` header are rejected (no browser use), and each device is rate-limited to 240 calls a minute.
+All calls are `POST /api/v1/runner/…` with `Authorization: Bearer brd_…`. Requests with an `Origin` header are rejected (no browser use), and each device is rate-limited to 240 calls a minute.
 
 | Endpoint | Does |
 |---|---|
@@ -163,7 +163,7 @@ A run left in `starting` past its lease is queued again by `agentRunsSweep` (eve
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> On review
 
-The run gets the PR and preview links. If the agent didn't report a preview, YG builds one from the repository's preview URL pattern (`{branch}`, `{branchSlug}`, `{pr}`, `{identifier}`, `{identifierLower}`; https only). The issue moves to the repository's review status (matched by name in the issue's team); for a GitHub repository only once its pull request can be merged (checks done, no conflicts, no branch protection or out-of-date branch in the way; a commit with no checks counts after 2 minutes). "YG Agent" comments with the summary and links. The person who started the run and the developer it worked for get an inbox notification. Failures comment and notify the same way.
+The run gets the PR and preview links. If the agent didn't report a preview, Brainiac builds one from the repository's preview URL pattern (`{branch}`, `{branchSlug}`, `{pr}`, `{identifier}`, `{identifierLower}`; https only). The issue moves to the repository's review status (matched by name in the issue's team); for a GitHub repository only once its pull request can be merged (checks done, no conflicts, no branch protection or out-of-date branch in the way; a commit with no checks counts after 2 minutes). "Brainiac Agent" comments with the summary and links. The person who started the run and the developer it worked for get an inbox notification. Failures comment and notify the same way.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Security
 

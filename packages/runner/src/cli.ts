@@ -1,28 +1,29 @@
+import './legacy-env.js';
 import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { AGENT_BIN, AGENT_KINDS, AGENT_LABEL, type AgentKind } from '@yg/domain';
+import { AGENT_BIN, AGENT_KINDS, AGENT_LABEL, type AgentKind } from '@brainiac/domain';
 import { findAccounts, LOGIN_ARGS } from './accounts.js';
 import { createApi, RunnerApiError } from './api.js';
 import { CONFIG_DIR, CONFIG_FILE, loadConfig, saveConfig, validateApiUrl, validateToken, type RunnerConfig } from './config.js';
 import { exec, spawnLogged } from './exec.js';
 import { errorText, Runner, RUNNER_VERSION, STATE_FILE } from './runner.js';
 
-const HELP = `yg-runner ${RUNNER_VERSION} — connects this machine to Brainiac and runs agent work.
+const HELP = `brainiac-runner ${RUNNER_VERSION} — connects this machine to Brainiac and runs agent work.
 
 Usage
-  yg-runner connect --url <Brainiac URL> --token <token> [--agent claude|codex|antigravity]
+  brainiac-runner connect --url <Brainiac URL> --token <token> [--agent claude|codex|antigravity]
                                                            Sign in if needed, connect and keep running
-  yg-runner login --url <Brainiac URL> --token <device token>   Save the device token (Settings → Device settings)
-  yg-runner start [--once]                                 Check in and work on runs until stopped
-  yg-runner status                                         One check-in: what Brainiac sees for this device
-  yg-runner report --run <id> [options]                    Report progress (used by the agent)
+  brainiac-runner login --url <Brainiac URL> --token <device token>   Save the device token (Settings → Device settings)
+  brainiac-runner start [--once]                                 Check in and work on runs until stopped
+  brainiac-runner status                                         One check-in: what Brainiac sees for this device
+  brainiac-runner report --run <id> [options]                    Report progress (used by the agent)
       --status running|review|failed  --message <text>  --pr <url>  --preview <url>
       --summary <text>  --error <text>
-  yg-runner install-service                                Run in the background at login (macOS launchd)
+  brainiac-runner install-service                                Run in the background at login (macOS launchd)
 
 Config: ${CONFIG_FILE} (identities, allowAnyUser, command, pollSeconds). See docs/AGENT_RUNS.md.`;
 
@@ -42,7 +43,7 @@ async function main(argv: string[]) {
       console.log(RUNNER_VERSION);
       return;
     default:
-      throw new Error(`Unknown command "${command}". Run yg-runner --help.`);
+      throw new Error(`Unknown command "${command}". Run brainiac-runner --help.`);
   }
 }
 
@@ -65,8 +66,8 @@ async function connect(args: string[]) {
 
 async function login(args: string[]) {
   const { values } = parseArgs({ args, options: { url: { type: 'string' }, token: { type: 'string' } }, strict: true });
-  const apiUrl = validateApiUrl(values.url ?? process.env.YG_URL ?? '');
-  const token = validateToken(values.token ?? process.env.YG_DEVICE_TOKEN ?? '');
+  const apiUrl = validateApiUrl(values.url ?? process.env.BRAINIAC_URL ?? '');
+  const token = validateToken(values.token ?? process.env.BRAINIAC_DEVICE_TOKEN ?? '');
   let existing: Partial<RunnerConfig> = {};
   try { existing = await loadConfig(); } catch { /* new */ }
   const config: RunnerConfig = { identities: {}, allowAnyUser: false, pollSeconds: 30, ...existing, apiUrl, token };
@@ -86,9 +87,9 @@ async function start(args: string[]) {
   const config = await loadConfig();
   const runner = makeRunner(config);
   await runner.loadState();
-  console.log(`[yg-runner] ${RUNNER_VERSION} polling ${config.apiUrl} every ${config.pollSeconds}s`);
+  console.log(`[brainiac-runner] ${RUNNER_VERSION} polling ${config.apiUrl} every ${config.pollSeconds}s`);
   let stopping = false;
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { stopping = true; console.log('[yg-runner] stopping after this cycle'); });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { stopping = true; console.log('[brainiac-runner] stopping after this cycle'); });
   let failures = 0;
   while (!stopping) {
     try {
@@ -96,8 +97,8 @@ async function start(args: string[]) {
       failures = 0;
     } catch (e) {
       failures++;
-      if (e instanceof RunnerApiError && e.status === 401) throw new Error('The device token was revoked or rotated. Run yg-runner login again.', { cause: e });
-      console.error(`[yg-runner] check-in failed (${failures}): ${errorText(e)}`);
+      if (e instanceof RunnerApiError && e.status === 401) throw new Error('The device token was revoked or rotated. Run brainiac-runner login again.', { cause: e });
+      console.error(`[brainiac-runner] check-in failed (${failures}): ${errorText(e)}`);
     }
     if (values.once) break;
     const seconds = runner.chatting && !failures ? Math.min(config.pollSeconds, 5) : config.pollSeconds;
@@ -124,7 +125,7 @@ async function report(args: string[]) {
   });
   if (!values.run) throw new Error('--run is required');
   // Under the command adapter the runner finishes the run itself, once the branch is pushed.
-  if (process.env.YG_MANAGED && values.status === 'review') {
+  if (process.env.BRAINIAC_MANAGED && values.status === 'review') {
     console.log('Noted. The runner marks the run ready after it pushes the branch.');
     return;
   }
@@ -141,12 +142,12 @@ async function report(args: string[]) {
 }
 
 async function installService() {
-  const bin = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/yg-runner.js');
+  const bin = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/brainiac-runner.js');
   if (process.platform !== 'darwin') {
     console.log(`Create a service that runs: ${process.execPath} ${bin} start\n(e.g. a systemd user unit with Restart=always and PATH including git, gh and paradev).`);
     return;
   }
-  const plist = join(homedir(), 'Library', 'LaunchAgents', 'com.yg.runner.plist');
+  const plist = join(homedir(), 'Library', 'LaunchAgents', 'com.brainiac.runner.plist');
   const log = join(CONFIG_DIR, 'runner.log');
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   await mkdir(dirname(plist), { recursive: true });
@@ -154,7 +155,7 @@ async function installService() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.yg.runner</string>
+  <key>Label</key><string>com.brainiac.runner</string>
   <key>ProgramArguments</key>
   <array><string>${esc(process.execPath)}</string><string>${esc(bin)}</string><string>start</string></array>
   <key>EnvironmentVariables</key>
@@ -170,6 +171,6 @@ async function installService() {
 }
 
 main(process.argv.slice(2)).catch((e: unknown) => {
-  console.error(`yg-runner: ${errorText(e)}`);
+  console.error(`brainiac-runner: ${errorText(e)}`);
   process.exitCode = 1;
 });

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { doc, updateDoc } from '@yg/localdb/client';
+import { doc, updateDoc } from '@brainiac/localdb/client';
 import { Check, Columns3, LayoutDashboard, List, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { statusTransitionPatch, type DashboardIssue, type DashboardWorkspace, type StatusCategory, STATUS_CATEGORY_COLOR, STATUS_CATEGORY_LABEL } from '@yg/domain';
+import { statusTransitionPatch, type DashboardIssue, type DashboardWorkspace, type StatusCategory, STATUS_CATEGORY_COLOR, STATUS_CATEGORY_LABEL } from '@brainiac/domain';
 import { api, errorMessage } from '@/lib/api';
 import { auth, db } from '@/lib/local';
 import { cn, formatDate } from '@/lib/utils';
@@ -27,7 +27,7 @@ const PROJECT_COLUMNS: { state: DashboardProject['state']; label: string }[] = [
   { state: 'completed', label: 'Completed' },
   { state: 'canceled', label: 'Canceled' },
 ];
-const LAYOUT_KEY = 'yg.everything.layout';
+const LAYOUT_KEY = 'brainiac.everything.layout';
 const rowKey = (r: Row) => `${r.ws.id}/${r.id}`;
 
 /** Where an issue sits: ones filed before Triage was removed count as backlog. */
@@ -116,7 +116,7 @@ export function EverythingPage() {
         <div className="mb-5 flex flex-wrap items-center gap-1.5">
           <button className={chip(!wsFilter)} onClick={() => setWsFilter(null)}>All ({data.length})</button>
           {data.map((w) => <button key={w.id} className={chip(wsFilter === w.id)} onClick={() => setWsFilter(w.id)}>{w.name}{w.kind === 'personal' && ' · personal'}</button>)}
-          {tab === 'issues' && <label className="ml-auto flex items-center gap-2 text-sm text-fg-muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="accent-[var(--yg-accent)]" />Show done</label>}
+          {tab === 'issues' && <label className="ml-auto flex items-center gap-2 text-sm text-fg-muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} className="accent-[var(--brainiac-accent)]" />Show done</label>}
         </div>
         {data.filter((w) => w.error).map((w) => <p key={w.id} className="mb-2 text-sm text-danger">{w.name}: {w.error}</p>)}
 

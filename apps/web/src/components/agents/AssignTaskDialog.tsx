@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { type Issue } from '@yg/domain';
-import { doc } from '@yg/localdb/client';
+import { type Issue } from '@brainiac/domain';
+import { doc } from '@brainiac/localdb/client';
 import { addComment, updateIssue } from '@/data/issues';
 import { useLiveDoc } from '@/hooks/useLive';
 import { useWorkspace } from '@/data/workspace';

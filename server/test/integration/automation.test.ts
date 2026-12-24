@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CHECKS_SETTLE_MS, type AgentRun, type ClaimedRun } from '@yg/domain';
+import { CHECKS_SETTLE_MS, type AgentRun, type ClaimedRun } from '@brainiac/domain';
 import type { Request, Response } from '../../src/platform/https.js';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';

@@ -30,9 +30,9 @@ describe('oauth helpers', () => {
     expect(redirectUriMatches(reg, 'http://localhost:53111/callback')).toBe(false);
   });
   it('canonicalizes resource indicators', () => {
-    expect(canonicalResource('HTTPS://YG.Example.com/mcp/')).toBe('https://yg.example.com/mcp');
-    expect(canonicalResource('https://yg.example.com/mcp#x')).toBeNull();
-    expect(canonicalResource('yg.example.com/mcp')).toBeNull();
+    expect(canonicalResource('HTTPS://Brainiac.Example.com/mcp/')).toBe('https://brainiac.example.com/mcp');
+    expect(canonicalResource('https://brainiac.example.com/mcp#x')).toBeNull();
+    expect(canonicalResource('brainiac.example.com/mcp')).toBeNull();
   });
   it('checks client metadata documents', () => {
     const id = 'https://app.example.com/client.json';

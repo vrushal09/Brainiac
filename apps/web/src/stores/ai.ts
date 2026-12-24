@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AgentEffort, DesktopMessage, DesktopPermission } from '@yg/domain';
+import type { AgentEffort, DesktopMessage, DesktopPermission } from '@brainiac/domain';
 import { errorMessage } from '@/lib/api';
 import { desktop } from '@/lib/desktop';
 

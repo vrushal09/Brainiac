@@ -99,7 +99,7 @@ export function Timeline({
   );
 
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
-  const colorOf = (task: TimelineTask) => projectById.get(task.projectId)?.color ?? 'var(--yg-accent)';
+  const colorOf = (task: TimelineTask) => projectById.get(task.projectId)?.color ?? 'var(--brainiac-accent)';
   const bounds = useMemo(() => periodBounds(anchor, scale), [anchor, scale]);
   const buckets = useMemo(() => bucketTasksByDate(visibleTasks, bounds.from, bounds.to), [visibleTasks, bounds.from, bounds.to]);
 
@@ -561,7 +561,7 @@ function MonthView({
                       className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-semibold"
                       style={{
                         background: `color-mix(in srgb, ${m.project.color} 22%, transparent)`,
-                        color: 'var(--yg-fg)',
+                        color: 'var(--brainiac-fg)',
                       }}
                     >
                       <Flag size={9} />

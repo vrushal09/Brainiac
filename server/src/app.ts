@@ -8,8 +8,8 @@ import express, { type NextFunction } from 'express';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { DbError, getDatabase, type DocumentData } from '@yg/localdb/admin';
-import type { Write } from '@yg/localdb/engine';
+import { DbError, getDatabase, type DocumentData } from '@brainiac/localdb/admin';
+import type { Write } from '@brainiac/localdb/engine';
 import { allowedOrigins } from './api/auth.js';
 import { cloudConfig } from './cloud/config.js';
 import { browserSignIn } from './cloud/browser-signin.js';
@@ -21,7 +21,7 @@ import { auth, owner, ownerToken } from './platform/auth.js';
 import { startSchedules, startTriggers, sweepExpired } from './platform/events.js';
 import { HttpsError, type Callable, type Request, type Response } from './platform/https.js';
 import { BUCKET, bucket, syncFiles } from './platform/storage.js';
-import { decode as decodeValue, encode as encodeValue, type QuerySpec } from '@yg/localdb/values';
+import { decode as decodeValue, encode as encodeValue, type QuerySpec } from '@brainiac/localdb/values';
 
 export { cloudConfig, cloudFromEnv, needsChoice } from './cloud/config.js';
 
@@ -37,7 +37,7 @@ export interface ServerOptions {
 
 export { workflowsBusy } from './services/workflows.js';
 
-export interface YgServer { origin: string; close(): void }
+export interface BrainiacServer { origin: string; close(): void }
 
 const MAX_UPLOAD = 100 * 1024 * 1024;
 const SECURITY_HEADERS = {
@@ -52,8 +52,8 @@ const SECURITY_HEADERS = {
 /** Records only the server itself may touch, whatever the page asks for. */
 const internal = (path: string) => path.startsWith('_');
 
-export async function startServer(options: ServerOptions = {}): Promise<YgServer> {
-  const port = options.port ?? (Number(process.env.YG_PORT) || 47100);
+export async function startServer(options: ServerOptions = {}): Promise<BrainiacServer> {
+  const port = options.port ?? (Number(process.env.BRAINIAC_PORT) || 47100);
   setCodeFolderLookup(options.codeFolder ?? null);
   const { firebase } = cloudConfig();
   const db = getDatabase();

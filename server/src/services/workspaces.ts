@@ -1,4 +1,4 @@
-import type { DocumentReference, DocumentSnapshot, Timestamp } from '@yg/localdb/admin';
+import type { DocumentReference, DocumentSnapshot, Timestamp } from '@brainiac/localdb/admin';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { PROJECT_ACCESS, type ProjectAccess, canAssignRole,
   createInviteInput,
@@ -14,9 +14,9 @@ import { PROJECT_ACCESS, type ProjectAccess, canAssignRole,
   TOKEN_SCOPES,
   type Role,
   type TokenScope,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import type { UserRecord } from '../platform/auth.js';
-import { FieldPath, FieldValue, type Transaction, type WriteBatch } from '@yg/localdb/admin';
+import { FieldPath, FieldValue, type Transaction, type WriteBatch } from '@brainiac/localdb/admin';
 import { z } from 'zod';
 import { auth, db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
@@ -483,7 +483,7 @@ export async function setTeamMember(actor: Actor, raw: unknown) {
 }
 
 // ---------------------------------------------------------------- API tokens
-export const TOKEN_PREFIX = 'ygp_';
+export const TOKEN_PREFIX = 'brp_';
 
 export const createTokenInput = z.object({
   workspaceId: idSchema,
@@ -500,7 +500,7 @@ export async function createApiToken(actor: Actor, raw: unknown) {
   const tokens = db.collection(`workspaces/${input.workspaceId}/apiTokens`);
   const ref = tokens.doc();
   const lock = db.doc(`workspaces/${input.workspaceId}/_server/tokenIssuance/users/${actor.uid}`);
-  // Token format: ygp_<workspaceId>.<tokenId>.<secret>
+  // Token format: brp_<workspaceId>.<tokenId>.<secret>
   const secret = randomBytes(32).toString('base64url');
   const token = `${TOKEN_PREFIX}${input.workspaceId}.${ref.id}.${secret}`;
   await db.runTransaction(async (tx) => {
@@ -546,7 +546,7 @@ export async function revokeApiToken(actor: Actor, raw: unknown) {
   return { ok: true };
 }
 
-/** Former members keep no inbox copies of workspace data (titles of issues they can no longer see — YG-03). */
+/** Former members keep no inbox copies of workspace data (titles of issues they can no longer see — BR-03). */
 async function purgeNotificationsFor(workspaceId: string, uid: string) {
   for (let round = 0; round < 20; round++) {
     const snap = await db.collection(`users/${uid}/notifications`).where('workspaceId', '==', workspaceId).limit(400).get();
@@ -565,7 +565,7 @@ async function revokeTokensFor(tx: Transaction, workspaceId: string, uid: string
 
 /** Verifies a bearer token → Actor. Constant-time hash comparison. */
 export async function verifyApiToken(bearer: string, via: 'api' | 'mcp', recordUsage = true): Promise<Actor> {
-  const m = /^ygp_([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{20,100})$/.exec(bearer);
+  const m = /^(?:brp|ygp)_([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{20,100})$/.exec(bearer);
   if (!m) throw new AppError('unauthenticated', 'Invalid token');
   const [, workspaceId, tokenId, secret] = m as unknown as [string, string, string, string];
   const snap = await db.doc(`workspaces/${workspaceId}/apiTokens/${tokenId}`).get();

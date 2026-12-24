@@ -1,6 +1,7 @@
+import './legacy-env.js';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dataDir } from '@yg/localdb/admin';
+import { dataDir } from '@brainiac/localdb/admin';
 import { startServer } from './app.js';
 
 // --dev: the Vite dev server serves the page and forwards to this process.

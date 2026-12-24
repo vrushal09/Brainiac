@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Engine } from '@yg/localdb/engine';
+import type { Engine } from '@brainiac/localdb/engine';
 import type { Rest } from '../../src/cloud/rest.js';
 import { createTeamSync } from '../../src/cloud/team-sync.js';
 

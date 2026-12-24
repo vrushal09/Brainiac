@@ -3,8 +3,8 @@
  * MCP tools, automations and integrations. The web client writes simple issue updates
  * directly to the database and uses the same domain logic.
  */
-import type { Query } from '@yg/localdb/admin';
-import type { DocumentSnapshot, Transaction } from '@yg/localdb/admin';
+import type { Query } from '@brainiac/localdb/admin';
+import type { DocumentSnapshot, Transaction } from '@brainiac/localdb/admin';
 import {
   applyCustomValues,
   buildSearchTokens,
@@ -26,7 +26,7 @@ import {
   type Issue,
   type StatusCategory,
   type WorkflowStatus,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { z } from 'zod';
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, canSeeTeam, visibleTeamIds, type Actor, type WorkspaceContext } from '../core/authz.js';
@@ -155,7 +155,7 @@ export async function createIssue(actor: Actor, workspaceId: string, raw: unknow
   const ctx = await authorize(actor, workspaceId, 'issues.create');
   const input = parse(createIssueInput, raw);
   // Drafts need author-only reads that database list queries can't prove, so they are not
-  // offered on any transport until they move to an author-scoped collection (YG-04).
+  // offered on any transport until they move to an author-scoped collection.
   if (input.draft) throw new AppError('invalid-argument', 'Draft issues are not supported yet');
   const [customFields] = await Promise.all([
     resolveCustomFields(workspaceId, input.teamId, {}, input.customFields),

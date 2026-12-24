@@ -1,5 +1,5 @@
-import { type Issue } from '@yg/domain';
-import { routes, YgError, type Operation, type Result, type YgClient } from '@yg/mcp';
+import { type Issue } from '@brainiac/domain';
+import { routes, BrainiacError, type Operation, type Result, type BrainiacClient } from '@brainiac/mcp';
 import { audit } from '../core/audit.js';
 import { authorize, type Actor } from '../core/authz.js';
 import { AppError } from '../core/errors.js';
@@ -30,11 +30,11 @@ async function issueMutation(actor: Actor, workspaceId: string, action: string, 
   return data(issues.serializeIssue(issue));
 }
 
-export function serviceClient(actor: Actor): YgClient {
+export function serviceClient(actor: Actor): BrainiacClient {
   return withOpaqueCursors(actor, positionalClient(actor));
 }
 
-function positionalClient(actor: Actor): YgClient {
+function positionalClient(actor: Actor): BrainiacClient {
   return {
     listWorkspaces: async () => data(await teams.listWorkspaces(actor)),
     listTeams: async ({ workspaceId }) => data(await teams.listTeams(actor, workspaceId)),
@@ -110,19 +110,19 @@ function positionalClient(actor: Actor): YgClient {
   };
 }
 
-export function mcpClient(actor: Actor): YgClient {
+export function mcpClient(actor: Actor): BrainiacClient {
   const client = serviceClient(actor);
   return new Proxy(client, {
-    get<K extends Operation>(target: YgClient, operation: K) {
+    get<K extends Operation>(target: BrainiacClient, operation: K) {
       const execute = target[operation];
       return async (...args: Parameters<typeof execute>) => {
         try {
           await requireApproval(actor, operation, args[0] as Record<string, unknown> | undefined);
           return await (execute as (...input: typeof args) => Promise<Result>)(...args);
         } catch (error) {
-          if (error instanceof AppError) throw new YgError(error.code, error.message);
+          if (error instanceof AppError) throw new BrainiacError(error.code, error.message);
           console.error('MCP operation failed', operation, error instanceof Error ? error.name : 'UnknownError');
-          throw new YgError('internal', 'Internal error');
+          throw new BrainiacError('internal', 'Internal error');
         }
       };
     },

@@ -17,7 +17,7 @@ import {
   type GithubIssueRef,
   type Issue,
   type WorkflowStatus,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { isWorkspacePaused } from '../core/authz.js';
 import { OWNER_UID } from '../platform/auth.js';

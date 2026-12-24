@@ -1,4 +1,4 @@
-import type { AgentKind, ClaimedRun, DeviceAdapter } from '@yg/domain';
+import type { AgentKind, ClaimedRun, DeviceAdapter } from '@brainiac/domain';
 import type { Identity, RunnerConfig } from '../config.js';
 import type { Exec, SpawnDetached } from '../exec.js';
 

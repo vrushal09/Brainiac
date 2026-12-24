@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { FieldValue, type Transaction } from '@yg/localdb/admin';
-import type { WebhookCreate, WebhookUpdate } from '@yg/domain';
+import { FieldValue, type Transaction } from '@brainiac/localdb/admin';
+import type { WebhookCreate, WebhookUpdate } from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { authorize, type Actor } from '../core/authz.js';
 import { AppError } from '../core/errors.js';

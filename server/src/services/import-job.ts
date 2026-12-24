@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { db, now } from '../core/admin.js';
 import { AppError } from '../core/errors.js';
 import type { Actor } from '../core/authz.js';
-import type { DocumentReference, DocumentSnapshot, Transaction } from '@yg/localdb/admin';
+import type { DocumentReference, DocumentSnapshot, Transaction } from '@brainiac/localdb/admin';
 
 export const MAX_IMPORT_BYTES = 16_000_000;
 export const CHUNK_BYTES = 4_000_000;

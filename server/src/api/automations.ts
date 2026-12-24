@@ -1,4 +1,4 @@
-import { automationActionSchema, automationCreateSchema, automationSchema, automationTestSchema, automationUpdateSchema, idSchema } from '@yg/domain';
+import { automationActionSchema, automationCreateSchema, automationSchema, automationTestSchema, automationUpdateSchema, idSchema } from '@brainiac/domain';
 import { z } from 'zod';
 import { now } from '../core/admin.js';
 import type { Actor } from '../core/authz.js';

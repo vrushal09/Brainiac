@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronsUpDown, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from 'react-router';
-import { AGENT_KINDS, AGENT_LABEL, projectRepo, type AgentKind, type AgentRepo, type GithubIssueStatusMap } from '@yg/domain';
+import { AGENT_KINDS, AGENT_LABEL, projectRepo, type AgentKind, type AgentRepo, type GithubIssueStatusMap } from '@brainiac/domain';
 import { agentCall, useAgentRepos } from '@/data/agents';
 import { useWorkspace } from '@/data/workspace';
 import { api, errorMessage } from '@/lib/api';
@@ -147,7 +147,7 @@ export function CodeSource({ teamId }: { teamId: string }) {
                 <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fg-muted">
                   <input
                     type="checkbox"
-                    className="accent-[var(--yg-accent)]"
+                    className="accent-[var(--brainiac-accent)]"
                     checked={syncEnabled}
                     disabled={busy}
                     onChange={(e) => void updateIssueSync({ enabled: e.target.checked })}

@@ -1,5 +1,5 @@
-import { collection, limit, query } from '@yg/localdb/client';
-import type { Role } from '@yg/domain';
+import { collection, limit, query } from '@brainiac/localdb/client';
+import type { Role } from '@brainiac/domain';
 import { useLiveQuery } from '@/hooks/useLive';
 import { db } from '@/lib/local';
 import { useSession } from '@/stores/session';

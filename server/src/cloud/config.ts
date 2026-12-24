@@ -6,8 +6,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
-import { modeFileSchema, type ModeFile } from '@yg/domain';
-import { dataDir } from '@yg/localdb/admin';
+import { modeFileSchema, type ModeFile } from '@brainiac/domain';
+import { dataDir } from '@brainiac/localdb/admin';
 
 export interface CloudConfig {
   firebase: {

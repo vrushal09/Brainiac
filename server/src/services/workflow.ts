@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   blockedStatus, idSchema, MAX_CUSTOM_FIELDS, statusActionSchema, statusKey, statusTransitionPatch, workspaceStatuses,
   type CustomFieldDef, type Issue, type StatusCategory, type WorkflowStatus,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { authorize, type Actor } from '../core/authz.js';

@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
-import { isPublicWebhookAddress, publicWebhookUrl } from '@yg/domain';
+import { isPublicWebhookAddress, publicWebhookUrl } from '@brainiac/domain';
 
 export interface Address { address: string; family: number }
 export type Resolver = (hostname: string) => Promise<Address[]>;
@@ -30,7 +30,7 @@ export async function fetchPublicJson(
     const req = httpsRequest(url, {
       method: 'GET', agent: false, family: pinned.family, signal,
       lookup: (_h, _o, callback) => callback(null, pinned.address, pinned.family),
-      headers: { Accept: 'application/json', 'User-Agent': 'YG-OAuth/1.0' },
+      headers: { Accept: 'application/json', 'User-Agent': 'Brainiac-OAuth/1.0' },
     }, (res) => {
       if (res.statusCode !== 200) { res.destroy(); reject(new Error(`http_${res.statusCode}`)); return; }
       let size = 0;

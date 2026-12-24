@@ -1,6 +1,6 @@
 import { Archive, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { PRIORITY_LABEL, type Issue } from '@yg/domain';
+import { PRIORITY_LABEL, type Issue } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { updateIssue, type IssuePatch } from '@/data/issues';
 import { errorMessage } from '@/lib/api';

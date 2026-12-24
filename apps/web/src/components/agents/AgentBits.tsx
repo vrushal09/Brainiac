@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ChevronDown, ChevronRight, ExternalLink, GitPullRequest, Globe, MonitorSmartphone } from 'lucide-react';
-import { AGENT_LABEL, AGENT_RUN_STATUS_LABEL, deviceOnline, type AgentRun, type AgentRunStatus, type Device } from '@yg/domain';
+import { AGENT_LABEL, AGENT_RUN_STATUS_LABEL, deviceOnline, type AgentRun, type AgentRunStatus, type Device } from '@brainiac/domain';
 import type { WorkspaceData } from '@/data/workspace';
 import { useRunEvents, useRunPrompt } from '@/data/agents';
 import { cn, timeAgo } from '@/lib/utils';

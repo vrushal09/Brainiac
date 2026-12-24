@@ -1,7 +1,7 @@
 import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { AGENT_RUN_STATUS_LABEL, AGENT_RUN_STATUSES, isActiveRunStatus, type AgentRun, type AgentRunStatus } from '@yg/domain';
+import { AGENT_RUN_STATUS_LABEL, AGENT_RUN_STATUSES, isActiveRunStatus, type AgentRun, type AgentRunStatus } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { Approvals } from '@/components/agents/Approvals';
 import { agentCall, useWorkspaceRuns } from '@/data/agents';

@@ -3,7 +3,7 @@
  * Every change runs as the message's author through the normal services, so it can do nothing the author
  * couldn't do by hand.
  */
-import { parseChatCommands, parseChatId, type ChatIssueUpdate, type Issue } from '@yg/domain';
+import { parseChatCommands, parseChatId, type ChatIssueUpdate, type Issue } from '@brainiac/domain';
 import { chatTarget } from './chats.js';
 import { db } from '../core/admin.js';
 import type { Actor } from '../core/authz.js';

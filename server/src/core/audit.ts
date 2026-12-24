@@ -1,4 +1,4 @@
-import type { Transaction } from '@yg/localdb/admin';
+import type { Transaction } from '@brainiac/localdb/admin';
 import { db, now } from './admin.js';
 import type { Actor } from './authz.js';
 

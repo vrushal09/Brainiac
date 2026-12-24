@@ -1,4 +1,4 @@
-import type { Webhook, WebhookEvent } from '@yg/domain';
+import type { Webhook, WebhookEvent } from '@brainiac/domain';
 import { db, collectionRef } from '../core/admin.js';
 
 export const MAX_WORKSPACE_WEBHOOKS = 25;

@@ -1,4 +1,4 @@
-/** The bridge the desktop app (apps/desktop) exposes to the web app as `window.ygDesktop`. Types only. */
+/** The bridge the desktop app (apps/desktop) exposes to the web app as `window.brainiacDesktop`. Types only. */
 import type { SetupBridge } from './setup.js';
 import type { AgentEffort, AgentKind } from './agents.js';
 
@@ -45,14 +45,14 @@ export interface DesktopProvider { agent: AgentKind; installed: boolean; connect
 export interface DesktopProviders { selected: AgentKind | null; priority: AgentKind[]; list: DesktopProvider[] }
 
 /** Tokens spent in a time window. `percent`/`resetsAt` come from the provider's own quota, when it reports one. */
-export interface DesktopUsageWindow { tokens: number; vbotTokens: number; percent: number | null; resetsAt: number | null }
+export interface DesktopUsageWindow { tokens: number; brainiacTokens: number; percent: number | null; resetsAt: number | null }
 export interface DesktopAgentUsage {
   agent: AgentKind;
-  /** The last 5 hours and the last 7 days. `vbotTokens` is the part spent by tasks Brainiac started. */
+  /** The last 5 hours and the last 7 days. `brainiacTokens` is the part spent by tasks Brainiac started. */
   fiveHour: DesktopUsageWindow;
   week: DesktopUsageWindow;
   sessions: number;
-  vbotSessions: number;
+  brainiacSessions: number;
   topModels: { model: string; tokens: number }[];
 }
 export interface DesktopUsage { at: number; list: DesktopAgentUsage[] }

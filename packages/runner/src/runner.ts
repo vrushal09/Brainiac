@@ -2,14 +2,14 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AGENT_BIN, AGENT_KINDS, AGENT_LABEL, normalizeAgentPriority, parsePreview, pickAgentByPriority, PREVIEW_REQUEST, DONE_LINE, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@yg/domain';
+import { AGENT_BIN, AGENT_KINDS, AGENT_LABEL, normalizeAgentPriority, parsePreview, pickAgentByPriority, PREVIEW_REQUEST, DONE_LINE, FAILED_PREFIX, QUESTION_PREFIX, type AgentKind, type ClaimedRun, type DeviceAccount, type DeviceAdapter, type LocalProject, type RunnerHeartbeat } from '@brainiac/domain';
 import { findAccounts } from './accounts.js';
 import { ANTIGRAVITY_ASK_ARGS, antigravityInput } from './antigravity.js';
 import type { HeartbeatResult, RunnerApi } from './api.js';
 import { commandAdapter, NoChange, publishBranch, removeWorktree, restoreWorktree, resumeAgent, startOtherAgent, newDocuments, withMedia } from './adapters/command.js';
 import { paradevAdapter } from './adapters/paradev.js';
 import type { Adapter, TrackedRun } from './adapters/types.js';
-import { STATE_FILE, writePrivateJson, type RunnerConfig } from './config.js';
+import { STATE_FILE, writePrivateJson, type RunnerConfig , runnerFolder } from './config.js';
 import { startPreview, type Preview } from './preview.js';
 import { which, type Exec, type SpawnDetached } from './exec.js';
 import { detectLimit, parseStream } from './stream.js';
@@ -64,7 +64,7 @@ export class Runner {
 
   constructor(private readonly deps: RunnerDeps) {
     this.adapters = { paradev: paradevAdapter, command: commandAdapter, ...deps.adapters };
-    this.log = deps.log ?? ((m) => console.log(`[yg-runner] ${new Date().toISOString()} ${m}`));
+    this.log = deps.log ?? ((m) => console.log(`[brainiac-runner] ${new Date().toISOString()} ${m}`));
     this.env = deps.env ?? process.env;
     this.now = deps.now ?? Date.now;
   }
@@ -184,7 +184,7 @@ export class Runner {
 
   /** Asks the agent which repository a task belongs to. It runs in an empty folder with no tools. */
   private async answerPick(pick: { issueId: string; agent: AgentKind; prompt: string }) {
-    const cwd = join(tmpdir(), 'yg-runner-pick');
+    const cwd = join(tmpdir(), 'brainiac-runner-pick');
     await mkdir(cwd, { recursive: true });
     const agy = pick.agent === 'antigravity';
     const args = agy ? ANTIGRAVITY_ASK_ARGS : pick.agent === 'codex' ? ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '-'] : ['-p', '--disallowedTools', 'Bash,Read,Edit,Write,Grep,Glob,WebFetch,WebSearch'];
@@ -264,7 +264,7 @@ export class Runner {
       // One preview at a time on a PC.
       this.stopPreview();
       const { preview, ready } = await startPreview(run.runId, spec, {
-        worktree: run.worktree, runDir: join(this.deps.homeDir, '.yg-runner', 'runs', run.runId), spawn: this.deps.spawn, env: this.env,
+        worktree: run.worktree, runDir: join(runnerFolder(this.deps.homeDir), 'runs', run.runId), spawn: this.deps.spawn, env: this.env,
       });
       this.preview = preview;
       await say(`Starting ${spec.command.join(' ')}…`);
@@ -315,7 +315,7 @@ export class Runner {
     this.launching = run.id;
     const beat = setInterval(() => void this.keepClaim().catch((e: unknown) => this.log(`check-in: ${errorText(e)}`)), 60_000);
     try {
-      if (!identity && !this.deps.config.allowAnyUser && !run.own) throw new Error(`This device has no identity for ${email || 'this developer'} (identities in ~/.yg-runner/config.json)`);
+      if (!identity && !this.deps.config.allowAnyUser && !run.own) throw new Error(`This device has no identity for ${email || 'this developer'} (identities in ~/.brainiac-runner/config.json)`);
       const path = await this.deps.checkoutPath?.(claim.repo.repoUrl);
       const started = await this.adapters[adapterName].start(path ? { ...claim, mapping: { ...claim.mapping, path } } : claim, {
         exec: this.deps.exec, spawn: this.deps.spawn, config: this.deps.config, identity, homeDir: this.deps.homeDir, env: this.env,

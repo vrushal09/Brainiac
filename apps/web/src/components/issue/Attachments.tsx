@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { collection, limit, orderBy, query } from '@yg/localdb/client';
+import { collection, limit, orderBy, query } from '@brainiac/localdb/client';
 import { Download, FileText, Loader2, Paperclip, Trash2, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS, isRasterAttachment, type Attachment, type Issue } from '@yg/domain';
+import { MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS, isRasterAttachment, type Attachment, type Issue } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useLiveQuery } from '@/hooks/useLive';
 import { api, errorMessage } from '@/lib/api';
@@ -74,7 +74,7 @@ export function Attachments({ issue, canEdit }: { issue: Issue; canEdit: boolean
   return (
     <section
       aria-label="Attachments"
-      className={cn('mt-8 rounded-lg', dragging && 'outline-2 outline-dashed outline-[var(--yg-accent)]')}
+      className={cn('mt-8 rounded-lg', dragging && 'outline-2 outline-dashed outline-[var(--brainiac-accent)]')}
       onDragOver={(e) => { if (canUpload && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => { if (!canUpload) return; e.preventDefault(); setDragging(false); void upload([...e.dataTransfer.files]); }}

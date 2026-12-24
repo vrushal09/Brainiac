@@ -10,7 +10,7 @@ const ID = '11111111-2222-3333-4444-555555555555';
 let dir: string;
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'yg-desktop-'));
+  dir = await mkdtemp(join(tmpdir(), 'brainiac-desktop-'));
   await mkdir(join(dir, 'projects', 'p'), { recursive: true });
   const lines = [
     { type: 'user', cwd: 'D:\\work', message: { content: '<command-name>/clear</command-name>' } },

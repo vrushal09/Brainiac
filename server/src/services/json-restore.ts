@@ -1,4 +1,5 @@
-import type { DocumentData, DocumentReference, Transaction } from '@yg/localdb/admin';
+import { LEGACY } from '@brainiac/domain';
+import type { DocumentData, DocumentReference, Transaction } from '@brainiac/localdb/admin';
 import {
   BACKUP_COLLECTIONS,
   backupAttachment,
@@ -11,7 +12,7 @@ import {
   issueImportOrderPrefix,
   MAX_IMPORT_ROWS,
   slugSchema,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { z } from 'zod';
 import { db, now } from '../core/admin.js';
 import { authorize, type Actor } from '../core/authz.js';
@@ -35,7 +36,7 @@ export const jsonRestoreBody = z.strictObject({
   dryRun: z.boolean().default(false),
   newWorkspace: z.strictObject({ slug: slugSchema }).optional(),
   backup: z.object({
-    format: z.literal('yg-workspace'),
+    format: z.enum(['brainiac-workspace', LEGACY.workspaceExport]),
     version: z.literal(1),
     workspace: z.unknown(),
     collections: z.strictObject({

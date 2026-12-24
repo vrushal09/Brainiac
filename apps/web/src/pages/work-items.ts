@@ -1,4 +1,4 @@
-import { isActiveRunStatus, type AgentRun, type Issue } from '@yg/domain';
+import { isActiveRunStatus, type AgentRun, type Issue } from '@brainiac/domain';
 
 export type WorkTab = 'active' | 'blocked' | 'review' | 'done';
 export interface WorkItem { key: string; teamId: string; identifier: string; title: string; userIds: string[]; at: number; priority: number; labelIds: string[]; run?: AgentRun }

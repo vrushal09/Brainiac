@@ -1,5 +1,5 @@
-import { collection, limit, orderBy, query, where } from '@yg/localdb/client';
-import type { Notification } from '@yg/domain';
+import { collection, limit, orderBy, query, where } from '@brainiac/localdb/client';
+import type { Notification } from '@brainiac/domain';
 import { useLiveQuery } from '@/hooks/useLive';
 import { auth, db } from '@/lib/local';
 

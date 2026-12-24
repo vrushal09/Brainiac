@@ -1,5 +1,5 @@
 import { pipeline } from 'node:stream/promises';
-import { attachmentSchema, idSchema } from '@yg/domain';
+import { attachmentSchema, idSchema } from '@brainiac/domain';
 import type { Response } from '../platform/https.js';
 import { z } from 'zod';
 import type { Actor } from '../core/authz.js';

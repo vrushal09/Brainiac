@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Engine, FieldValue, LocalDatabase, Timestamp } from '../src/admin.js';
 
-const dir = mkdtempSync(join(tmpdir(), 'yg-db-'));
-const file = join(dir, 'yg.db');
+const dir = mkdtempSync(join(tmpdir(), 'brainiac-db-'));
+const file = join(dir, 'brainiac.db');
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('local database', () => {

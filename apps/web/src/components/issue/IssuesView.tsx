@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { BookmarkPlus, CalendarDays, Columns3, Filter, List, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { PRIORITY_LABEL, atLeast, matchesFilter, type Issue, type IssueFilter, type IssueOrder, type StatusCategory, type ViewDisplay } from '@yg/domain';
+import { PRIORITY_LABEL, atLeast, matchesFilter, type Issue, type IssueFilter, type IssueOrder, type StatusCategory, type ViewDisplay } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/api';
@@ -57,7 +57,7 @@ function usePrefs(key: string, savedView?: SavedView): [ViewPrefs, (p: Partial<V
       };
     }
     try {
-      const stored = JSON.parse(localStorage.getItem(`yg.view.${key}`) ?? '{}') as Partial<ViewPrefs> & { showClosed?: boolean };
+      const stored = JSON.parse(localStorage.getItem(`brainiac.view.${key}`) ?? '{}') as Partial<ViewPrefs> & { showClosed?: boolean };
       const next = { ...base, ...stored };
       return {
         ...next, layout: toLayout(next.layout), filter: savedView ? base.filter : next.filter,
@@ -69,7 +69,7 @@ function usePrefs(key: string, savedView?: SavedView): [ViewPrefs, (p: Partial<V
   });
   return [prefs, (patch) => setPrefs((current) => {
     const next = { ...current, ...patch };
-    localStorage.setItem(`yg.view.${key}`, JSON.stringify(savedView ? { ...next, filter: undefined } : next));
+    localStorage.setItem(`brainiac.view.${key}`, JSON.stringify(savedView ? { ...next, filter: undefined } : next));
     return next;
   })];
 }

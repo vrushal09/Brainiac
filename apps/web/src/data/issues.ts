@@ -9,7 +9,7 @@ import {
   updateDoc,
   where,
   type QueryConstraint,
-} from '@yg/localdb/client';
+} from '@brainiac/localdb/client';
 import {
   atLeast,
   buildSearchTokens,
@@ -22,7 +22,7 @@ import {
   type Member,
   type Team,
   type WorkflowStatus,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, auth } from '@/lib/local';
 import { desktop } from '@/lib/desktop';
 import { useStartTask } from '@/stores/start-task';
@@ -247,7 +247,7 @@ export async function addComment(ws: WorkspaceData, issue: Issue, body: string):
 }
 
 async function addDocWithId(ref: ReturnType<typeof doc>, data: Record<string, unknown>) {
-  const { setDoc } = await import('@yg/localdb/client');
+  const { setDoc } = await import('@brainiac/localdb/client');
   await setDoc(ref, data);
 }
 

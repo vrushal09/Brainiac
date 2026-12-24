@@ -24,3 +24,4 @@ export * from './workflows.js';
 export * from './transfer.js';
 export * from './setup.js';
 export * from './about.js';
+export * from './legacy.js';

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { canAccessChat, canAssignRole, ROLE_LABEL, teamChatId, type Member, type Role } from '@yg/domain';
+import { canAccessChat, canAssignRole, ROLE_LABEL, teamChatId, type Member, type Role } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { api, errorMessage } from '@/lib/api';
 import { Avatar } from '@/components/ui/Avatar';

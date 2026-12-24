@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Paperclip, Sparkles, TriangleAlert, UserRound, X } from 'lucide-react';
-import { MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS, PRIORITY_LABEL, buildImprovePrompt, buildLabelPrompt, parseImproved, parseLabelIds, projectRepo, type Priority } from '@yg/domain';
+import { MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS, PRIORITY_LABEL, buildImprovePrompt, buildLabelPrompt, parseImproved, parseLabelIds, projectRepo, type Priority } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { createIssue } from '@/data/issues';
 import { useAgentRepos } from '@/data/agents';
@@ -54,7 +54,7 @@ export function CreateIssueDialog() {
 
   /** The draft the fields belong to. State, not a ref, so it changes together with them. */
   const [owner, setOwner] = useState('');
-  const draftKey = (team: string) => `yg.draft.${ws.workspace.id}.${team}.${createDefaults.parentId ?? ''}`;
+  const draftKey = (team: string) => `brainiac.draft.${ws.workspace.id}.${team}.${createDefaults.parentId ?? ''}`;
 
   /** Fills the fields from the project's draft, or empties them. What the button asked for wins over the draft. */
   const fill = (team: string) => {
@@ -224,7 +224,7 @@ export function CreateIssueDialog() {
           ))}
         </div>
         {preview ? (
-          <div className="prose-yg mx-4 mt-2 min-h-[16rem] overflow-y-auto">
+          <div className="prose-brainiac mx-4 mt-2 min-h-[16rem] overflow-y-auto">
             {description.trim()
               ? <Markdown remarkPlugins={[remarkGfm]} components={{ img: (p) => <span className="text-fg-subtle">[image: {p.alt || 'attachment'}]</span> }}>{description}</Markdown>
               : <p className="text-fg-subtle">Nothing to preview</p>}
@@ -312,7 +312,7 @@ export function CreateIssueDialog() {
             </button>
             <input ref={fileInput} type="file" multiple hidden aria-label="Attach files input" onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
             <label className="flex items-center gap-2 text-sm text-fg-muted">
-              <input type="checkbox" checked={createMore} onChange={(e) => setCreateMore(e.target.checked)} className="accent-[var(--yg-accent)]" />
+              <input type="checkbox" checked={createMore} onChange={(e) => setCreateMore(e.target.checked)} className="accent-[var(--brainiac-accent)]" />
               Create more
             </label>
           </div>

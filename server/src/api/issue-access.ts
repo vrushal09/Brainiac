@@ -1,9 +1,9 @@
 import {
   buildSearchTokens, createIssueInput, parseIdentifier, statusTransitionPatch,
   type Issue, type WorkflowStatus,
-} from '@yg/domain';
-import { issueUpdate, type OperationInput } from '@yg/mcp';
-import type { Transaction } from '@yg/localdb/admin';
+} from '@brainiac/domain';
+import { issueUpdate, type OperationInput } from '@brainiac/mcp';
+import type { Transaction } from '@brainiac/localdb/admin';
 import type { z } from 'zod';
 import { db, now } from '../core/admin.js';
 import { authorize, canSeeTeam, visibleTeamIds, type Actor, type WorkspaceContext } from '../core/authz.js';

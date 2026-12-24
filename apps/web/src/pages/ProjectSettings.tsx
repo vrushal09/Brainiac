@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { doc, updateDoc } from '@yg/localdb/client';
+import { doc, updateDoc } from '@brainiac/localdb/client';
 import { toast } from 'sonner';
-import { type Team } from '@yg/domain';
+import { type Team } from '@brainiac/domain';
 import { CodeSource } from '@/components/agents/CodeSource';
 import { TransferDialog } from '@/components/workspace/TransferDialog';
 import { useWorkspace } from '@/data/workspace';

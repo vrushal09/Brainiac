@@ -1,5 +1,5 @@
 {
-  "name": "yg",
+  "name": "brainiac",
   "private": true,
   "version": "0.1.0",
   "description": "Brainiac — Your Work. Your Control. AI automation workflows on your PC.",
@@ -18,18 +18,18 @@
     "apps/desktop"
   ],
   "scripts": {
-    "dev": "npm run build -w @yg/domain && npm run build -w @yg/mcp && concurrently \"npm run dev -w @yg/server\" \"npm run dev -w apps/web\"",
-    "build": "npm run build -w @yg/server && npm run build -w packages/runner && npm run build -w apps/web",
-    "start": "npm run start -w @yg/server",
+    "dev": "npm run build -w @brainiac/domain && npm run build -w @brainiac/mcp && concurrently \"npm run dev -w @brainiac/server\" \"npm run dev -w apps/web\"",
+    "build": "npm run build -w @brainiac/server && npm run build -w packages/runner && npm run build -w apps/web",
+    "start": "npm run start -w @brainiac/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test --workspaces --if-present",
-    "test:integration": "npm run test:integration -w @yg/server",
-    "desktop": "npm run build -w packages/domain && npm run build -w @yg/mcp && npm run build -w apps/web && npm run build -w apps/desktop && npm run start -w apps/desktop",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-vbot \"vitest run --config tests/rules/vitest.config.mjs\"",
-    "backfill:review-dates": "npm run build -w @yg/server && node server/lib/backfill-review-dates.js"
+    "test:integration": "npm run test:integration -w @brainiac/server",
+    "desktop": "npm run build -w packages/domain && npm run build -w @brainiac/mcp && npm run build -w apps/web && npm run build -w apps/desktop && npm run start -w apps/desktop",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-brainiac \"vitest run --config tests/rules/vitest.config.mjs\"",
+    "backfill:review-dates": "npm run build -w @brainiac/server && node server/lib/backfill-review-dates.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

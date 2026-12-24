@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { Result, YgClient } from '@yg/mcp';
+import type { Result, BrainiacClient } from '@brainiac/mcp';
 import { db, now } from '../core/admin.js';
 import type { Actor } from '../core/authz.js';
 import { AppError } from '../core/errors.js';
 import { rateIdentity } from './auth.js';
 
 /**
- * Opaque continuation tokens (YG-16). Services page with positional cursors that can contain the id
+ * Opaque continuation tokens. Services page with positional cursors that can contain the id
  * (and timestamp) of a scanned row the caller isn't allowed to see. API and MCP callers never get
  * those: the position is stored server-side under a random handle bound to the caller, the
  * operation and the exact query, and expires after an hour (`expireAt` is swept).
@@ -40,10 +40,10 @@ export async function openCursor(actor: Actor, operation: string, input: Record<
   return snap.get('cursor') as string;
 }
 
-export function withOpaqueCursors(actor: Actor, client: YgClient): YgClient {
+export function withOpaqueCursors(actor: Actor, client: BrainiacClient): BrainiacClient {
   return new Proxy(client, {
     get(target, operation: string) {
-      const execute = target[operation as keyof YgClient] as unknown as (input?: Record<string, unknown>) => Promise<Result>;
+      const execute = target[operation as keyof BrainiacClient] as unknown as (input?: Record<string, unknown>) => Promise<Result>;
       if (typeof execute !== 'function') return execute;
       return async (input?: Record<string, unknown>) => {
         let args = input;

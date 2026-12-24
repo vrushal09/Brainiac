@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Issue } from '@yg/domain';
+import type { Issue } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { cn, today } from '@/lib/utils';
 import { Button } from '../ui/Button';
@@ -56,7 +56,7 @@ export function Calendar({ issues }: { issues: Issue[] }) {
                     {buckets.get(date)?.map((issue) => (
                       <Link key={issue.id} title={`${issue.identifier} ${issue.title}`} to={`/${ws.workspace.id}/issue/${issue.identifier}`}
                         className="flex min-w-0 items-center gap-1 rounded-sm bg-panel px-1 py-0.5 text-xs hover:bg-hover focus-visible:-outline-offset-2">
-                        <StatusIcon category={issue.statusCategory} color={ws.statusById.get(issue.statusId)?.color ?? 'var(--yg-fg-muted)'} size={12} />
+                        <StatusIcon category={issue.statusCategory} color={ws.statusById.get(issue.statusId)?.color ?? 'var(--brainiac-fg-muted)'} size={12} />
                         <span className="shrink-0 font-mono text-fg-muted">{issue.identifier}</span>
                         <span className="truncate">{issue.title}</span>
                       </Link>

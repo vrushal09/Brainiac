@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { collection, doc, getDocs, limit, orderBy, query, setDoc, updateDoc } from '@yg/localdb/client';
+import { collection, doc, getDocs, limit, orderBy, query, setDoc, updateDoc } from '@brainiac/localdb/client';
 import { AtSign, ChevronLeft, Download, FileText, Hash, Paperclip, SendHorizontal, Trash2, X, Zap } from 'lucide-react';
 import { toast } from 'sonner';
-import { CHAT_PAGE, MAX_CHAT_BODY, MAX_CHAT_FILE_BYTES, MAX_CHAT_MENTIONS, sniffAttachment, type ChatMessage, type Issue, type Member } from '@yg/domain';
+import { CHAT_PAGE, MAX_CHAT_BODY, MAX_CHAT_FILE_BYTES, MAX_CHAT_MENTIONS, sniffAttachment, type ChatMessage, type Issue, type Member } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { scopedIssueConstraints } from '@/data/issues';
 import { useLiveQuery } from '@/hooks/useLive';

@@ -6,8 +6,8 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   MAX_TRANSFER_FILE_BYTES, MAX_TRANSFER_ISSUES, MAX_TRANSFER_PACKED, transferAction, unpackProject,
   type PackedRecord, type Transfer, type TransferPack, type TransferTarget,
-} from '@yg/domain';
-import type { Query, QueryDocumentSnapshot } from '@yg/localdb/admin';
+} from '@brainiac/domain';
+import type { Query, QueryDocumentSnapshot } from '@brainiac/localdb/admin';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { authorize, type Actor } from '../core/authz.js';
@@ -215,7 +215,7 @@ async function receive(actor: Actor, transfer: Transfer) {
         checked: true,
         metadata: {
           contentType: a.contentType, contentDisposition: `attachment; filename="${fileName}"`,
-          cacheControl: 'private, no-store', metadata: { ygVerifiedType: a.contentType },
+          cacheControl: 'private, no-store', metadata: { brainiacVerifiedType: a.contentType },
         },
       });
       await record.set({ ...a.data, generation });

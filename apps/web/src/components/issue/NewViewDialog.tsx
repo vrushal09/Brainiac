@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { PRIORITY_LABEL, atLeast, type IssueFilter, type Team, type ViewDisplay } from '@yg/domain';
+import { PRIORITY_LABEL, atLeast, type IssueFilter, type Team, type ViewDisplay } from '@brainiac/domain';
 import { saveView } from '@/data/views';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';

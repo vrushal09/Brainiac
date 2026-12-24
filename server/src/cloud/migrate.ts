@@ -7,10 +7,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { dataDir } from '@yg/localdb/admin';
-import { backupDatabase } from '@yg/localdb/backup';
-import { Engine, isShared } from '@yg/localdb/engine';
-import type { DocumentData } from '@yg/localdb/values';
+import { databaseFile, dataDir } from '@brainiac/localdb/admin';
+import { backupDatabase } from '@brainiac/localdb/backup';
+import { Engine, isShared } from '@brainiac/localdb/engine';
+import type { DocumentData } from '@brainiac/localdb/values';
 import type { Metadata } from '../platform/storage.js';
 import { firestoreFiles } from './firestore-files.js';
 import { RemoteError, type Rest } from './rest.js';
@@ -79,7 +79,7 @@ export async function migrate({ rest, owner, docs, files }: MigrateInput) {
 
 /** Runs once, at the first sign-in on a PC that had data. The data stays on this PC too. */
 export async function moveLocalData(rest: Rest, owner: MigrateInput['owner']) {
-  const database = join(dataDir(), 'yg.db');
+  const database = databaseFile();
   const done = join(dataDir(), 'moved-to-team.json');
   // A run that found nothing does not count: the data may be put back later.
   const before = existsSync(done) ? (JSON.parse(await readFile(done, 'utf8')) as { documents?: number }) : null;

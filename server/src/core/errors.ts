@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { dataDir } from '@yg/localdb/admin';
+import { dataDir } from '@brainiac/localdb/admin';
 import { HttpsError } from '../platform/https.js';
 import type { ZodError, ZodType } from 'zod';
 

@@ -7,7 +7,7 @@ import { appendFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app } from 'electron';
 import electronUpdater from 'electron-updater';
-import type { DesktopUpdate, DesktopUpdateCheck } from '@yg/domain';
+import type { DesktopUpdate, DesktopUpdateCheck } from '@brainiac/domain';
 import { exec } from '../../../packages/runner/src/exec.js';
 
 /** `owner/name`, set at build time by the release workflow (build.mjs). Empty in local builds. */

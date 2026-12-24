@@ -1,6 +1,6 @@
-import type { QueryDocumentSnapshot } from '@yg/localdb/admin';
-import { idSchema, type Issue, type Member, type Team, type Workspace } from '@yg/domain';
-import { FieldPath, type Query, type Transaction } from '@yg/localdb/admin';
+import type { QueryDocumentSnapshot } from '@brainiac/localdb/admin';
+import { idSchema, type Issue, type Member, type Team, type Workspace } from '@brainiac/domain';
+import { FieldPath, type Query, type Transaction } from '@brainiac/localdb/admin';
 import { db } from '../core/admin.js';
 import { authorize, canSeeTeam, type Actor, type WorkspaceContext } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';

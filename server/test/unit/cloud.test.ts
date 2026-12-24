@@ -10,8 +10,8 @@ describe('cloud settings', () => {
   });
 
   it('signs private ImageKit links', () => {
-    const url = ikSignedUrl({ publicKey: 'p', privateKey: 'secret', urlEndpoint: 'https://ik.imagekit.io/x/' }, '/vbot/file', 1_000_000);
-    const signature = createHmac('sha1', 'secret').update('vbot/file1300').digest('hex');
-    expect(url).toBe(`https://ik.imagekit.io/x/vbot/file?ik-t=1300&ik-s=${signature}`);
+    const url = ikSignedUrl({ publicKey: 'p', privateKey: 'secret', urlEndpoint: 'https://ik.imagekit.io/x/' }, '/brainiac/file', 1_000_000);
+    const signature = createHmac('sha1', 'secret').update('brainiac/file1300').digest('hex');
+    expect(url).toBe(`https://ik.imagekit.io/x/brainiac/file?ik-t=1300&ik-s=${signature}`);
   });
 });

@@ -1,4 +1,4 @@
-import type { Issue } from '@yg/domain';
+import type { Issue } from '@brainiac/domain';
 import { GitLogo } from '../ui/BrandIcons';
 
 /**

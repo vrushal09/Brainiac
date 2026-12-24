@@ -3,9 +3,9 @@
  * entry point (callables, REST API, MCP, triggers acting on behalf of users) must resolve
  * an Actor and check membership/permissions here before touching workspace data.
  */
-import type { DocumentSnapshot } from '@yg/localdb/admin';
-import { can, customRoleSchema, idSchema, isRole, PAUSED_PERMISSIONS, resolvePermissions, type CustomRole, type Member, type Permission, type Role, type TokenScope } from '@yg/domain';
-import type { Transaction } from '@yg/localdb/admin';
+import type { DocumentSnapshot } from '@brainiac/localdb/admin';
+import { can, customRoleSchema, idSchema, isRole, PAUSED_PERMISSIONS, resolvePermissions, type CustomRole, type Member, type Permission, type Role, type TokenScope } from '@brainiac/domain';
+import type { Transaction } from '@brainiac/localdb/admin';
 import { db } from './admin.js';
 import { AppError } from './errors.js';
 

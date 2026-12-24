@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import { doc } from '@yg/localdb/client';
-import { ROLE_LABEL, type Role, type Workspace } from '@yg/domain';
+import { doc } from '@brainiac/localdb/client';
+import { ROLE_LABEL, type Role, type Workspace } from '@brainiac/domain';
 import { WorkspaceLogo } from '@/components/ui/WorkspaceLogo';
 import { useLiveDoc } from '@/hooks/useLive';
 import { db } from '@/lib/local';

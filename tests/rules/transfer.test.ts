@@ -16,8 +16,8 @@ import { addComment, createIssue } from '../../server/src/services/issues.js';
 import { setTransferCloud, transfers } from '../../server/src/services/transfers.js';
 import { createWorkspace } from '../../server/src/services/workspaces.js';
 
-if (process.env.YG_DB_FILE !== ':memory:') throw new Error('Run with: npm run test:rules');
-const PROJECT = 'demo-vbot';
+if (process.env.BRAINIAC_DB_FILE !== ':memory:') throw new Error('Run with: npm run test:rules');
+const PROJECT = 'demo-brainiac';
 let env: RulesTestEnvironment;
 let refused: string[] = [];
 const engine = () => getDatabase().engine;
@@ -93,7 +93,7 @@ describe('a project moving between two people’s workspaces', () => {
     await addComment(actor('olive'), olive.workspaceId, { issueId, body: 'note' });
     const path = `workspaces/${olive.workspaceId}/issues/${issueId}`;
     await getDatabase().doc(`${path}/attachments/f1`).set({ id: 'f1', issueId, name: 'a.txt', fileName: 'a.txt', size: 5, state: 'ready', contentType: 'text/plain', kind: 'file', uploadedBy: 'olive', createdAt: Date.now() });
-    await bucket.file(`${path}/attachments/f1/a.txt`).save(Buffer.from('hello'), { checked: true, metadata: { contentType: 'text/plain', metadata: { ygVerifiedType: 'text/plain' } } });
+    await bucket.file(`${path}/attachments/f1/a.txt`).save(Buffer.from('hello'), { checked: true, metadata: { contentType: 'text/plain', metadata: { brainiacVerifiedType: 'text/plain' } } });
     await idle();
     await olive.sync.sync();
     refused = [];

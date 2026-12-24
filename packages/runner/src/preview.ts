@@ -1,6 +1,6 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { PreviewSpec } from '@yg/domain';
+import type { PreviewSpec } from '@brainiac/domain';
 import { killTree, type SpawnDetached } from './exec.js';
 
 export interface Preview { runId: string; url: string; stop(): void }

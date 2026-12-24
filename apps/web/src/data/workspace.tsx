@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { collection, doc, documentId, limit, query, where } from '@yg/localdb/client';
+import { collection, doc, documentId, limit, query, where } from '@brainiac/localdb/client';
 import {
   atLeast,
   can,
@@ -13,7 +13,7 @@ import {
   type Workspace,
   type WorkflowStatus,
   recolor,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db } from '@/lib/local';
 import { useLiveDoc, useLiveQuery } from '@/hooks/useLive';
 import { useSession } from '@/stores/session';

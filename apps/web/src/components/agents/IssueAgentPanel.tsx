@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { MessageSquare, Play, Square, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { AGENT_KINDS, AGENT_LABEL, isActiveRunStatus, PREVIEW_REQUEST, projectRepo, type AgentKind, type AgentRun, type Issue } from '@yg/domain';
+import { AGENT_KINDS, AGENT_LABEL, isActiveRunStatus, PREVIEW_REQUEST, projectRepo, type AgentKind, type AgentRun, type Issue } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAgentRepos, useAutoStart, useIssueRuns } from '@/data/agents';
 import { errorMessage } from '@/lib/api';

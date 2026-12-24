@@ -1,4 +1,4 @@
-import type { DocumentReference, DocumentSnapshot } from '@yg/localdb/admin';
+import type { DocumentReference, DocumentSnapshot } from '@brainiac/localdb/admin';
 import {
   applyCustomValues,
   createIssueInput,
@@ -18,7 +18,7 @@ import {
   type CsvFormat,
   type IssueCsvValues,
   type WorkflowStatus,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { z } from 'zod';
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, type Actor, type WorkspaceContext } from '../core/authz.js';

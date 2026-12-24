@@ -1,4 +1,4 @@
-import type { DocumentReference, QueryDocumentSnapshot } from '@yg/localdb/admin';
+import type { DocumentReference, QueryDocumentSnapshot } from '@brainiac/localdb/admin';
 import {
   EXPORT_COLLECTIONS,
   attachmentSchema,
@@ -8,8 +8,8 @@ import {
   ISSUE_CSV_FIELDS,
   MAX_CUSTOM_FIELDS,
   type CustomFieldDef,
-} from '@yg/domain';
-import { FieldPath, type Query } from '@yg/localdb/admin';
+} from '@brainiac/domain';
+import { FieldPath, type Query } from '@brainiac/localdb/admin';
 import { z } from 'zod';
 import { db } from '../core/admin.js';
 import { authorize, require as requirePermission, type Actor } from '../core/authz.js';
@@ -48,7 +48,7 @@ export async function exportManifest(actor: Actor, workspaceId: string) {
   if (!workspace.exists) throw new AppError('not-found', 'Workspace not found');
   const { name, kind, settings, schemaVersion } = workspace.data()!;
   return {
-    format: 'yg-workspace',
+    format: 'brainiac-workspace',
     version: 1,
     workspaceId,
     workspace: { name, kind, settings, schemaVersion },

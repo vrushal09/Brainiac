@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHttpClient } from './http-client.js';
-import { operationEntries, routes, type YgClient } from './contracts.js';
+import { operationEntries, routes, type BrainiacClient } from './contracts.js';
 import { tools, toolsFor } from './tools.js';
 
 const getTool = (name: string) => tools.find((tool) => tool.name === name)!;
 const fake = () => Object.fromEntries(operationEntries().map(([name]) => [
   name, vi.fn().mockResolvedValue({ data: { ok: true } }),
-])) as unknown as YgClient;
+])) as unknown as BrainiacClient;
 
 describe('MCP tool definitions', () => {
   it('validates arguments and uses issue creation defaults', async () => {
@@ -57,7 +57,7 @@ describe('MCP tool definitions', () => {
 
 it('maps REST paths, query and bodies and rejects redirects', async () => {
   const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ data: [], nextCursor: '4:i' }));
-  const client = createHttpClient('http://localhost:5100/api/v1/', 'ygp_ws.id.example', fetcher);
+  const client = createHttpClient('http://localhost:5100/api/v1/', 'brp_ws.id.example', fetcher);
   await expect(client.listIssues({ workspaceId: 'ws', limit: 1, includeArchived: false }))
     .resolves.toEqual({ data: [], nextCursor: '4:i' });
   expect(String(fetcher.mock.calls[0]?.[0])).toBe('http://localhost:5100/api/v1/workspaces/ws/issues?limit=1&includeArchived=false');

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onSnapshot, type DocumentReference, type Query } from '@yg/localdb/client';
+import { onSnapshot, type DocumentReference, type Query } from '@brainiac/localdb/client';
 
 export interface LiveResult<T> {
   data: T;

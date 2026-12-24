@@ -1,7 +1,7 @@
 /** Team mode: who is signed in on this PC, their tokens, and the sync that runs for them. */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dataDir, type LocalDatabase } from '@yg/localdb/admin';
+import { dataDir, type LocalDatabase } from '@brainiac/localdb/admin';
 import { auth } from '../platform/auth.js';
 import { setTransferCloud } from '../services/transfers.js';
 import { backupTeamFiles, setTeamFiles, shareFiles } from '../platform/storage.js';

@@ -4,7 +4,7 @@ import { webOrigin } from './desktop';
 /** Calls the Brainiac REST API as you. */
 const BASE = '/api/v1';
 
-/** The address a helper (yg-runner) connects to. In development the page is Vite's, and the server is separate. */
+/** The address a helper (brainiac-runner) connects to. In development the page is Vite's, and the server is separate. */
 export const runnerUrl = () => (import.meta.env.DEV ? 'http://localhost:47100' : webOrigin());
 
 export class RestError extends Error {

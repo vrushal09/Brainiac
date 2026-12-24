@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Download, FileUp, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { slugSchema } from '@yg/domain';
+import { slugSchema } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { download, rest, restJson } from '@/lib/rest';
 import { cn } from '@/lib/utils';
@@ -75,7 +75,7 @@ function Backup() {
         total += rows.length;
       }
       const backup = { format: manifest.format, version: manifest.version, workspace: manifest.workspace, collections };
-      download(`yg-backup-${ws.workspace.slug}-${today()}.json`, JSON.stringify(backup), 'application/json');
+      download(`brainiac-backup-${ws.workspace.slug}-${today()}.json`, JSON.stringify(backup), 'application/json');
       toast.success(`Backup downloaded (${total.toLocaleString()} records)`);
     } catch (e) {
       toast.error(`Backup failed: ${message(e)}`);
@@ -113,11 +113,11 @@ function CsvExport() {
         const text = await res.text();
         // Keep the header from the first page only; the header row never contains line breaks.
         csv += pages === 0 ? text : text.slice(text.indexOf('\r\n') + 2);
-        cursor = res.headers.get('X-YG-Next-Cursor');
+        cursor = res.headers.get('X-Brainiac-Next-Cursor');
         pages++;
         setBusy(`Exporting… page ${pages}`);
       } while (cursor);
-      download(`yg-issues-${ws.workspace.slug}-${today()}.csv`, csv, 'text/csv');
+      download(`brainiac-issues-${ws.workspace.slug}-${today()}.csv`, csv, 'text/csv');
     } catch (e) {
       toast.error(`Export failed: ${message(e)}`);
     } finally {
@@ -183,7 +183,7 @@ function IssueImport() {
   const [source, setSource] = useState<(typeof SOURCES)[number]['value']>('csv');
   const [teamId, setTeamId] = useState(teams[0]?.id ?? '');
   const [file, setFile] = useState<File | null>(null);
-  const [ygExport, setYgExport] = useState(true);
+  const [brainiacExport, setBrainiacExport] = useState(true);
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false);
   // One idempotency key per chosen file, so an interrupted import can be retried safely.
@@ -195,7 +195,7 @@ function IssueImport() {
     if (file.size > MAX_BYTES) return toast.error('Files over 16 MB must be split; keep the header row in each part.');
     setBusy(true);
     try {
-      const body = { teamId, csv: await file.text(), dryRun, ...(source === 'csv' && ygExport ? { escapedFormulas: true } : {}) };
+      const body = { teamId, csv: await file.text(), dryRun, ...(source === 'csv' && brainiacExport ? { escapedFormulas: true } : {}) };
       const result = await restJson<Report>(`/workspaces/${ws.workspace.id}/import/${source}`, {
         method: 'POST', body, idempotencyKey: dryRun ? undefined : key.current!,
       });
@@ -231,7 +231,7 @@ function IssueImport() {
       <div className="mt-3"><FilePicker accept=".csv,text/csv" file={file} onFile={choose} label="CSV file to import" /></div>
       {source === 'csv' && (
         <label className="mt-3 flex items-center gap-2 text-sm text-fg-muted">
-          <input type="checkbox" className="accent-[var(--yg-accent)]" checked={ygExport} onChange={(e) => setYgExport(e.target.checked)} />
+          <input type="checkbox" className="accent-[var(--brainiac-accent)]" checked={brainiacExport} onChange={(e) => setBrainiacExport(e.target.checked)} />
           This file is an unmodified Brainiac export (restore escaped formula cells)
         </label>
       )}

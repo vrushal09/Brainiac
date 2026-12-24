@@ -1,7 +1,7 @@
 /**
  * The repositories of the signed-in GitHub account, and the calls that raise and merge pull requests on them.
  */
-import type { RepoAccess, RunPullRequest } from '@yg/domain';
+import type { RepoAccess, RunPullRequest } from '@brainiac/domain';
 import { AppError } from '../core/errors.js';
 import { githubToken } from './connect.js';
 import { githubHeaders, githubHttp, type HttpRequest } from './http.js';

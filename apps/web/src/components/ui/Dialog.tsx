@@ -11,7 +11,7 @@ export function Dialog({ open, onOpenChange, title, description, children, class
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="yg-fade fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]" />
+        <D.Overlay className="brainiac-fade fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]" />
         <D.Content className={cn('fixed inset-x-3 z-50 mx-auto flex max-h-[84dvh] max-w-[640px] animate-in flex-col overflow-y-auto overscroll-contain rounded-xl bg-elevated shadow-pop focus:outline-none', centered ? 'inset-y-0 my-auto h-fit' : 'top-[8dvh]', className)}>
           <div className={cn('flex items-center', centered ? 'flex-col gap-3 px-6 pt-6 text-center' : 'justify-between px-4 pt-3', hideTitle && 'sr-only')}>
             {centered && <img src="/favicon.svg" alt="" className="size-12" />}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GitMerge, GitPullRequest, RefreshCw, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
-import { MERGE_METHOD_LABEL, MERGE_METHODS, mergeBlocker, type AgentRun, type Issue, type MergeMethod, type RunPullRequest } from '@yg/domain';
+import { MERGE_METHOD_LABEL, MERGE_METHODS, mergeBlocker, type AgentRun, type Issue, type MergeMethod, type RunPullRequest } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall } from '@/data/agents';
 import { errorMessage } from '@/lib/api';

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Issue } from '@yg/domain';
+import type { Issue } from '@brainiac/domain';
 
 interface UiState {
   focusedIssueId: string | null;

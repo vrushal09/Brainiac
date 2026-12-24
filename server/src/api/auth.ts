@@ -1,9 +1,10 @@
+import { LEGACY } from '@brainiac/domain';
 import { auth } from '../core/admin.js';
 import type { Actor } from '../core/authz.js';
 import { AppError } from '../core/errors.js';
 import { verifyApiToken } from '../services/workspaces.js';
 
-const PORT = Number(process.env.YG_PORT) || 47100;
+const PORT = Number(process.env.BRAINIAC_PORT) || 47100;
 export const allowedOrigins = new Set([
   `http://localhost:${PORT}`,
   `http://127.0.0.1:${PORT}`,
@@ -15,8 +16,8 @@ export async function authenticate(authorization: string | undefined, via: 'api'
   const bearer = /^Bearer ([^\s,]+)$/i.exec(authorization ?? '')?.[1];
   if (!bearer) throw new AppError('unauthenticated', 'Bearer token required');
   // OAuth access tokens are audience-bound to the MCP endpoints; the REST API never accepts them.
-  if (/^yg[or]_/.test(bearer)) throw new AppError('unauthenticated', 'This token is only valid for the MCP endpoint');
-  if (bearer.startsWith('ygp_') || via === 'mcp') return verifyApiToken(bearer, via, recordTokenUsage);
+  if (/^(?:bro|brr|ygo|ygr)_/.test(bearer)) throw new AppError('unauthenticated', 'This token is only valid for the MCP endpoint');
+  if (bearer.startsWith('brp_') || bearer.startsWith(LEGACY.apiToken) || via === 'mcp') return verifyApiToken(bearer, via, recordTokenUsage);
   try {
     const token = await auth.verifyIdToken(bearer, true);
     return { uid: token.uid, email: token.email ?? null, via };

@@ -1,4 +1,4 @@
-import type { Document, Team, Workflow } from '@yg/domain';
+import type { Document, Team, Workflow } from '@brainiac/domain';
 
 export interface ProjectWorkflowGroup {
   team: Team;

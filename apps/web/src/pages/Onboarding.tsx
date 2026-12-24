@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Plus } from 'lucide-react';
-import { slugSchema } from '@yg/domain';
+import { slugSchema } from '@brainiac/domain';
 import { api, errorMessage } from '@/lib/api';
 import { slugify } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';

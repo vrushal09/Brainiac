@@ -13,7 +13,7 @@ Everything runs on one PC; signed-in data is shared through Firestore (docs/FIRE
 ```
 web app (apps/web) ──HTTP + change stream──> server ──> localdb (memory + SQLite)
 desktop app (apps/desktop) runs the server         └──> files/ in the data folder
-MCP / REST clients, yg-runner ─────────────────────┘
+MCP / REST clients, brainiac-runner ─────────────────────┘
 ```
 
 - **Database** (`packages/localdb`): documents addressed by path (`workspaces/{ws}/issues/{id}`), queries, batches and optimistic transactions. Loaded into memory at start; each commit is one SQLite transaction. One process owns the file.

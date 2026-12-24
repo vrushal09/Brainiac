@@ -1,7 +1,8 @@
+import { runnerFolder } from '../config.js';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, realpath, stat, rename, rm, writeFile, readdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { MAX_RUN_DOCUMENT_CHARS, MAX_RUN_DOCUMENTS, MAX_RUN_MEDIA, MAX_RUN_MEDIA_BYTES, RUN_MEDIA_FILE, type AgentKind, type ClaimedRun } from '@yg/domain';
+import { MAX_RUN_DOCUMENT_CHARS, MAX_RUN_DOCUMENTS, MAX_RUN_MEDIA, MAX_RUN_MEDIA_BYTES, RUN_MEDIA_FILE, type AgentKind, type ClaimedRun } from '@brainiac/domain';
 import { antigravityCommand, antigravityInput, noPushEnv } from '../antigravity.js';
 import type { Adapter, AdapterContext, TrackedRun } from './types.js';
 
@@ -61,19 +62,19 @@ const stdinFor = (agent: AgentKind, text: string) => (agent === 'antigravity' ? 
 
 const envFor = (agent: AgentKind, env: NodeJS.ProcessEnv) => (agent === 'antigravity' ? noPushEnv(env) : env);
 
-/** Variables the agent process gets. YG_MANAGED: the runner decides when the run is done, after pushing. */
+/** Variables the agent process gets. BRAINIAC_MANAGED: the runner decides when the run is done, after pushing. */
 function agentEnv(env: NodeJS.ProcessEnv, run: { id: string; identifier: string; branch: string; baseBranch: string }, promptFile: string): NodeJS.ProcessEnv {
-  return { ...env, YG_MANAGED: '1', YG_RUN_ID: run.id, YG_ISSUE: run.identifier, YG_BRANCH: run.branch, YG_BASE_BRANCH: run.baseBranch, YG_PROMPT_FILE: promptFile };
+  return { ...env, BRAINIAC_MANAGED: '1', BRAINIAC_RUN_ID: run.id, BRAINIAC_ISSUE: run.identifier, BRAINIAC_BRANCH: run.branch, BRAINIAC_BASE_BRANCH: run.baseBranch, BRAINIAC_PROMPT_FILE: promptFile };
 }
 
 /** Sends a reply to the run's agent session, in its worktree. */
 export async function resumeAgent(run: TrackedRun, text: string, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>, plan = false) {
   if (!run.worktree || !run.logFile || !run.sessionId || !existsSync(run.worktree)) throw new Error('This PC no longer has the run’s session. Start the agent again');
   const agent = run.agent ?? 'claude';
-  const [file, ...args] = liveCommand(agent, run.model ?? null, run.effort ?? null, run.sessionId, join(ctx.homeDir, '.yg-runner', 'runs', run.runId), plan);
+  const [file, ...args] = liveCommand(agent, run.model ?? null, run.effort ?? null, run.sessionId, join(runnerFolder(ctx.homeDir), 'runs', run.runId), plan);
   return ctx.spawn(file!, args, {
     cwd: run.worktree, logFile: run.logFile, input: stdinFor(agent, text),
-    env: agentEnv(envFor(agent, ctx.env), { id: run.runId, identifier: run.identifier, branch: run.branch, baseBranch: run.baseBranch }, join(ctx.homeDir, '.yg-runner', 'runs', run.runId, 'prompt.md')),
+    env: agentEnv(envFor(agent, ctx.env), { id: run.runId, identifier: run.identifier, branch: run.branch, baseBranch: run.baseBranch }, join(runnerFolder(ctx.homeDir), 'runs', run.runId, 'prompt.md')),
   });
 }
 
@@ -82,7 +83,7 @@ const HAND_OVER = 'Another coding agent started this task in this folder and sto
 /** Starts `agent` on a run another agent began, in the same worktree and with the same task. */
 export async function startOtherAgent(run: TrackedRun, agent: AgentKind, ctx: Pick<AdapterContext, 'spawn' | 'env' | 'homeDir'>) {
   if (!run.worktree || !existsSync(run.worktree)) throw new Error('This PC no longer has the run’s folder. Start the agent again');
-  const runDir = join(ctx.homeDir, '.yg-runner', 'runs', run.runId);
+  const runDir = join(runnerFolder(ctx.homeDir), 'runs', run.runId);
   const promptFile = join(runDir, 'prompt.md');
   const task = await readFile(promptFile, 'utf8');
   const chat = hasChat(agent);
@@ -109,13 +110,13 @@ async function checkout(claim: ClaimedRun, ctx: AdapterContext): Promise<string>
   if (claim.mapping.path) return expandHome(claim.mapping.path, ctx.homeDir);
   const url = claim.repo.repoUrl;
   if (!/^https:\/\//i.test(url)) throw new Error('Only https:// repositories can be cloned');
-  const dir = join(ctx.homeDir, '.yg-runner', 'repos', cloneDirName(url));
+  const dir = join(runnerFolder(ctx.homeDir), 'repos', cloneDirName(url));
   if (existsSync(dir)) {
     if ((await ctx.exec('git', ['--git-dir', join(dir, '.git'), 'config', '--get', 'remote.origin.url'], { env: ctx.env })).code === 0) return dir;
     // A clone that was cut off. It is set aside rather than deleted.
     await rename(dir, `${dir}.broken-${Date.now()}`);
   }
-  await mkdir(join(ctx.homeDir, '.yg-runner', 'repos'), { recursive: true, mode: 0o700 });
+  await mkdir(join(runnerFolder(ctx.homeDir), 'repos'), { recursive: true, mode: 0o700 });
   // Cloned under another name, so that a cut-off clone is never taken for a finished one.
   const partial = `${dir}.partial`;
   await rm(partial, { recursive: true, force: true });
@@ -183,9 +184,9 @@ export const commandAdapter: Adapter = {
   async start(claim: ClaimedRun, ctx) {
     const { run } = claim;
     const repo = await checkout(claim, ctx);
-    const runDir = join(ctx.homeDir, '.yg-runner', 'runs', run.id);
+    const runDir = join(runnerFolder(ctx.homeDir), 'runs', run.id);
     await mkdir(runDir, { recursive: true, mode: 0o700 });
-    const root = expandHome(ctx.config.worktreesDir ?? join(ctx.homeDir, '.yg-runner', 'worktrees'), ctx.homeDir);
+    const root = expandHome(ctx.config.worktreesDir ?? join(runnerFolder(ctx.homeDir), 'worktrees'), ctx.homeDir);
     const folder = join(root, worktreeDirName(run.branch));
 
     await git(ctx, ['-C', repo, 'fetch', '--prune', 'origin']);

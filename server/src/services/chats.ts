@@ -1,4 +1,4 @@
-import { AUTO_MESSAGE_PREFIX, canAccessChat, MAX_CHAT_FILE_BYTES, parseChatId, sniffAttachment, isRasterAttachment, type ChatMessage } from '@yg/domain';
+import { AUTO_MESSAGE_PREFIX, canAccessChat, MAX_CHAT_FILE_BYTES, parseChatId, sniffAttachment, isRasterAttachment, type ChatMessage } from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { authorize, type Actor } from '../core/authz.js';
 import { AppError } from '../core/errors.js';

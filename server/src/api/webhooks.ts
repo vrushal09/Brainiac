@@ -1,4 +1,4 @@
-import { idSchema, webhookCreateSchema, webhookUpdateSchema } from '@yg/domain';
+import { idSchema, webhookCreateSchema, webhookUpdateSchema } from '@brainiac/domain';
 import { z } from 'zod';
 import type { Actor } from '../core/authz.js';
 import { parse } from '../core/errors.js';

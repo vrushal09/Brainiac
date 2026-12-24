@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Unplug } from 'lucide-react';
 import { toast } from 'sonner';
-import { agentRepoInputSchema, PREVIEW_TOKENS, type AgentRepo, type AgentRepoInput } from '@yg/domain';
+import { agentRepoInputSchema, PREVIEW_TOKENS, type AgentRepo, type AgentRepoInput } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall } from '@/data/agents';
 import { errorMessage } from '@/lib/api';
@@ -50,7 +50,7 @@ export function RepoDialog({ repo, onClose }: { repo: AgentRepo; onClose: () => 
           <Field label="Name"><input required className={inputCls} value={form.name} maxLength={80} onChange={(e) => set('name', e.target.value)} placeholder="LandBnk web" /></Field>
           <Field label="Repository URL"><input required className={inputCls} value={form.repoUrl} onChange={(e) => set('repoUrl', e.target.value.trim())} placeholder="https://github.com/org/repo" /></Field>
           <Field label="Default base branch"><input className={inputCls} value={form.defaultBranch} onChange={(e) => set('defaultBranch', e.target.value.trim())} /></Field>
-          <Field label="Branch prefix" hint="Agent branches look like yg/eng-12-short-title."><input className={inputCls} value={form.branchPrefix} onChange={(e) => set('branchPrefix', e.target.value.trim())} /></Field>
+          <Field label="Branch prefix" hint="Agent branches look like brainiac/eng-12-short-title."><input className={inputCls} value={form.branchPrefix} onChange={(e) => set('branchPrefix', e.target.value.trim())} /></Field>
           <Field label="Setup command" hint="Optional, e.g. npm install"><input className={inputCls} value={form.setupCommand} maxLength={500} onChange={(e) => set('setupCommand', e.target.value)} /></Field>
           <Field label="Test command" hint="Must pass before the PR is opened"><input className={inputCls} value={form.testCommand} maxLength={500} onChange={(e) => set('testCommand', e.target.value)} /></Field>
         </div>
@@ -75,7 +75,7 @@ export function RepoDialog({ repo, onClose }: { repo: AgentRepo; onClose: () => 
           <div className="grid grid-cols-3 gap-1">
             {ws.teams.map((t) => (
               <label key={t.id} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" className="accent-[var(--yg-accent)]" checked={form.teamIds.includes(t.id)}
+                <input type="checkbox" className="accent-[var(--brainiac-accent)]" checked={form.teamIds.includes(t.id)}
                   onChange={(e) => set('teamIds', e.target.checked ? [...form.teamIds, t.id] : form.teamIds.filter((x) => x !== t.id))} />{t.name}
               </label>
             ))}

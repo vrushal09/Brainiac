@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { AGENT_KINDS, AGENT_LABEL, AGENT_LOGIN, type AgentKind, type DesktopProvider } from '@yg/domain';
+import { AGENT_KINDS, AGENT_LABEL, AGENT_LOGIN, type AgentKind, type DesktopProvider } from '@brainiac/domain';
 import { findAccounts, LOGIN_ARGS } from '../../../packages/runner/src/accounts.js';
 import { ANTIGRAVITY_ASK_ARGS, antigravityInput } from '../../../packages/runner/src/antigravity.js';
 import { parseStream } from '../../../packages/runner/src/stream.js';

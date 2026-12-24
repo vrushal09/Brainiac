@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
-import type { Webhook } from '@yg/domain';
+import type { Webhook } from '@brainiac/domain';
 import type { Request, Response } from '../../src/platform/https.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';
@@ -36,8 +36,8 @@ async function fixtureActor(name: string, suffix: string): Promise<Actor> {
 }
 
 beforeAll(async () => {
-  vi.stubEnv('YG_TEST', '1');
-  vi.stubEnv('YG_WEBHOOK_ALLOW_INSECURE_LOCAL', '1');
+  vi.stubEnv('BRAINIAC_TEST', '1');
+  vi.stubEnv('BRAINIAC_WEBHOOK_ALLOW_INSECURE_LOCAL', '1');
   const suffix = randomUUID().slice(0, 8);
   const [owner, adminActor, member] = await Promise.all([
     fixtureActor('owner', suffix), fixtureActor('admin', suffix), fixtureActor('member', suffix),
@@ -67,7 +67,7 @@ beforeAll(async () => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
-      received.push({ body: Buffer.concat(chunks).toString('utf8'), signature: String(req.headers['yg-signature']) });
+      received.push({ body: Buffer.concat(chunks).toString('utf8'), signature: String(req.headers['brainiac-signature']) });
       if (req.url === '/redirect') res.writeHead(302, { Location: redirectUrl }).end();
       else res.writeHead(receiverStatus).end('ignored');
     });
@@ -166,7 +166,7 @@ describe('outbound webhooks', () => {
     }
     const openapi = await call('/openapi.json');
     const contract = (openapi.body as unknown as { paths: Record<string, { post?: Record<string, unknown> }> }).paths;
-    expect(contract['/workspaces/{workspaceId}/webhooks']?.post?.['x-yg-permission']).toBe('webhooks.manage');
+    expect(contract['/workspaces/{workspaceId}/webhooks']?.post?.['x-brainiac-permission']).toBe('webhooks.manage');
   });
 
   it('delivers a private issue, retries on failure, verifies signatures and filters delivery history', async () => {

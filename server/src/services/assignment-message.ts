@@ -2,7 +2,7 @@
  * Direct messages about a task, from the person who did it: assigning it tells the new person the main details;
  * later changes and comments tell the people on the task and those following it.
  */
-import { assignmentMessage, changeMessage, commentMessage, dmChatId, memberCanSeeTeam, isRole, type Issue } from '@yg/domain';
+import { assignmentMessage, changeMessage, commentMessage, dmChatId, memberCanSeeTeam, isRole, type Issue } from '@brainiac/domain';
 import { db } from '../core/admin.js';
 import { isWorkspacePaused } from '../core/authz.js';
 import { postAutoMessage } from './chats.js';

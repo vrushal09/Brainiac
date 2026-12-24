@@ -5,9 +5,9 @@
  * records keyed by the workspace, remote webhooks, Storage objects, and finally the workspace tree.
  * A tombstone in `_server/workspaceDeletions` lets the same owner re-run a deletion that failed half-way.
  */
-import type { Query } from '@yg/localdb/admin';
-import { deleteWorkspaceInput } from '@yg/domain';
-import { FieldPath } from '@yg/localdb/admin';
+import type { Query } from '@brainiac/localdb/admin';
+import { deleteWorkspaceInput } from '@brainiac/domain';
+import { FieldPath } from '@brainiac/localdb/admin';
 const logger = console;
 import { db, now } from '../core/admin.js';
 import { authorize, type Actor } from '../core/authz.js';

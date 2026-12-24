@@ -2,7 +2,7 @@
  * Keeps the denormalized workspace name in users/{uid}/memberships (the workspace switcher) in step
  * with renames made in Settings → General (a direct, rules-checked client write).
  */
-import { FieldPath } from '@yg/localdb/admin';
+import { FieldPath } from '@brainiac/localdb/admin';
 import { onDocumentUpdated } from '../platform/events.js';
 import { db, REGION } from '../core/admin.js';
 

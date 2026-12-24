@@ -5,7 +5,7 @@ import { googleSignIn, loadSession } from '@/lib/local';
 import { SignInPage } from '@/pages/SignIn';
 import { SetupPage } from '@/pages/Setup';
 import { desktop } from '@/lib/desktop';
-import type { SetupStatus } from '@yg/domain';
+import type { SetupStatus } from '@brainiac/domain';
 import { useSession } from '@/stores/session';
 import { Spinner } from '@/components/ui/misc';
 import { useWorkspace } from '@/data/workspace';
@@ -130,7 +130,7 @@ function Workbench() {
   }, [setUser]);
   return (
     <>
-      <Toaster position="bottom-right" toastOptions={{ className: '!bg-elevated !text-fg !border-border !text-sm', actionButtonStyle: { background: 'var(--yg-accent)', color: 'var(--yg-accent-fg)' }, descriptionClassName: '!text-fg-muted' }} />
+      <Toaster position="bottom-right" toastOptions={{ className: '!bg-elevated !text-fg !border-border !text-sm', actionButtonStyle: { background: 'var(--brainiac-accent)', color: 'var(--brainiac-accent-fg)' }, descriptionClassName: '!text-fg-muted' }} />
       {error ? <p role="alert" className="p-6 text-danger">{error}. Is the Brainiac server running?</p> : !authReady ? <Center /> : !user ? <SignInPage problem={problem} onSignedIn={setUser} /> : (
         <BrowserRouter>
           <Suspense fallback={<Center />}>

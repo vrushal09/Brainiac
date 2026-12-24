@@ -1,4 +1,4 @@
-import { statusKey, workspaceStatuses, type IssueFilter, type WorkflowStatus } from '@yg/domain';
+import { statusKey, workspaceStatuses, type IssueFilter, type WorkflowStatus } from '@brainiac/domain';
 import { StatusIcon } from '../ui/icons';
 
 /** The workspace's statuses as filter choices: the same names, icons and colors as the board. */

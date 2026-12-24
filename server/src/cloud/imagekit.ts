@@ -4,7 +4,7 @@ import type { CloudConfig } from './config.js';
 
 type ImageKit = NonNullable<CloudConfig['imagekit']>;
 
-export const FOLDER = '/vbot';
+export const FOLDER = '/brainiac';
 
 const basic = (config: ImageKit) => `Basic ${Buffer.from(`${config.privateKey}:`).toString('base64')}`;
 

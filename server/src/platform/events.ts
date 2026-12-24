@@ -1,6 +1,6 @@
 /** Background work: reactions to database and file changes, scheduled jobs and the retrying task queue. */
 import { randomUUID } from 'node:crypto';
-import { DocumentSnapshot, getDatabase, Timestamp, type Change, type LocalDatabase } from '@yg/localdb/admin';
+import { DocumentSnapshot, getDatabase, Timestamp, type Change, type LocalDatabase } from '@brainiac/localdb/admin';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 interface EventBase { id: string; time: string; params: any }

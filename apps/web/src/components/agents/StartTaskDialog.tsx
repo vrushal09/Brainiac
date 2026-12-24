@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { AGENT_KINDS, AGENT_LABEL, projectRepo, type AgentKind, type Device, type Issue } from '@yg/domain';
-import { collection, doc, getDocs, limit, query } from '@yg/localdb/client';
+import { AGENT_KINDS, AGENT_LABEL, projectRepo, type AgentKind, type Device, type Issue } from '@brainiac/domain';
+import { collection, doc, getDocs, limit, query } from '@brainiac/localdb/client';
 import { agentCall, useAgentRepos, useAutoStart } from '@/data/agents';
 import { updateIssue } from '@/data/issues';
 import { useLiveDoc } from '@/hooks/useLive';

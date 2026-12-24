@@ -1,4 +1,4 @@
-import { operationEntries } from '@yg/mcp';
+import { operationEntries } from '@brainiac/mcp';
 import { z } from 'zod';
 import { portabilityRoutes } from './portability.js';
 import { automationRoutes } from './automations.js';
@@ -47,7 +47,7 @@ export function buildOpenApi() {
     }
     const path = paths[route.path] ??= {};
     path[route.method.toLowerCase()] = {
-      operationId: route.name, summary: route.description, 'x-yg-permission': route.permission, parameters,
+      operationId: route.name, summary: route.description, 'x-brainiac-permission': route.permission, parameters,
       ...(route.method !== 'GET' ? { requestBody: {
         required: !route.body.safeParse({}).success, content: { 'application/json': { schema: wireSchema(route.body) } },
       } } : {}),
@@ -58,8 +58,8 @@ export function buildOpenApi() {
             .map((name) => [name, { schema: { type: 'string' } }])),
           content: { '*/*': { schema: { type: 'string', format: 'binary' } } },
         } : route.csv ? {
-          description: 'A CSV page. X-YG-Next-Cursor is present when more results may exist.',
-          headers: { 'X-YG-Next-Cursor': { schema: { type: 'string' } } },
+          description: 'A CSV page. X-Brainiac-Next-Cursor is present when more results may exist.',
+          headers: { 'X-Brainiac-Next-Cursor': { schema: { type: 'string' } } },
           content: { 'text/csv': { schema: { type: 'string' } } },
         } : 'response' in route && route.response ? {
           description: 'Brainiac response',

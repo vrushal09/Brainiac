@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
-import type { AgentKind, DesktopProviders } from '@yg/domain';
+import type { AgentKind, DesktopProviders } from '@brainiac/domain';
 import { errorMessage } from '@/lib/api';
 import { desktop } from '@/lib/desktop';
 

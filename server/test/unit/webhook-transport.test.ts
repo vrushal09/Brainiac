@@ -9,12 +9,12 @@ vi.mock('node:https', () => https);
 describe('webhook transport', () => {
   it('ignores the HTTP loopback override in production, including NODE_ENV=test without test mode', () => {
     const url = 'http://127.0.0.1:8422/webhook';
-    const flag = { YG_WEBHOOK_ALLOW_INSECURE_LOCAL: '1' };
+    const flag = { BRAINIAC_WEBHOOK_ALLOW_INSECURE_LOCAL: '1' };
     expect(destinationUrl(url, flag)).toBeNull();
-    expect(destinationUrl(url, { ...flag, YG_TEST: '0', NODE_ENV: 'production' })).toBeNull();
+    expect(destinationUrl(url, { ...flag, BRAINIAC_TEST: '0', NODE_ENV: 'production' })).toBeNull();
     expect(destinationUrl(url, { ...flag, NODE_ENV: 'test' })).toBeNull();
-    expect(destinationUrl(url, { YG_TEST: '1' })).toBeNull();
-    const env = { ...flag, YG_TEST: '1' };
+    expect(destinationUrl(url, { BRAINIAC_TEST: '1' })).toBeNull();
+    const env = { ...flag, BRAINIAC_TEST: '1' };
     expect(destinationUrl(url, env)?.href).toBe(url);
     expect(destinationUrl('http://127.0.0.1@example.test:8422/webhook', env)).toBeNull();
     expect(destinationUrl('http://127.0.0.2:8422/webhook', env)).toBeNull();

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addDays, toLocalDateOnly } from '@yg/domain';
+import { addDays, toLocalDateOnly } from '@brainiac/domain';
 import { auth, db } from '../../src/core/admin.js';
 import type { Actor } from '../../src/core/authz.js';
 import { createIssue, sweepTodoToBacklog, updateIssue } from '../../src/services/issues.js';

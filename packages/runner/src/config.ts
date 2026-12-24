@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { LEGACY } from '@brainiac/domain';
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,7 +16,7 @@ export interface Identity {
 export interface RunnerConfig {
   /** Brainiac origin, e.g. http://localhost:47100 (plain http only for localhost). */
   apiUrl: string;
-  /** Device token from Settings → Device settings (`ygd_…`). */
+  /** Device token from Settings → Device settings (`brd_…`). */
   token: string;
   identities: Record<string, Identity>;
   /** Run work for developers without an identity using this machine's default Paradev/git login. */
@@ -35,7 +37,9 @@ export interface RunnerConfig {
   worktreesDir?: string;
 }
 
-export const CONFIG_DIR = process.env.YG_RUNNER_HOME ?? join(homedir(), '.yg-runner');
+/** The runner's folder; one made before the rename keeps being used. */
+export const runnerFolder = (home: string) => (existsSync(join(home, LEGACY.runnerFolder)) ? join(home, LEGACY.runnerFolder) : join(home, '.brainiac-runner'));
+export const CONFIG_DIR = process.env.BRAINIAC_RUNNER_HOME ?? runnerFolder(homedir());
 export const CONFIG_FILE = join(CONFIG_DIR, 'config.json');
 export const STATE_FILE = join(CONFIG_DIR, 'state.json');
 
@@ -48,7 +52,7 @@ export function validateApiUrl(value: string): string {
 }
 
 export function validateToken(value: string): string {
-  if (!/^ygd_[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{20,100}$/.test(value)) throw new Error('That is not a Brainiac device token (ygd_…)');
+  if (!/^(?:brd|ygd)_[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{1,128}\.[A-Za-z0-9_-]{20,100}$/.test(value)) throw new Error('That is not a Brainiac device token (brd_…)');
   return value;
 }
 
@@ -57,7 +61,7 @@ export async function loadConfig(file = CONFIG_FILE): Promise<RunnerConfig> {
   try {
     raw = await readFile(file, 'utf8');
   } catch {
-    throw new Error(`No runner config at ${file}. Run: yg-runner login --url <Brainiac URL> --token <device token>`);
+    throw new Error(`No runner config at ${file}. Run: brainiac-runner login --url <Brainiac URL> --token <device token>`);
   }
   const parsed = JSON.parse(raw) as Partial<RunnerConfig>;
   return {

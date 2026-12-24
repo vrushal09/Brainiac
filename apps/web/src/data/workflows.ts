@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { collection, doc, limit, orderBy, query, where } from '@yg/localdb/client';
-import { MAX_PROJECT_WORKFLOWS, type Workflow, type WorkflowAction, type WorkflowRun } from '@yg/domain';
+import { collection, doc, limit, orderBy, query, where } from '@brainiac/localdb/client';
+import { MAX_PROJECT_WORKFLOWS, type Workflow, type WorkflowAction, type WorkflowRun } from '@brainiac/domain';
 import { useLiveDoc, useLiveQuery } from '@/hooks/useLive';
 import { api } from '@/lib/api';
 import { db } from '@/lib/local';

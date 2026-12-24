@@ -2,8 +2,8 @@
  * Team mode: this PC keeps a copy of what its person may see. Local commits are uploaded one by one, as that person;
  * what others change is found through each workspace's `changes` feed, so checking costs one query, not a reload.
  */
-import { autoId, Timestamp, type DocumentData } from '@yg/localdb/values';
-import type { Engine, Op } from '@yg/localdb/engine';
+import { autoId, Timestamp, type DocumentData } from '@brainiac/localdb/values';
+import type { Engine, Op } from '@brainiac/localdb/engine';
 import { RemoteError, type Filter, type Rest } from './rest.js';
 
 type Doc = { path: string; data: DocumentData };

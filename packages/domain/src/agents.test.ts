@@ -8,7 +8,7 @@ import { can } from './roles.js';
 
 const device = (over: Partial<Device> = {}): Device => ({
   id: 'mac', name: 'Mac mini', adapter: 'paradev', maxConcurrent: 2, allowedUserIds: [], paused: false,
-  repos: { r1: { paradevProjectId: 'p1', path: null } }, createdBy: 'u', createdAt: 0, updatedAt: 0, tokenPrefix: 'ygd_x',
+  repos: { r1: { paradevProjectId: 'p1', path: null } }, createdBy: 'u', createdAt: 0, updatedAt: 0, tokenPrefix: 'brd_x',
   lastSeenAt: 1_000_000, runnerVersion: '0.1.0', hostname: 'mac', platform: 'darwin', agents: ['claude'],
   localProjects: [], accounts: [], selectedAccounts: {}, runAsEmails: ['dev@example.com'], allowAnyUser: false, activeRunIds: [], ...over,
 });
@@ -27,10 +27,10 @@ describe('agent permissions', () => {
 describe('schemas', () => {
   it('validates repository preview templates and prefixes', () => {
     const base = { name: 'Web', repoUrl: 'https://github.com/acme/web' };
-    expect(agentRepoInputSchema.parse(base).branchPrefix).toBe('yg/');
+    expect(agentRepoInputSchema.parse(base).branchPrefix).toBe('brainiac/');
     expect(() => agentRepoInputSchema.parse({ ...base, previewUrlTemplate: 'https://x--{nope}.web.app' })).toThrow();
     expect(() => agentRepoInputSchema.parse({ ...base, previewUrlTemplate: 'http://{pr}.example.com' })).toThrow();
-    expect(() => agentRepoInputSchema.parse({ ...base, branchPrefix: 'yg' })).toThrow();
+    expect(() => agentRepoInputSchema.parse({ ...base, branchPrefix: 'brainiac' })).toThrow();
     expect(agentRepoInputSchema.parse({ ...base, previewUrlTemplate: 'https://web--pr{pr}.web.app' }).previewUrlTemplate).toBe('https://web--pr{pr}.web.app');
   });
   it('bounds device updates and runner payloads', () => {
@@ -106,14 +106,14 @@ describe('devices', () => {
 
 describe('branches, previews and prompts', () => {
   it('builds git-safe branch names', () => {
-    expect(agentBranchName('yg/', 'ENG-12', 'Fix: login redirect (Safari) — again!')).toBe('yg/eng-12-fix-login-redirect-safari-again');
+    expect(agentBranchName('brainiac/', 'ENG-12', 'Fix: login redirect (Safari) — again!')).toBe('brainiac/eng-12-fix-login-redirect-safari-again');
     expect(agentBranchName('', 'ENG-1', '???')).toBe('eng-1');
-    expect(agentBranchName('yg/', 'ENG-1', 'x'.repeat(200)).length).toBeLessThanOrEqual(80);
+    expect(agentBranchName('brainiac/', 'ENG-1', 'x'.repeat(200)).length).toBeLessThanOrEqual(80);
   });
   it('expands preview templates only when every token resolves', () => {
-    const vars = { branch: 'yg/eng-12-fix', identifier: 'ENG-12', pr: 42 };
+    const vars = { branch: 'brainiac/eng-12-fix', identifier: 'ENG-12', pr: 42 };
     expect(previewUrlFor('https://web--pr{pr}.web.app', vars)).toBe('https://web--pr42.web.app/');
-    expect(previewUrlFor('https://{branchSlug}.preview.example.com', vars)).toBe('https://yg-eng-12-fix.preview.example.com/');
+    expect(previewUrlFor('https://{branchSlug}.preview.example.com', vars)).toBe('https://brainiac-eng-12-fix.preview.example.com/');
     expect(previewUrlFor('https://web--pr{pr}.web.app', { ...vars, pr: null })).toBeNull();
     expect(previewUrlFor('', vars)).toBeNull();
   });
@@ -126,14 +126,14 @@ describe('branches, previews and prompts', () => {
     const prompt = renderAgentPrompt({
       issue: { identifier: 'ENG-12', title: 'Fix login redirect', description: 'Reported by support.' },
       repo: { name: 'Web', repoUrl: 'https://github.com/acme/web', instructions: 'Use pnpm.', setupCommand: '', testCommand: 'pnpm test', previewUrlTemplate: '' },
-      run: { id: 'run1', branch: 'yg/eng-12-fix-login-redirect', baseBranch: 'main' },
-      issueUrl: 'https://yg.example/w/issue/ENG-12',
+      run: { id: 'run1', branch: 'brainiac/eng-12-fix-login-redirect', baseBranch: 'main' },
+      issueUrl: 'https://brainiac.example/w/issue/ENG-12',
       requestedBy: 'Asha',
     });
     expect(prompt).toContain('# ENG-12: Fix login redirect');
     expect(prompt).toContain('Reported by support.');
     expect(prompt).toContain('Run `pnpm test`');
-    expect(prompt).toContain('yg-runner report --run run1 --status review');
+    expect(prompt).toContain('brainiac-runner report --run run1 --status review');
     expect(prompt).toContain('## Repository conventions');
     expect(prompt).not.toContain('## Preview');
     expect(prompt).not.toMatch(/\n{3,}/);

@@ -5,14 +5,14 @@
  *  - project progress counters (projects/{id}.issueCount / completedIssueCount)
  * Server-authored so clients cannot forge history. Idempotent per event id.
  */
-import type { DocumentReference, WriteBatch } from '@yg/localdb/admin';
+import type { DocumentReference, WriteBatch } from '@brainiac/localdb/admin';
 import { messageAssignees, messageChanges, messageComment } from '../services/assignment-message.js';
 import { onAssignment } from '../services/auto-start.js';
 import { syncBrainiacStatusToGithub } from '../github/issues.js';
 import { mergeOnDone } from '../services/pull-requests.js';
-import { FieldValue } from '@yg/localdb/admin';
+import { FieldValue } from '@brainiac/localdb/admin';
 import { onDocumentCreated, onDocumentWritten } from '../platform/events.js';
-import { automationIssueChanged, idSchema, issueWebhookChanges, isClosed, isRole, memberCanSeeTeam, type Issue, type StatusCategory } from '@yg/domain';
+import { automationIssueChanged, idSchema, issueWebhookChanges, isClosed, isRole, memberCanSeeTeam, type Issue, type StatusCategory } from '@brainiac/domain';
 import { runEventAutomations, type AutomationIssue } from '../automations/engine.js';
 import { db, now, REGION } from '../core/admin.js';
 import { enqueueWebhookChanges } from '../webhooks/enqueue.js';
@@ -27,7 +27,7 @@ function eq(a: unknown, b: unknown) {
 }
 
 /**
- * Recipients must be current, active members who can see the issue's team (YG-03). Client-supplied
+ * Recipients must be current, active members who can see the issue's team. Client-supplied
  * ids (assignees, subscribers, mentions) are untrusted: validated, de-duplicated and bounded.
  */
 async function authorizedRecipients(ws: string, issue: { teamId: string; teamPrivate?: unknown }, uids: Iterable<string>) {
@@ -40,7 +40,7 @@ async function authorizedRecipients(ws: string, issue: { teamId: string; teamPri
   }).map((m) => m.id));
 }
 
-/** Marker is created in the same batch as the side effects, so duplicate deliveries can't both commit (YG-20). */
+/** Marker is created in the same batch as the side effects, so duplicate deliveries can't both commit. */
 async function commitOnce(batch: WriteBatch) {
   try {
     await batch.commit();
@@ -101,7 +101,7 @@ export const onIssueWritten = onDocumentWritten(
     const cb = counts(before);
     const ca = counts(after);
     if (JSON.stringify(cb) !== JSON.stringify(ca)) {
-      // Only count into projects that exist (never create orphan project docs from an unchecked id — YG-08).
+      // Only count into projects that exist (never create orphan project docs from an unchecked id — BR-08).
       const refs = [cb, ca].map((c) => (c && idSchema.safeParse(c.projectId).success ? db.doc(`workspaces/${ws}/projects/${c.projectId}`) : null));
       const present = refs.some(Boolean) ? await db.getAll(...refs.filter((r) => r !== null)) : [];
       const exists = (r: DocumentReference | null) => r !== null && present.some((p) => p.ref.path === r.path && p.exists);

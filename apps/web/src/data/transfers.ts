@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
-import type { Transfer } from '@yg/domain';
+import type { Transfer } from '@brainiac/domain';
 import { api } from '@/lib/api';
 import { useWorkspace } from '@/data/workspace';
 

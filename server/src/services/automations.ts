@@ -1,9 +1,9 @@
-import type { DocumentSnapshot, Transaction } from '@yg/localdb/admin';
-import { FieldValue } from '@yg/localdb/admin';
+import type { DocumentSnapshot, Transaction } from '@brainiac/localdb/admin';
+import { FieldValue } from '@brainiac/localdb/admin';
 import {
   atLeast, automationCreateSchema, automationSchema, automationTestSchema, automationUpdateSchema, evaluateAutomation,
   MAX_WORKSPACE_AUTOMATIONS, type Automation, type AutomationEvent,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { z } from 'zod';
 import { db, now } from '../core/admin.js';
 import { authorize, type Actor } from '../core/authz.js';

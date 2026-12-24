@@ -1,4 +1,4 @@
-import { commentWebhookChange, projectWebhookChange, type Comment, type Issue, type Project } from '@yg/domain';
+import { commentWebhookChange, projectWebhookChange, type Comment, type Issue, type Project } from '@brainiac/domain';
 import { onDocumentCreated, onDocumentUpdated } from '../platform/events.js';
 import { enqueue, onTaskDispatched } from '../platform/events.js';
 import { db, REGION } from '../core/admin.js';

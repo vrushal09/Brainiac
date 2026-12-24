@@ -1,11 +1,11 @@
 /** Workflows: a plain-words task per project that an agent on this PC does, by hand or on a schedule. */
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DocumentSnapshot } from '@yg/localdb/admin';
+import type { DocumentSnapshot } from '@brainiac/localdb/admin';
 import {
   buildSearchTokens, buildWorkflowChatPrompt, buildWorkflowPrompt, dmChatId, docTitleFromFile, parseWorkflowChatReply, teamChatId, WORKSPACE_CHAT, workflowReportMessage, MAX_PROJECT_WORKFLOWS, MAX_RUN_OUTPUT, nextCronRun, parseSchedule, workflowActionSchema,
   type SnapshotIssue, type Workflow, type WorkflowChatResult, type WorkflowRun,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { assertCanSeeTeam, authorize, isWorkspacePaused, type Actor } from '../core/authz.js';
@@ -21,7 +21,7 @@ const RUN_RETENTION_MS = 30 * 86_400_000;
 const MANAGE = 'projects.update' as const;
 const MAX_EXTRA_DOCS = 10;
 const MAX_DOC_BYTES = 200_000;
-export const agentTimeoutMs = () => Number(process.env.YG_WORKFLOW_TIMEOUT_MS) || 15 * 60_000;
+export const agentTimeoutMs = () => Number(process.env.BRAINIAC_WORKFLOW_TIMEOUT_MS) || 15 * 60_000;
 
 async function loadTeam(ws: string, teamId: string) {
   const snap = await db.doc(`workspaces/${ws}/teams/${teamId}`).get();

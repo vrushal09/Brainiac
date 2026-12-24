@@ -1,4 +1,4 @@
-/** Server-side regression tests for T-SEC-REVIEW high findings (YG-02, YG-03, YG-04). */
+/** Server-side regression tests for T-SEC-REVIEW high findings (BR-02, BR-03, BR-04). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { auth, db } from '../../src/core/admin.js';
 import type { Actor } from '../../src/core/authz.js';
@@ -38,7 +38,7 @@ beforeAll(async () => {
   await addMember(outsiderMember, [created.teamId]);
 });
 
-describe('YG-03 notification recipients', () => {
+describe('BR-03 notification recipients', () => {
   it('only active members who can see the issue are notified; removal purges the inbox', async () => {
     const issue = await createIssue(owner, ws, { teamId: privateTeam, title: 'Confidential incident' });
     const strangerUid = `stranger${crypto.randomUUID().slice(0, 8)}`;
@@ -56,13 +56,13 @@ describe('YG-03 notification recipients', () => {
   }, 30_000);
 });
 
-describe('YG-04 drafts', () => {
+describe('BR-04 drafts', () => {
   it('the API refuses draft issues', async () => {
     await expect(createIssue(owner, ws, { teamId: privateTeam, title: 'x', draft: true })).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 });
 
-describe('YG-02 document ACL', () => {
+describe('BR-02 document ACL', () => {
   it('derives restricted from the project, binds children, and cascades privacy changes', async () => {
     const project = await createProject(owner, ws, { name: 'Secret project', private: true });
     const doc = await createDocument(owner, ws, { title: 'Plan', projectId: project.id });

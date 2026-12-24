@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, Paperclip, Square } from 'lucide-react';
-import { AGENT_EFFORTS, RUN_MODELS, type ReplyOptions } from '@yg/domain';
+import { AGENT_EFFORTS, RUN_MODELS, type ReplyOptions } from '@brainiac/domain';
 import { cn, pastedFiles } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { DictateButton } from '@/components/chat/DictateButton';
@@ -15,7 +15,7 @@ const COMMANDS = [
 const MODEL_LABEL: Record<(typeof RUN_MODELS)[number], string> = {
   'claude-opus-5-5': 'Opus 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', 'claude-haiku-5-5': 'Haiku 5.5', 'claude-fable-5-2': 'Fable 5.2',
 };
-const CHOICES = 'yg.chat.options';
+const CHOICES = 'brainiac.chat.options';
 const selectCls = 'h-7 rounded-md bg-transparent px-1 text-xs text-fg-muted outline-none hover:bg-hover disabled:opacity-50';
 
 function keptOptions(): ReplyOptions {
@@ -39,7 +39,7 @@ export function RunComposer({ runId, claude, blocker, placeholder, history, canS
   onSend(text: string, options: ReplyOptions): Promise<boolean>;
   onStop: (() => void) | null;
 }) {
-  const draftKey = `yg.chat.draft.${runId}`;
+  const draftKey = `brainiac.chat.draft.${runId}`;
   const [text, setText] = useState(() => localStorage.getItem(draftKey) ?? '');
   const [options, setOptions] = useState<ReplyOptions>(keptOptions);
   const [recall, setRecall] = useState<number | null>(null);

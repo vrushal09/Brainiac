@@ -1,8 +1,8 @@
 import {
   attachmentSchema, idSchema, isRasterAttachment, MAX_ATTACHMENT_BYTES, MAX_ISSUE_ATTACHMENTS,
   sniffAttachment, type Attachment, type AttachmentContentType,
-} from '@yg/domain';
-import { FieldPath, FieldValue, type DocumentSnapshot } from '@yg/localdb/admin';
+} from '@brainiac/domain';
+import { FieldPath, FieldValue, type DocumentSnapshot } from '@brainiac/localdb/admin';
 import { z } from 'zod';
 import { bucket } from '../platform/storage.js';
 import { db, now } from '../core/admin.js';
@@ -113,7 +113,7 @@ export async function finalizeAttachment(event: { bucket: string; name: string; 
   let contentType: AttachmentContentType | null = null;
   let rejectReason: RejectReason = 'invalid-upload';
   if (Number(metadata.size) === initial.size && initial.size <= MAX_ATTACHMENT_BYTES && !metadata.contentEncoding) {
-    const verified = attachmentSchema.shape.contentType.safeParse(metadata.metadata?.ygVerifiedType);
+    const verified = attachmentSchema.shape.contentType.safeParse(metadata.metadata?.brainiacVerifiedType);
     if (verified.success && verified.data === metadata.contentType) {
       contentType = verified.data;
     } else {
@@ -130,7 +130,7 @@ export async function finalizeAttachment(event: { bucket: string; name: string; 
               contentType: sniffed,
               contentDisposition: `attachment; filename="${fileName}"`,
               cacheControl: 'private, no-store',
-              metadata: { ygVerifiedType: sniffed },
+              metadata: { brainiacVerifiedType: sniffed },
             },
           });
           return;
