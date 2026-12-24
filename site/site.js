@@ -18,7 +18,8 @@
       for (const a of all('[data-download]')) a.href = file.browser_download_url;
       for (const el of all('[data-release]')) el.textContent = facts[el.dataset.release];
       for (const el of all('[data-line]')) el.textContent = `Version ${facts.version}, ${facts.date}, ${facts.size}`;
-      for (const el of all('.facts')) el.hidden = false;
+      for (const el of all('[data-with-release]')) el.hidden = false;
+      for (const el of all('[data-until-release]')) el.hidden = true;
     })
     .catch(() => {});
 
