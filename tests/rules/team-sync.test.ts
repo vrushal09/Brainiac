@@ -19,8 +19,8 @@ import { createTeamSync } from '../../server/src/cloud/team-sync.js';
 import { auth } from '../../server/src/platform/auth.js';
 
 // Never the real database (see vitest.config.mjs).
-if (process.env.YG_DB_FILE !== ':memory:') throw new Error('Run with: npm run test:rules');
-const PROJECT = 'demo-vbot';
+if (process.env.BRAINIAC_DB_FILE !== ':memory:') throw new Error('Run with: npm run test:rules');
+const PROJECT = 'demo-brainiac';
 let env: RulesTestEnvironment;
 
 const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
@@ -184,9 +184,9 @@ describe('two people, each with their own app', () => {
       { path: 'workspaces/old/members/local-owner', data: { userId: 'local-owner', role: 'owner', teamIds: [], deactivated: false, email: 'owner@localhost', extra: true } },
       { path: 'workspaces/old/teams/t', data: { id: 't', name: 'T', key: 'T', private: false, issueCounter: 25 } },
       ...Array.from({ length: 25 }, (_, n) => issue(n)),
-      { path: 'workspaces/old/issues/i0/comments/c', data: { id: 'c', issueId: 'i0', authorId: 'yg-agent', body: 'done', createdAt: 1 } },
+      { path: 'workspaces/old/issues/i0/comments/c', data: { id: 'c', issueId: 'i0', authorId: 'brainiac-agent', body: 'done', createdAt: 1 } },
       { path: 'users/local-owner/memberships/old', data: { workspaceId: 'old', role: 'owner', name: 'Old work' } },
-      { path: 'users/local-owner/notifications/n', data: { workspaceId: 'old', title: 'Old news', actorId: 'yg-agent', createdAt: 1, readAt: 5, archivedAt: null } },
+      { path: 'users/local-owner/notifications/n', data: { workspaceId: 'old', title: 'Old news', actorId: 'brainiac-agent', createdAt: 1, readAt: 5, archivedAt: null } },
       { path: 'workspaces/old/apiTokens/x', data: { userId: 'local-owner' } },
     ];
     const bytes = Buffer.from('hello');
@@ -230,9 +230,9 @@ describe('two people, each with their own app', () => {
     const done = statuses.find((s) => s.get('name') === 'Done')!;
     const at = Date.now();
     olive.engine.commit([
-      set(`workspaces/${workspaceId}/issues/${issue.id}/comments/c1`, { id: 'c1', issueId: issue.id, authorId: 'yg-agent', authorName: 'Brainiac', via: 'agent', body: 'Ready', mentions: [], reactions: {}, createdAt: at, updatedAt: at, editedAt: null, deletedAt: null }, false),
-      set(`users/olive/notifications/n1`, { id: 'n1', workspaceId, kind: 'agent_run', issueId: issue.id, issueIdentifier: issue.identifier, title: 'PR ready', actorId: 'yg-agent', createdAt: at, readAt: null, archivedAt: null }, false),
-      set(`workspaces/${workspaceId}/issues/${issue.id}`, { statusId: done.id, statusCategory: 'completed', completedAt: at, updatedAt: at, lastActorId: 'yg-agent', lastVia: 'agent' }),
+      set(`workspaces/${workspaceId}/issues/${issue.id}/comments/c1`, { id: 'c1', issueId: issue.id, authorId: 'brainiac-agent', authorName: 'Brainiac', via: 'agent', body: 'Ready', mentions: [], reactions: {}, createdAt: at, updatedAt: at, editedAt: null, deletedAt: null }, false),
+      set(`users/olive/notifications/n1`, { id: 'n1', workspaceId, kind: 'agent_run', issueId: issue.id, issueIdentifier: issue.identifier, title: 'PR ready', actorId: 'brainiac-agent', createdAt: at, readAt: null, archivedAt: null }, false),
+      set(`workspaces/${workspaceId}/issues/${issue.id}`, { statusId: done.id, statusCategory: 'completed', completedAt: at, updatedAt: at, lastActorId: 'brainiac-agent', lastVia: 'agent' }),
     ]);
     await olive.sync();
     expect(olive.refused).toEqual([]);
@@ -249,7 +249,7 @@ describe('two people, each with their own app', () => {
       set(`workspaces/${workspaceId}/agentRuns/r-mob`, {
         id: 'r-mob', issueId: 'i-mob', identifier: 'MOB-1', issueTitle: 'Chat from phone',
         teamId, teamPrivate: false, requestedBy: 'olive', runAsUserId: 'olive', agent: 'claude',
-        repoId: 'repo1', repoName: 'app', branch: 'yg/mob-1', baseBranch: 'main',
+        repoId: 'repo1', repoName: 'app', branch: 'brainiac/mob-1', baseBranch: 'main',
         status: 'running', chat: true, waiting: true, pendingInput: false, messageCount: 1,
         createdAt: at, updatedAt: at,
       }, false),

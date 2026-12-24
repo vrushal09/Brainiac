@@ -10,26 +10,26 @@
   --font-sans: 'Inter var', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-bg: var(--yg-bg);
-  --color-bg-subtle: var(--yg-bg-subtle);
-  --color-panel: var(--yg-panel);
-  --color-elevated: var(--yg-elevated);
-  --color-hover: var(--yg-hover);
-  --color-active: var(--yg-active);
-  --color-border: var(--yg-border);
-  --color-border-strong: var(--yg-border-strong);
-  --color-fg: var(--yg-fg);
-  --color-fg-muted: var(--yg-fg-muted);
-  --color-fg-subtle: var(--yg-fg-subtle);
-  --color-accent: var(--yg-accent);
-  --color-accent-fg: var(--yg-accent-fg);
-  --color-accent-soft: var(--yg-accent-soft);
-  --color-accent-text: var(--yg-accent-text);
-  --color-danger: var(--yg-danger);
-  --color-danger-fill: var(--yg-danger-fill);
-  --color-success: var(--yg-success);
-  --color-warning: var(--yg-warning);
-  --color-ring: var(--yg-ring);
+  --color-bg: var(--brainiac-bg);
+  --color-bg-subtle: var(--brainiac-bg-subtle);
+  --color-panel: var(--brainiac-panel);
+  --color-elevated: var(--brainiac-elevated);
+  --color-hover: var(--brainiac-hover);
+  --color-active: var(--brainiac-active);
+  --color-border: var(--brainiac-border);
+  --color-border-strong: var(--brainiac-border-strong);
+  --color-fg: var(--brainiac-fg);
+  --color-fg-muted: var(--brainiac-fg-muted);
+  --color-fg-subtle: var(--brainiac-fg-subtle);
+  --color-accent: var(--brainiac-accent);
+  --color-accent-fg: var(--brainiac-accent-fg);
+  --color-accent-soft: var(--brainiac-accent-soft);
+  --color-accent-text: var(--brainiac-accent-text);
+  --color-danger: var(--brainiac-danger);
+  --color-danger-fill: var(--brainiac-danger-fill);
+  --color-success: var(--brainiac-success);
+  --color-warning: var(--brainiac-warning);
+  --color-ring: var(--brainiac-ring);
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -42,68 +42,68 @@
   --text-xl: 18px;
   --text-2xl: 22px;
 
-  --shadow-lift: 0 0 0 1px var(--yg-border-strong), 0 18px 38px -10px rgb(0 0 0 / 0.35), 0 6px 12px -4px rgb(0 0 0 / 0.18);
-  --shadow-pop: 0 0 0 1px var(--yg-border), 0 8px 24px -4px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.08);
+  --shadow-lift: 0 0 0 1px var(--brainiac-border-strong), 0 18px 38px -10px rgb(0 0 0 / 0.35), 0 6px 12px -4px rgb(0 0 0 / 0.18);
+  --shadow-pop: 0 0 0 1px var(--brainiac-border), 0 8px 24px -4px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.08);
 
-  --animate-in: yg-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  @keyframes yg-in {
+  --animate-in: brainiac-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes brainiac-in {
     from { opacity: 0; transform: translateY(-2px) scale(0.985); }
     to { opacity: 1; transform: none; }
   }
 }
 
 :root {
-  --yg-bg: #ffffff;
-  --yg-bg-subtle: #f7f7f8;
-  --yg-panel: #fbfbfc;
-  --yg-elevated: #ffffff;
-  --yg-hover: #f0f0f2;
-  --yg-active: #e8e8ec;
-  --yg-border: #e6e6ea;
-  --yg-border-strong: #d3d3da;
-  --yg-fg: #17171c;
-  --yg-fg-muted: #5d5d6b;
-  --yg-fg-subtle: #6b6b77; /* ≥4.5:1 on bg, bg-subtle, hover (WCAG AA) */
-  --yg-accent: #fd5f8e;
-  --yg-accent-fg: #1f0610; /* on accent: 6.6:1 */
-  --yg-accent-soft: #ffe8ee;
-  --yg-accent-text: #bc1d53; /* accent-colored text: ≥4.5:1 on bg and accent-soft */
-  --yg-danger: #c92f35; /* text on white/panel: ≥ 4.98:1 */
-  --yg-danger-fill: #c92f35; /* behind white text: 5.3:1 */
-  --yg-success: #1f7a50; /* ≥4.5:1 as text, incl. on success/10 */
-  --yg-warning: #d6890b;
-  --yg-ring: #e54a7b;
-  --yg-selection: rgb(253 95 142 / 0.28);
-  --yg-scrollbar: #d3d3da;
-  --yg-drop: rgb(253 95 142 / 0.08);
+  --brainiac-bg: #ffffff;
+  --brainiac-bg-subtle: #f7f7f8;
+  --brainiac-panel: #fbfbfc;
+  --brainiac-elevated: #ffffff;
+  --brainiac-hover: #f0f0f2;
+  --brainiac-active: #e8e8ec;
+  --brainiac-border: #e6e6ea;
+  --brainiac-border-strong: #d3d3da;
+  --brainiac-fg: #17171c;
+  --brainiac-fg-muted: #5d5d6b;
+  --brainiac-fg-subtle: #6b6b77; /* ≥4.5:1 on bg, bg-subtle, hover (WCAG AA) */
+  --brainiac-accent: #fd5f8e;
+  --brainiac-accent-fg: #1f0610; /* on accent: 6.6:1 */
+  --brainiac-accent-soft: #ffe8ee;
+  --brainiac-accent-text: #bc1d53; /* accent-colored text: ≥4.5:1 on bg and accent-soft */
+  --brainiac-danger: #c92f35; /* text on white/panel: ≥ 4.98:1 */
+  --brainiac-danger-fill: #c92f35; /* behind white text: 5.3:1 */
+  --brainiac-success: #1f7a50; /* ≥4.5:1 as text, incl. on success/10 */
+  --brainiac-warning: #d6890b;
+  --brainiac-ring: #e54a7b;
+  --brainiac-selection: rgb(253 95 142 / 0.28);
+  --brainiac-scrollbar: #d3d3da;
+  --brainiac-drop: rgb(253 95 142 / 0.08);
   --row-h: 36px;
   color-scheme: light;
 }
 
 .dark {
-  --yg-bg: #0a0b0d;
-  --yg-bg-subtle: #0d0e11;
-  --yg-panel: #0f1013;
-  --yg-elevated: #15161a;
-  --yg-hover: #1b1d22;
-  --yg-active: #23262c;
-  --yg-border: #212329;
-  --yg-border-strong: #33363d;
-  --yg-fg: #ededed;
-  --yg-fg-muted: #adb1b8;
-  --yg-fg-subtle: #969aa2; /* ≥4.5:1 on all dark surfaces */
-  --yg-accent: #fd5f8e;
-  --yg-accent-fg: #1f0610; /* on accent: 6.6:1 */
-  --yg-accent-soft: #3a1622;
-  --yg-accent-text: #ff8fb0; /* ≥4.5:1 on dark surfaces and accent-soft */
-  --yg-danger: #ec5d5e; /* text on dark surfaces: ≥ 5.1:1 */
-  --yg-danger-fill: #c92f35; /* behind white text: 5.3:1 */
-  --yg-success: #3dd68c;
-  --yg-warning: #f1a10d;
-  --yg-ring: #fd5f8e;
-  --yg-selection: rgb(253 95 142 / 0.38);
-  --yg-scrollbar: #3c4047;
-  --yg-drop: rgb(253 95 142 / 0.09);
+  --brainiac-bg: #0a0b0d;
+  --brainiac-bg-subtle: #0d0e11;
+  --brainiac-panel: #0f1013;
+  --brainiac-elevated: #15161a;
+  --brainiac-hover: #1b1d22;
+  --brainiac-active: #23262c;
+  --brainiac-border: #212329;
+  --brainiac-border-strong: #33363d;
+  --brainiac-fg: #ededed;
+  --brainiac-fg-muted: #adb1b8;
+  --brainiac-fg-subtle: #969aa2; /* ≥4.5:1 on all dark surfaces */
+  --brainiac-accent: #fd5f8e;
+  --brainiac-accent-fg: #1f0610; /* on accent: 6.6:1 */
+  --brainiac-accent-soft: #3a1622;
+  --brainiac-accent-text: #ff8fb0; /* ≥4.5:1 on dark surfaces and accent-soft */
+  --brainiac-danger: #ec5d5e; /* text on dark surfaces: ≥ 5.1:1 */
+  --brainiac-danger-fill: #c92f35; /* behind white text: 5.3:1 */
+  --brainiac-success: #3dd68c;
+  --brainiac-warning: #f1a10d;
+  --brainiac-ring: #fd5f8e;
+  --brainiac-selection: rgb(253 95 142 / 0.38);
+  --brainiac-scrollbar: #3c4047;
+  --brainiac-drop: rgb(253 95 142 / 0.09);
   color-scheme: dark;
 }
 
@@ -119,25 +119,25 @@
     font-size: var(--text-base);
     font-feature-settings: 'cv11', 'ss01';
   }
-  *, ::before, ::after { border-color: var(--yg-border); }
+  *, ::before, ::after { border-color: var(--brainiac-border); }
   /* Tailwind leaves buttons with the arrow cursor; show the hand on everything clickable. */
   button:not(:disabled), [role='button']:not([aria-disabled='true']), [role='menuitem'], [role='option'], [role='tab'], [role='switch'],
   summary, select:not(:disabled), input:is([type='checkbox'], [type='radio']):not(:disabled), label:has(> input:is([type='checkbox'], [type='radio']):not(:disabled)) { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--yg-ring); outline-offset: 1px; border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--brainiac-ring); outline-offset: 1px; border-radius: 4px; }
   /* Text selection: a clear accent tint that keeps the text's own color readable in both themes. */
-  ::selection { background: var(--yg-selection); color: inherit; }
-  input::selection, textarea::selection { background: var(--yg-selection); }
-  input[type='checkbox'], input[type='radio'], input[type='range'], progress { accent-color: var(--yg-accent); }
+  ::selection { background: var(--brainiac-selection); color: inherit; }
+  input::selection, textarea::selection { background: var(--brainiac-selection); }
+  input[type='checkbox'], input[type='radio'], input[type='range'], progress { accent-color: var(--brainiac-accent); }
   /* Everything clickable eases between states and dips when pressed. `scale`, not `transform`: dragging owns transform. */
   button, a, [role='button'], [role='tab'], [role='menuitem'], input, textarea, select {
     transition: background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms, opacity 150ms, filter 150ms, scale 120ms;
   }
   button:not(:disabled):active { scale: 0.96; }
   /* Thin, quiet scrollbars that match the surfaces. */
-  * { scrollbar-width: thin; scrollbar-color: var(--yg-scrollbar) transparent; }
+  * { scrollbar-width: thin; scrollbar-color: var(--brainiac-scrollbar) transparent; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: var(--yg-scrollbar); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
-  ::-webkit-scrollbar-thumb:hover { background-color: var(--yg-fg-subtle); }
+  ::-webkit-scrollbar-thumb { background: var(--brainiac-scrollbar); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--brainiac-fg-subtle); }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
@@ -148,7 +148,7 @@
   /* Kanban drop placeholder: where the card will land. */
   .drop-slot {
     @apply rounded-md border border-dashed border-accent/60;
-    background: var(--yg-drop);
+    background: var(--brainiac-drop);
   }
   .drop-slot > * { visibility: hidden; }
   .row { height: var(--row-h); }
@@ -156,21 +156,21 @@
     @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-border bg-bg-subtle px-1 font-mono text-[10.5px] text-fg-muted;
   }
   .skeleton { @apply animate-pulse rounded-sm bg-hover; }
-  .prose-yg { @apply text-base leading-relaxed text-fg; }
-  .prose-yg p { @apply my-2; }
-  .prose-yg h1 { @apply mt-4 mb-2 text-xl font-semibold; }
-  .prose-yg h2 { @apply mt-4 mb-2 text-lg font-semibold; }
-  .prose-yg h3 { @apply mt-3 mb-1 font-semibold; }
-  .prose-yg ul { @apply my-2 list-disc pl-5; }
-  .prose-yg ol { @apply my-2 list-decimal pl-5; }
-  .prose-yg code { @apply rounded-sm bg-hover px-1 font-mono text-[0.9em]; }
-  .prose-yg pre { @apply my-2 overflow-x-auto rounded-md bg-bg-subtle p-3 font-mono text-sm; }
-  .prose-yg pre code { @apply bg-transparent p-0; }
-  .prose-yg a { @apply text-accent-text underline-offset-2 hover:underline; }
-  .prose-yg blockquote { @apply my-2 border-l-2 border-border-strong pl-3 text-fg-muted; }
-  .prose-yg table { @apply my-2 w-full border-collapse text-sm; }
-  .prose-yg th, .prose-yg td { @apply border border-border px-2 py-1 text-left; }
-  .prose-yg input[type='checkbox'] { @apply mr-1.5 align-middle; }
+  .prose-brainiac { @apply text-base leading-relaxed text-fg; }
+  .prose-brainiac p { @apply my-2; }
+  .prose-brainiac h1 { @apply mt-4 mb-2 text-xl font-semibold; }
+  .prose-brainiac h2 { @apply mt-4 mb-2 text-lg font-semibold; }
+  .prose-brainiac h3 { @apply mt-3 mb-1 font-semibold; }
+  .prose-brainiac ul { @apply my-2 list-disc pl-5; }
+  .prose-brainiac ol { @apply my-2 list-decimal pl-5; }
+  .prose-brainiac code { @apply rounded-sm bg-hover px-1 font-mono text-[0.9em]; }
+  .prose-brainiac pre { @apply my-2 overflow-x-auto rounded-md bg-bg-subtle p-3 font-mono text-sm; }
+  .prose-brainiac pre code { @apply bg-transparent p-0; }
+  .prose-brainiac a { @apply text-accent-text underline-offset-2 hover:underline; }
+  .prose-brainiac blockquote { @apply my-2 border-l-2 border-border-strong pl-3 text-fg-muted; }
+  .prose-brainiac table { @apply my-2 w-full border-collapse text-sm; }
+  .prose-brainiac th, .prose-brainiac td { @apply border border-border px-2 py-1 text-left; }
+  .prose-brainiac input[type='checkbox'] { @apply mr-1.5 align-middle; }
 }
 
 /* Theme switch: the whole page cross-fades as one picture (View Transitions), so nothing lags behind. */
@@ -185,24 +185,24 @@
 }
 
 /* The card in hand while dragging: lifts and tilts slightly on pickup. */
-.yg-lift { animation: yg-lift 160ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
-@keyframes yg-lift {
+.brainiac-lift { animation: brainiac-lift 160ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+@keyframes brainiac-lift {
   from { transform: scale(1) rotate(0deg); }
   to { transform: scale(1.03) rotate(1.5deg); }
 }
 
-.yg-slide { animation: yg-slide 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes yg-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.brainiac-slide { animation: brainiac-slide 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes brainiac-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 
 /* Arrivals. `backwards` only, so nothing keeps a transform afterwards (that would trap fixed and sticky children). */
-@keyframes yg-rise { from { opacity: 0; translate: 0 8px; } }
-#main > :not([data-panel]), nav[aria-label='Main'] [role='group'] > *, [data-panel] section, [aria-label='Activity'] li, .yg-rise {
-  animation: yg-rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+@keyframes brainiac-rise { from { opacity: 0; translate: 0 8px; } }
+#main > :not([data-panel]), nav[aria-label='Main'] [role='group'] > *, [data-panel] section, [aria-label='Activity'] li, .brainiac-rise {
+  animation: brainiac-rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 [data-panel] section:nth-of-type(2) { animation-delay: 40ms; }
 [data-panel] section:nth-of-type(3) { animation-delay: 80ms; }
 [data-panel] section:nth-of-type(n + 4) { animation-delay: 120ms; }
 [role='menu'], [role='listbox'] { animation: var(--animate-in); }
 
-.yg-fade { animation: yg-fade 140ms ease-out; }
-@keyframes yg-fade { from { opacity: 0; } to { opacity: 1; } }
+.brainiac-fade { animation: brainiac-fade 140ms ease-out; }
+@keyframes brainiac-fade { from { opacity: 0; } to { opacity: 1; } }

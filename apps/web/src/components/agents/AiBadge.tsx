@@ -1,6 +1,6 @@
 import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { Issue } from '@yg/domain';
+import type { Issue } from '@brainiac/domain';
 import { useIssueRuns, useWorkspaceRuns } from '@/data/agents';
 import { useWorkspace } from '@/data/workspace';
 

@@ -1,4 +1,4 @@
-import type { AgentKind, ClaimedRun, DeviceAdapter, DeviceRepoMapping, RunnerHeartbeat, RunnerMessages, RunnerReport, ReplyOptions, RunFile } from '@yg/domain';
+import type { AgentKind, ClaimedRun, DeviceAdapter, DeviceRepoMapping, RunnerHeartbeat, RunnerMessages, RunnerReport, ReplyOptions, RunFile } from '@brainiac/domain';
 
 export interface HeartbeatResult {
   device: { id: string; name: string; adapter: DeviceAdapter; maxConcurrent: number; paused: boolean; repos: Record<string, DeviceRepoMapping> };

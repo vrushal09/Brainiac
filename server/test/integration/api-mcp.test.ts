@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { Request, Response } from '../../src/platform/https.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY, CLIENT_CAPABILITIES_META_KEY } from '@modelcontextprotocol/server';
-import { tools } from '@yg/mcp';
+import { tools } from '@brainiac/mcp';
 import { apiHandler } from '../../src/api/index.js';
 import { mcpClient } from '../../src/api/operations.js';
 import { auth, db } from '../../src/core/admin.js';
@@ -97,7 +97,7 @@ async function rpc(path: string, token: string, method: string, params?: unknown
       params: {
         ...(params as object), _meta: {
           [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
-          [CLIENT_INFO_META_KEY]: { name: 'yg-emulator-tests', version: '1.0.0' },
+          [CLIENT_INFO_META_KEY]: { name: 'brainiac-emulator-tests', version: '1.0.0' },
           [CLIENT_CAPABILITIES_META_KEY]: {},
         },
       },
@@ -238,7 +238,7 @@ describe('Brainiac REST and MCP with emulator data', () => {
     expect(new Set([...first.body.data, ...second.body.data].map((issue) => issue.id)).size).toBe(3);
   });
 
-  it('YG-16: cursors are opaque and bound to the caller and the query', async () => {
+  it('BR-16: cursors are opaque and bound to the caller and the query', async () => {
     const team = await createTeam(owner, { workspaceId: workspace.workspaceId, name: 'Opaque', key: 'OPQ', private: false });
     const client = mcpClient(await verifyApiToken(all, 'mcp'));
     for (let i = 0; i < 3; i++) await tool('create_issue').handler(client, { workspaceId: workspace.workspaceId, teamId: team.teamId, title: `Opaque ${i}` });
@@ -327,9 +327,9 @@ it('searches documents, snapshots revisions, and replays a successful edit', asy
 });
 
 it('runs the built stdio binary against the authenticated emulator-backed REST handler', async () => {
-  const command = fileURLToPath(new URL('../../../packages/mcp/bin/yg-mcp.js', import.meta.url));
+  const command = fileURLToPath(new URL('../../../packages/mcp/bin/brainiac-mcp.js', import.meta.url));
   const child = spawn(process.execPath, [command], {
-    env: { ...process.env, YG_API_URL: `${base}/api/v1`, YG_API_TOKEN: read }, stdio: 'pipe',
+    env: { ...process.env, BRAINIAC_API_URL: `${base}/api/v1`, BRAINIAC_API_TOKEN: read }, stdio: 'pipe',
   });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const exit = once(child, 'exit');
@@ -338,7 +338,7 @@ it('runs the built stdio binary against the authenticated emulator-backed REST h
       jsonrpc: '2.0', id: 1, method: 'tools/call',
       params: { name: 'list_workspaces', arguments: {}, _meta: {
         [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
-        [CLIENT_INFO_META_KEY]: { name: 'yg-stdio-test', version: '1.0.0' },
+        [CLIENT_INFO_META_KEY]: { name: 'brainiac-stdio-test', version: '1.0.0' },
         [CLIENT_CAPABILITIES_META_KEY]: {},
       } },
     }) + '\n');
@@ -352,7 +352,7 @@ it('runs the built stdio binary against the authenticated emulator-backed REST h
   }
 });
 
-it('YG-14: sensitive MCP actions wait for the user\'s approval from a signed-in session', async () => {
+it('BR-14: sensitive MCP actions wait for the user\'s approval from a signed-in session', async () => {
   const { resolveApproval } = await import('../../src/mcp/approvals.js');
   const { workspaceId } = workspace;
   const client = mcpClient(await verifyApiToken(all, 'mcp'));
@@ -385,11 +385,11 @@ it('YG-14: sensitive MCP actions wait for the user\'s approval from a signed-in 
   await expect(client.updateProject({ workspaceId, projectId: project.data.id, private: false } as never)).rejects.toMatchObject({ code: 'permission-denied' });
 });
 
-it('YG-14: REST requests from the stdio MCP server are held too', async () => {
+it('BR-14: REST requests from the stdio MCP server are held too', async () => {
   const { workspaceId } = workspace;
   const project = await call<Entity>(`/workspaces/${workspaceId}/projects`, { token: all, method: 'POST', body: { name: 'Stdio approval', private: true } });
   const response = await fetch(`${base}/api/v1/workspaces/${workspaceId}/projects/${project.body.data.id}`, {
-    method: 'PATCH', headers: { Authorization: `Bearer ${all}`, 'Content-Type': 'application/json', 'X-YG-Agent': 'mcp' }, body: JSON.stringify({ private: false }),
+    method: 'PATCH', headers: { Authorization: `Bearer ${all}`, 'Content-Type': 'application/json', 'X-Brainiac-Agent': 'mcp' }, body: JSON.stringify({ private: false }),
   });
   expect(response.status).toBe(HTTP_PRECONDITION);
   expect((await db.doc(`workspaces/${workspaceId}/projects/${project.body.data.id}`).get()).get('private')).toBe(true);
@@ -579,7 +579,7 @@ describe('workspace import and export', () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(csvPage.status).toBe(200);
-    const csvCursor = csvPage.headers.get('X-YG-Next-Cursor');
+    const csvCursor = csvPage.headers.get('X-Brainiac-Next-Cursor');
     expect(csvCursor).toMatch(/^c_[A-Za-z0-9_-]{32}$/);
     await csvPage.text();
     const secondCsvPage = await fetch(`${base}/api/v1${root}/export/issues.csv?limit=1&cursor=${csvCursor}`, {

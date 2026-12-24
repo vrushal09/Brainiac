@@ -5,7 +5,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dataDir } from '@yg/localdb/admin';
+import { dataDir } from '@brainiac/localdb/admin';
 import { db } from '../core/admin.js';
 
 const keyFile = () => join(dataDir(), 'workflow-pack.key');

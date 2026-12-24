@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronRight, Copy } from 'lucide-react';
 import { toast } from 'sonner';
-import { AGENT_KINDS, AGENT_LABEL, AGENT_LOGIN, AUTO_START_LABEL, AUTO_START_MODES, deviceOnline, MAX_USER_PARALLEL, normalizeAgentPriority, userAgentPriority, userParallelLimit, type AgentKind, type AutoStartMode, type Device, type DeviceAccount } from '@yg/domain';
+import { AGENT_KINDS, AGENT_LABEL, AGENT_LOGIN, AUTO_START_LABEL, AUTO_START_MODES, deviceOnline, MAX_USER_PARALLEL, normalizeAgentPriority, userAgentPriority, userParallelLimit, type AgentKind, type AutoStartMode, type Device, type DeviceAccount } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { agentCall, useAutoStart, useDevices } from '@/data/agents';
 import { desktop } from '@/lib/desktop';
@@ -15,7 +15,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { inputCls } from '@/components/ui/misc';
 import { AntigravityLogo, ClaudeLogo, OpenAiLogo } from '@/components/ui/BrandIcons';
 
-declare const __YG_REPO_DIR__: string;
+declare const __BRAINIAC_REPO_DIR__: string;
 
 const LOGO: Record<AgentKind, () => React.JSX.Element> = { claude: ClaudeLogo, codex: OpenAiLogo, antigravity: AntigravityLogo };
 
@@ -381,12 +381,12 @@ function ConnectDialog({ agent, devices, onClose, onSelect }: {
 }
 
 function RunCommand({ agent, token, connected }: { agent: AgentKind; token: string; connected?: boolean }) {
-  const folder = __YG_REPO_DIR__ ? __YG_REPO_DIR__.replace(/[\\/]+$/, '') : 'C:\\path\\to\\yg-project-management';
+  const folder = __BRAINIAC_REPO_DIR__ ? __BRAINIAC_REPO_DIR__.replace(/[\\/]+$/, '') : 'C:\\path\\to\\brainiac';
   const command = [
     `cd "${folder}"`,
     'npm install',
     'npm run build -w packages/domain -w packages/runner',
-    `node packages/runner/bin/yg-runner.js connect --agent ${agent} --url ${runnerUrl()} --token ${token}`,
+    `node packages/runner/bin/brainiac-runner.js connect --agent ${agent} --url ${runnerUrl()} --token ${token}`,
   ].join('; ');
   return (
     <>
@@ -396,7 +396,7 @@ function RunCommand({ agent, token, connected }: { agent: AgentKind; token: stri
         <Button size="icon" variant="ghost" aria-label="Copy the command" onClick={() => void navigator.clipboard.writeText(command).then(() => toast.success('Copied'))}><Copy size={14} /></Button>
       </div>
       <ul className="list-disc space-y-0.5 pl-4 text-xs text-fg-muted">
-        {!__YG_REPO_DIR__ && <li>Replace the folder with where your copy of the Brainiac project is.</li>}
+        {!__BRAINIAC_REPO_DIR__ && <li>Replace the folder with where your copy of the Brainiac project is.</li>}
         <li>It uses the {AGENT_LABEL[agent]} account signed in on your PC, and opens the sign-in if there is none. For another account, run <code>{AGENT_LOGIN[agent]}</code> first.</li>
         <li>Keep that window open. Your password stays on your PC.</li>
       </ul>

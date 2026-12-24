@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
-import type { Attachment } from '@yg/domain';
+import type { Attachment } from '@brainiac/domain';
 import type { Request, Response } from '../../src/platform/https.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';

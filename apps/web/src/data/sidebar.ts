@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { doc, onSnapshot, setDoc } from '@yg/localdb/client';
+import { doc, onSnapshot, setDoc } from '@brainiac/localdb/client';
 import { auth, db } from '@/lib/local';
 
 /**
@@ -26,7 +26,7 @@ function readLocal(key: string): SidebarPrefs {
 
 export function useSidebarPrefs(workspaceId: string) {
   const uid = auth.currentUser?.uid;
-  const localKey = `yg.sidebar.${workspaceId}`;
+  const localKey = `brainiac.sidebar.${workspaceId}`;
   // Remember which workspace the state belongs to, so switching workspaces reads that workspace's copy at once.
   const [state, setState] = useState<{ key: string; prefs: SidebarPrefs }>(() => ({ key: localKey, prefs: readLocal(localKey) }));
   const prefs = state.key === localKey ? state.prefs : readLocal(localKey);

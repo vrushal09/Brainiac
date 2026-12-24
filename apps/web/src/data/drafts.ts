@@ -1,4 +1,4 @@
-import type { Priority } from '@yg/domain';
+import type { Priority } from '@brainiac/domain';
 
 /** A new issue closed before it was created, kept per project until it is. */
 export interface IssueDraft {

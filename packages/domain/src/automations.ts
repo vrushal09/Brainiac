@@ -4,7 +4,7 @@ import { idSchema, PRIORITIES, STATUS_CATEGORIES, type Issue } from './model.js'
 export const MAX_WORKSPACE_AUTOMATIONS = 50;
 export const MAX_AUTOMATION_DEPTH = 3;
 export const MAX_AUTOMATION_RUNS_PER_HOUR = 500;
-export const AUTOMATION_ACTOR_ID = 'yg-automation';
+export const AUTOMATION_ACTOR_ID = 'brainiac-automation';
 
 const category = z.enum(STATUS_CATEGORIES);
 const priority = z.literal(PRIORITIES);

@@ -1,6 +1,6 @@
-import type { QueryDocumentSnapshot } from '@yg/localdb/admin';
+import type { QueryDocumentSnapshot } from '@brainiac/localdb/admin';
 import { onSchedule } from '../platform/events.js';
-import { automationDayAfter, evaluateAutomation } from '@yg/domain';
+import { automationDayAfter, evaluateAutomation } from '@brainiac/domain';
 import { db, now, REGION } from '../core/admin.js';
 import { storedAutomation } from '../services/automations.js';
 import { runAutomation, type AutomationIssue } from './engine.js';

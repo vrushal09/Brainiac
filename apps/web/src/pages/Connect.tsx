@@ -1,7 +1,7 @@
 import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { collection, getDocs, limit, query } from '@yg/localdb/client';
+import { collection, getDocs, limit, query } from '@brainiac/localdb/client';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { db } from '@/lib/local';

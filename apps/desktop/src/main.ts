@@ -2,6 +2,7 @@
  * Brainiac desktop: a window on the Brainiac web app plus the Claude Code on this PC. The page never passes programs or
  * arbitrary paths; it names an account, a session, or a folder the user picked here.
  */
+import './legacy.js';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, shell, Tray, type IpcMainInvokeEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -9,7 +10,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeAgentPriority, type AgentKind, type DesktopAccount, type DesktopProviders, type DesktopSend, type SetupInput, type SetupStepId } from '@yg/domain';
+import { normalizeAgentPriority, type AgentKind, type DesktopAccount, type DesktopProviders, type DesktopSend, type SetupInput, type SetupStepId } from '@brainiac/domain';
 import { findAccounts } from '../../../packages/runner/src/accounts.js';
 import { exec } from '../../../packages/runner/src/exec.js';
 import { createAppLog } from './app-log.js';
@@ -17,12 +18,12 @@ import { childEnv, claudeArgs, findClaude, runTurn, type Turn } from './claude.j
 import { allProviders, completeWithAntigravity, completeWithCodex, connectProvider, findAntigravity, findCodex, providerStatus } from './providers.js';
 import { readUsage } from './usage.js';
 import { findSession, listSessions, readTranscript } from './sessions.js';
-import { startServer, workflowsBusy, type YgServer } from '@yg/server';
+import { startServer, workflowsBusy, type BrainiacServer } from '@brainiac/server';
 import { agentDevice, agentsBusy, codeFolder, forgetCodeFolder, pickCodeFolder, resumeAgents, startAgent, stopAgents } from './agent-runner.js';
 import { checkStep, disconnect, reconnect, runStep, saveSetup, setupStatus } from './setup.js';
 import { checkUpdate, currentUpdate, installUpdate, watchForUpdates } from './updates.js';
 
-const PORT = Number(process.env.YG_PORT) || 47100;
+const PORT = Number(process.env.BRAINIAC_PORT) || 47100;
 const here = dirname(fileURLToPath(import.meta.url));
 /** Where apps/web/dist is: the checkout, or the installed app's resources. */
 const repo = app.isPackaged ? process.resourcesPath : join(here, '..', '..', '..');
@@ -33,7 +34,7 @@ if (process.platform === 'darwin') {
 
 interface Settings { configDirs: string[]; folders: string[]; provider: AgentKind | null; providerPriority: AgentKind[] }
 
-let server: YgServer;
+let server: BrainiacServer;
 let window: BrowserWindow | null = null;
 const turns = new Map<string, Turn>();
 let commandsAllowed = false;
@@ -119,7 +120,7 @@ async function send(input: DesktopSend): Promise<{ runId: string }> {
   }
 
   const runId = randomUUID();
-  const emit = (event: object) => { if (window && !window.isDestroyed()) window.webContents.send('yg:event', { runId, ...event }); };
+  const emit = (event: object) => { if (window && !window.isDestroyed()) window.webContents.send('brainiac:event', { runId, ...event }); };
   turns.set(runId, runTurn({
     binary, args: claudeArgs(input), cwd, env: childEnv(process.env, config.env), prompt: input.prompt,
     onMessage: (message) => emit({ kind: 'message', message }),
@@ -135,7 +136,7 @@ async function complete(prompt: unknown): Promise<string> {
   const order = normalizeAgentPriority(provider ? [provider, ...providerPriority] : providerPriority);
   const installed = order.filter((agent) => (agent === 'claude' ? findClaude() : agent === 'codex' ? findCodex() : findAntigravity()));
   if (!installed.length) throw new Error('No AI agent CLI was found on this PC');
-  const cwd = await mkdtemp(join(tmpdir(), 'vbot-assist-'));
+  const cwd = await mkdtemp(join(tmpdir(), 'brainiac-assist-'));
   try {
     let lastError: unknown;
     for (const agent of installed) {
@@ -167,16 +168,16 @@ async function complete(prompt: unknown): Promise<string> {
 async function voiceTyping() {
   if (process.platform !== 'win32') throw new Error('Voice input needs Windows voice typing');
   const script = [
-    `Add-Type -Namespace Yg -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'`,
+    `Add-Type -Namespace Brainiac -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'`,
     // Win down, H down, H up, Win up.
-    ...[[0x5b, 0], [0x48, 0], [0x48, 2], [0x5b, 2]].map(([key, flags]) => `[Yg.Keys]::keybd_event(${key}, 0, ${flags}, [System.UIntPtr]::Zero)`),
+    ...[[0x5b, 0], [0x48, 0], [0x48, 2], [0x5b, 2]].map(([key, flags]) => `[Brainiac.Keys]::keybd_event(${key}, 0, ${flags}, [System.UIntPtr]::Zero)`),
   ].join('; ');
   const done = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]);
   if (done.code !== 0) throw new Error('Windows voice typing could not be opened. Press Win+H');
 }
 
 function handle<A extends unknown[]>(channel: string, fn: (...args: A) => unknown) {
-  ipcMain.handle(`yg:${channel}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+  ipcMain.handle(`brainiac:${channel}`, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     if (!event.senderFrame?.url.startsWith(`${server.origin}/`)) throw new Error('Not allowed');
     return fn(...(args as A));
   });
@@ -336,6 +337,6 @@ else {
     register();
     createWindow();
     void resumeAgents(server.origin, async () => (await settings()).providerPriority);
-    watchForUpdates((update) => { if (window && !window.isDestroyed()) window.webContents.send('yg:update', update); });
+    watchForUpdates((update) => { if (window && !window.isDestroyed()) window.webContents.send('brainiac:update', update); });
   });
 }

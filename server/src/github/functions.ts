@@ -1,5 +1,5 @@
 /** The `github` callable: connect, list repositories, check access, disconnect. */
-import { githubActionSchema } from '@yg/domain';
+import { githubActionSchema } from '@brainiac/domain';
 import { auth, REGION } from '../core/admin.js';
 import { authorize } from '../core/authz.js';
 import { parse, toHttpsError } from '../core/errors.js';

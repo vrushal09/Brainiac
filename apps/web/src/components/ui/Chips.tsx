@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { StatusCategory } from '@yg/domain';
+import type { StatusCategory } from '@brainiac/domain';
 import { cn } from '@/lib/utils';
 import { LabelDot, StatusIcon } from './icons';
 
@@ -12,7 +12,7 @@ import { LabelDot, StatusIcon } from './icons';
  * every label / field chip from `LabelTag`. Do not hand-roll pills elsewhere.
  */
 
-const text = (color: string) => `color-mix(in srgb, ${color} 80%, var(--yg-fg))`;
+const text = (color: string) => `color-mix(in srgb, ${color} 80%, var(--brainiac-fg))`;
 const tint = (color: string) => `color-mix(in srgb, ${color} 14%, transparent)`;
 
 const BASE = 'inline-flex h-6 max-w-full shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap';
@@ -29,11 +29,11 @@ export function StatusPill({ category, color, children, className }: { category:
 export type StatusTone = 'success' | 'danger' | 'warning' | 'accent' | 'neutral';
 
 const TONE_COLOR: Record<StatusTone, string> = {
-  success: 'var(--yg-success)',
-  danger: 'var(--yg-danger)',
-  warning: 'var(--yg-warning)',
-  accent: 'var(--yg-accent-text)',
-  neutral: 'var(--yg-fg-muted)',
+  success: 'var(--brainiac-success)',
+  danger: 'var(--brainiac-danger)',
+  warning: 'var(--brainiac-warning)',
+  accent: 'var(--brainiac-accent-text)',
+  neutral: 'var(--brainiac-fg-muted)',
 };
 
 /** Same pill as `StatusPill`, for states that are not issue statuses (runs, workflows, webhooks, devices). */

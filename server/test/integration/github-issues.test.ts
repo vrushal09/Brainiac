@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Issue } from '@yg/domain';
+import type { Issue } from '@brainiac/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auth, db } from '../../src/core/admin.js';
 import type { Actor } from '../../src/core/authz.js';

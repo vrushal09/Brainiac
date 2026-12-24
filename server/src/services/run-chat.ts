@@ -2,11 +2,11 @@
  * The chat of an agent run: what the agent says and does (posted by its device), and replies from the person
  * it works for, which the device hands to the same agent session.
  */
-import type { Transaction } from '@yg/localdb/admin';
+import type { Transaction } from '@brainiac/localdb/admin';
 import {
   isActiveRunStatus, MAX_RUN_MESSAGES, PREVIEW_REQUEST, runnerMessagesSchema, statusTransitionPatch,
   type AgentRun, type Issue, type ReplyOptions, type RunMessage,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, type Actor } from '../core/authz.js';
 import { AppError, parse } from '../core/errors.js';

@@ -5,7 +5,7 @@
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
-import { isPublicWebhookAddress, publicWebhookUrl } from '@yg/domain';
+import { isPublicWebhookAddress, publicWebhookUrl } from '@brainiac/domain';
 
 export interface HttpRequest {
   url: string;

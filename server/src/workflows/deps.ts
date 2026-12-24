@@ -7,8 +7,8 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { dataDir } from '@yg/localdb/admin';
-import { parsePackage } from '@yg/domain';
+import { dataDir } from '@brainiac/localdb/admin';
+import { parsePackage } from '@brainiac/domain';
 
 export interface Installed { path: string[]; env: Record<string, string> }
 export type Installer = (command: string, args: string[], cwd: string) => Promise<void>;

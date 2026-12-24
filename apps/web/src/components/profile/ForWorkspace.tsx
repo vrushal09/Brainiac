@@ -4,7 +4,7 @@ import { useWorkspaceLoader, WorkspaceProvider } from '@/data/workspace';
 import { inputCls, Spinner } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
 
-const KEPT = 'yg.profile.workspace';
+const KEPT = 'brainiac.profile.workspace';
 
 /** Profile pages for the settings a person has per workspace: choose it, then show them. */
 export function ForWorkspace({ children }: { children: ReactNode }) {

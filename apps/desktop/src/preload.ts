@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DesktopBridge, DesktopEvent, DesktopUpdate } from '@yg/domain';
+import type { DesktopBridge, DesktopEvent, DesktopUpdate } from '@brainiac/domain';
 
-const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(`yg:${channel}`, ...args) as Promise<never>;
+const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(`brainiac:${channel}`, ...args) as Promise<never>;
 
 const bridge: DesktopBridge = {
   setup: {
@@ -18,8 +18,8 @@ const bridge: DesktopBridge = {
   installUpdate: () => invoke('installUpdate'),
   onUpdate: (listener) => {
     const handler = (_: unknown, update: DesktopUpdate) => listener(update);
-    ipcRenderer.on('yg:update', handler);
-    return () => { ipcRenderer.removeListener('yg:update', handler); };
+    ipcRenderer.on('brainiac:update', handler);
+    return () => { ipcRenderer.removeListener('brainiac:update', handler); };
   },
   providers: () => invoke('providers'),
   dictate: () => invoke('dictate'),
@@ -42,9 +42,9 @@ const bridge: DesktopBridge = {
   complete: (prompt) => invoke('complete', prompt),
   onEvent: (listener) => {
     const handler = (_: unknown, event: DesktopEvent) => listener(event);
-    ipcRenderer.on('yg:event', handler);
-    return () => { ipcRenderer.removeListener('yg:event', handler); };
+    ipcRenderer.on('brainiac:event', handler);
+    return () => { ipcRenderer.removeListener('brainiac:event', handler); };
   },
 };
 
-contextBridge.exposeInMainWorld('ygDesktop', bridge);
+contextBridge.exposeInMainWorld('brainiacDesktop', bridge);

@@ -49,7 +49,7 @@ Each action has a `type` and the fields below. Values use workspace document IDs
 | `assign_user`, `unassign_user` | `userId`. Added assignees must be active members who can see the team |
 | `set_project` | `projectId` for an active, visible project or `null` to clear it. Changing projects clears the milestone |
 | `set_cycle` | `cycleId` for a non-completed cycle belonging to the issue's team or `null` to clear it |
-| `add_comment` | `body` in Markdown, up to 20,000 characters. Author is **YG Automation** and `via` is `automation` |
+| `add_comment` | `body` in Markdown, up to 20,000 characters. Author is **Brainiac Automation** and `via` is `automation` |
 | `notify_users` | `userIds`, 1–20 per action. Creates inbox notifications of kind `automation` only for active members who can see the issue's team |
 | `start_agent_run` | `deviceId` or `null` (any device that can take it). Starts a coding agent on the issue's title and description ([agent runs](AGENT_RUNS.md)). Issues in a project with no code set up, or with a run already active, are skipped. The rule's creator needs `agents.run` |
 | `send_webhook` | `webhookId` for an enabled workspace subscription that includes the issue's team. Enqueues a signed `automation.run` delivery through the [webhook queue](WEBHOOKS.md) |
@@ -58,7 +58,7 @@ The explicit webhook action uses the subscription's destination, team filter, si
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Permissions, retries, and history
 
-Active workspace admins and owners need `automations.manage` to use the API. Scoped tokens also need `admin`. At execution time, YG checks the creator's current membership and effective `automations.manage` permission. A creator with a custom role must be able to see the relevant team. The creator also needs the action's underlying issue, comment, or webhook permission where applicable. Demotion, deactivation, or loss of team access can cause an attempt to fail. Edits to an automation preserve its creator. The server only executes definitions it registered through the API.
+Active workspace admins and owners need `automations.manage` to use the API. Scoped tokens also need `admin`. At execution time, Brainiac checks the creator's current membership and effective `automations.manage` permission. A creator with a custom role must be able to see the relevant team. The creator also needs the action's underlying issue, comment, or webhook permission where applicable. Demotion, deactivation, or loss of team access can cause an attempt to fail. Edits to an automation preserve its creator. The server only executes definitions it registered through the API.
 
 Every source change can start a chain of up to three automation executions along any path. Automation-authored writes carry the run ID and ancestry. A given rule can execute only once for that chain root, even if multiple branches reach it. Replayed issue or comment events and repeated scheduler invocations reuse the same run identity. Each rule admits up to 500 attempts per fixed UTC hour, including errors and matches whose actions need no changes. Additional matches set `lastError` and do not add run entries. Scheduled scans stop for that rule when capped.
 

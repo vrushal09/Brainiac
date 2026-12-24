@@ -1,8 +1,8 @@
-import { atLeast, idSchema, type Issue, type Milestone, type Project } from '@yg/domain';
+import { atLeast, idSchema, type Issue, type Milestone, type Project } from '@brainiac/domain';
 import {
   milestoneCreate, milestoneUpdate, projectCreate, projectUpdate,
-} from '@yg/mcp';
-import type { Transaction } from '@yg/localdb/admin';
+} from '@brainiac/mcp';
+import type { Transaction } from '@brainiac/localdb/admin';
 import { z } from 'zod';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';

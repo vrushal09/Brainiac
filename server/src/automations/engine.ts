@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { FieldValue, type DocumentReference, type Transaction } from '@yg/localdb/admin';
+import { FieldValue, type DocumentReference, type Transaction } from '@brainiac/localdb/admin';
 import {
   AUTOMATION_ACTOR_ID, automationChainCanRun, automationInScope, evaluateAutomation, isRole,
   MAX_AUTOMATION_DEPTH, MAX_AUTOMATION_RUNS_PER_HOUR, MAX_WORKSPACE_AUTOMATIONS, memberCanSeeTeam, STATUS_CATEGORIES,
   statusTransitionPatch, webhookTeamMatches, type AutomationAction, type AutomationEvent, type Issue, type Project,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { assertCanSeeTeam, authorize, require, type WorkspaceContext, isWorkspacePaused } from '../core/authz.js';
 import { AppError } from '../core/errors.js';

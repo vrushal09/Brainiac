@@ -6,7 +6,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dataDir } from '@yg/localdb/admin';
+import { dataDir } from '@brainiac/localdb/admin';
 import { db } from '../core/admin.js';
 import { AppError } from '../core/errors.js';
 import { githubHeaders, githubHttp, TransportError } from './http.js';

@@ -27,7 +27,7 @@ your teammates join with a team key (details and limits: `docs/TEAM_MODE.md`). Y
    Redeploy whenever they change. This works on the free plan.
 
 To use another project, put its web settings in `.env` (see `.env.example`; for the installed app,
-`%LOCALAPPDATA%\YG\.env`). ImageKit keys go there too; never give them to others.
+`%LOCALAPPDATA%\Brainiac\.env`). ImageKit keys go there too; never give them to others.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> First-run setup (desktop app)
 

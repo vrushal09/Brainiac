@@ -3,8 +3,8 @@
  * follows its checks and merges it. Brainiac acts on GitHub only for the workspace's repositories, only
  * on the run's own branch, and never around branch protection.
  */
-import type { AgentRepo, AgentRun, FollowUpKind, MergeMethod, RunPullRequest } from '@yg/domain';
-import { CHECKS_SETTLE_MS, mergeBlocker, prNumberFromUrl, repoSlug, statusTransitionPatch, type Issue, type WorkflowStatus } from '@yg/domain';
+import type { AgentRepo, AgentRun, FollowUpKind, MergeMethod, RunPullRequest } from '@brainiac/domain';
+import { CHECKS_SETTLE_MS, mergeBlocker, prNumberFromUrl, repoSlug, statusTransitionPatch, type Issue, type WorkflowStatus } from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { isOthers } from '../platform/auth.js';

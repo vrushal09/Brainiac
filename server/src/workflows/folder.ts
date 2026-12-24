@@ -1,8 +1,8 @@
 /** Where a workflow's agent works: the folder chosen on this PC for the project's code, and a folder per run for its notes. */
 import { readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { dataDir } from '@yg/localdb/admin';
-import { MAX_AGENT_REPOS, projectRepo, type AgentRepo } from '@yg/domain';
+import { dataDir } from '@brainiac/localdb/admin';
+import { MAX_AGENT_REPOS, projectRepo, type AgentRepo } from '@brainiac/domain';
 import { db } from '../core/admin.js';
 
 export type CodeFolderLookup = (repoUrl: string) => Promise<string | null>;

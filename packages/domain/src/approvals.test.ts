@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { approvalRequired, canonicalChange } from './approvals.js';
 
-describe('approvalRequired (YG-14)', () => {
+describe('approvalRequired', () => {
   it('holds destructive and visibility-changing agent actions', () => {
     expect(approvalRequired('deleteMilestone', { milestoneId: 'm1', confirm: true })?.action).toBe('milestone.delete');
     expect(approvalRequired('updateProject', { projectId: 'p', private: false })?.summary).toMatch(/visible to the whole workspace/);

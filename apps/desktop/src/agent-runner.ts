@@ -6,7 +6,7 @@ import { app } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { repoSlug, type AgentKind } from '@yg/domain';
+import { repoSlug, type AgentKind } from '@brainiac/domain';
 import { createApi, RunnerApiError } from '../../../packages/runner/src/api.js';
 import { writePrivateJson } from '../../../packages/runner/src/config.js';
 import { exec, spawnLogged } from '../../../packages/runner/src/exec.js';

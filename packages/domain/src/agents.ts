@@ -1,7 +1,7 @@
 /**
  * Agent runs: Brainiac as the control plane for coding agents on registered devices (docs/AGENT_RUNS.md).
  *
- *  - A **device** is a machine running `yg-runner`. It authenticates with its own device token, polls
+ *  - A **device** is a machine running `brainiac-runner`. It authenticates with its own device token, polls
  *    Brainiac (outbound only) and starts work through an adapter (`paradev` or a configured `command`).
  *  - A **repository** describes a codebase agents work on: URL, branches, conventions, test command,
  *    preview URL pattern. Each device maps the repositories it has checked out (device-specific config).
@@ -81,7 +81,7 @@ export const DEVICE_ONLINE_WINDOW_MS = 90_000;
 /** A claimed run must be launched within this lease, or the sweeper puts it back in the queue. */
 export const RUN_CLAIM_LEASE_MS = 10 * 60_000;
 export const MAX_RUN_ATTEMPTS = 3;
-export const DEVICE_TOKEN_PREFIX = 'ygd_';
+export const DEVICE_TOKEN_PREFIX = 'brd_';
 
 export function isActiveRunStatus(status: string): boolean {
   return (ACTIVE_RUN_STATUSES as readonly string[]).includes(status);
@@ -108,7 +108,7 @@ const text = (max: number) => z.string().max(max);
 const branchName = z.string().trim().min(1).max(120)
   .regex(/^(?!\/|.*(?:\/\/|\.\.|@\{|\.lock$|\/$))[A-Za-z0-9._/-]+$/, 'Use letters, digits, ".", "_", "-" and "/"');
 const branchPrefix = z.string().trim().max(40)
-  .regex(/^(?:[A-Za-z0-9._-]+\/)*$/, 'Prefix like "yg/" (segments ending in "/"), or empty');
+  .regex(/^(?:[A-Za-z0-9._-]+\/)*$/, 'Prefix like "brainiac/" (segments ending in "/"), or empty');
 const ids = (max: number) => z.array(idSchema).max(max).refine((values) => new Set(values).size === values.length, 'Duplicate IDs');
 
 export const agentReferenceSchema = z.strictObject({
@@ -131,7 +131,7 @@ export const agentRepoInputSchema = z.strictObject({
   description: text(500).default(''),
   keywords: z.array(z.string().trim().min(2).max(40)).max(20).default([]),
   defaultBranch: branchName.default('main'),
-  branchPrefix: branchPrefix.default('yg/'),
+  branchPrefix: branchPrefix.default('brainiac/'),
   /** Teams this repository is suggested for (empty = all). */
   teamIds: ids(100).default([]),
   /** Conventions every agent prompt for this repository includes (Markdown). */
@@ -473,7 +473,7 @@ export interface AgentRun {
   retry?: boolean;
 }
 
-/** `yg/eng-123-fix-login-redirect` — stable, git-safe, ≤ 80 chars. */
+/** `brainiac/eng-123-fix-login-redirect` — stable, git-safe, ≤ 80 chars. */
 export function agentBranchName(prefix: string, identifier: string, title: string): string {
   const slug = title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').replace(/[\s_]+/g, '-')
     .replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 48).replace(/-$/, '');
@@ -526,13 +526,13 @@ export function renderAgentPrompt(input: {
 }): string {
   const { issue, repo, run } = input;
   const report = [
-    `If the \`yg-runner\` command is available on this machine, report news to Brainiac with it:`,
+    `If the \`brainiac-runner\` command is available on this machine, report news to Brainiac with it:`,
     '',
     '```sh',
-    `yg-runner report --run ${run.id} --message "what changed"         # progress note`,
-    `yg-runner report --run ${run.id} --preview <preview URL>          # if you deployed a preview`,
-    `yg-runner report --run ${run.id} --status review --summary "..."  # done: branch pushed, ready`,
-    `yg-runner report --run ${run.id} --status failed --error "..."    # blocked: explain what you need`,
+    `brainiac-runner report --run ${run.id} --message "what changed"         # progress note`,
+    `brainiac-runner report --run ${run.id} --preview <preview URL>          # if you deployed a preview`,
+    `brainiac-runner report --run ${run.id} --status review --summary "..."  # done: branch pushed, ready`,
+    `brainiac-runner report --run ${run.id} --status failed --error "..."    # blocked: explain what you need`,
     '```',
   ].join('\n');
   return [

@@ -11,11 +11,11 @@
  *     prompt/current             — the rendered prompt the device received
  *
  * Users act through the `agents` callable, REST and MCP with the usual authz. Devices authenticate with
- * their own `ygd_` token and can only see and update runs assigned to them.
+ * their own `brd_` token and can only see and update runs assigned to them.
  */
-import type { DocumentData } from '@yg/localdb/admin';
+import type { DocumentData } from '@brainiac/localdb/admin';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { FieldValue, type DocumentReference, type Transaction } from '@yg/localdb/admin';
+import { FieldValue, type DocumentReference, type Transaction } from '@brainiac/localdb/admin';
 import {
   docTitleFromFile,
   AGENT_KINDS, agentActionSchema, agentBranchName, blockedStatus, buildSearchTokens, atLeast, canTransitionRun,
@@ -24,7 +24,7 @@ import {
   runnerReportSchema, statusTransitionPatch, STATUS_CATEGORIES, MAX_USER_PARALLEL, userAgentPriority, userParallelLimit,
   type AgentKind, type AgentPref, type AgentRepo, type AgentRun, type AgentRunEvent, type AgentRunStatus,
   type ClaimedRun, type Device, type FollowUpKind, type Issue,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { assertCanSeeTeam, authorize, canSeeTeam, loadWorkspaceContext, require as requirePermission, type Actor, type ServerMember, type WorkspaceContext, isWorkspacePaused } from '../core/authz.js';
@@ -37,7 +37,7 @@ import { pickRequests, setAgentPriority, setAutoStart, setWorkers } from './auto
 import { sendMessage } from './run-chat.js';
 import { compareBranch, followUpRun, listBranches, mergePr, raisePr, refreshPr } from './pull-requests.js';
 
-export const AGENT_ACTOR_ID = 'yg-agent';
+export const AGENT_ACTOR_ID = 'brainiac-agent';
 export const AGENT_ACTOR_NAME = 'Brainiac';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -547,7 +547,7 @@ export interface DeviceActor { workspaceId: string; deviceId: string }
 
 export async function authenticateDevice(authorization: string | undefined): Promise<DeviceActor> {
   const bearer = /^Bearer ([^\s,]+)$/i.exec(authorization ?? '')?.[1] ?? '';
-  const m = /^ygd_([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{20,100})$/.exec(bearer);
+  const m = /^(?:brd|ygd)_([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{1,128})\.([A-Za-z0-9_-]{20,100})$/.exec(bearer);
   const fail = () => new AppError('unauthenticated', 'Invalid device token');
   if (!m) throw fail();
   const [, workspaceId, deviceId, secret] = m as unknown as [string, string, string, string];
@@ -693,7 +693,7 @@ export async function findReviewStatus(tx: Transaction, ws: string, issue: { tea
   return match && category && match.id !== issue.statusId ? { id: match.id, category, name: String(match.get('name')) } : null;
 }
 
-/** Progress from the device or its agent (`yg-runner report`). */
+/** Progress from the device or its agent (`brainiac-runner report`). */
 export async function report(d: DeviceActor, runId: string, raw: unknown) {
   const result = await record(d, runId, raw);
   if (result.status === 'review' && !result.ignored) await openPullRequest(d.workspaceId, runId);

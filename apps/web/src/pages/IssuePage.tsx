@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { collection, limit, query, where } from '@yg/localdb/client';
+import { collection, limit, query, where } from '@brainiac/localdb/client';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Link2, Maximize2, Minimize2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { parseIdentifier, PRIORITY_LABEL, type Issue } from '@yg/domain';
+import { parseIdentifier, PRIORITY_LABEL, type Issue } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { addComment, useActivity, useComments, useSubIssues } from '@/data/issues';
 import { useLiveQuery } from '@/hooks/useLive';
@@ -32,7 +32,7 @@ import { RepoGate } from '@/components/agents/RepoGate';
 import { useIssueRuns } from '@/data/agents';
 
 /** History written before the app was renamed stores the old name. */
-const currentName = (stored?: string) => stored?.replace(/^(vBot|Brainiac) Agent$/, 'Brainiac').replace(/^vBot\b/, 'Brainiac');
+const currentName = (stored?: string) => stored?.replace(/^(Brainiac|Brainiac) Agent$/, 'Brainiac').replace(/^Brainiac\b/, 'Brainiac');
 
 export function useIssueByIdentifier(identifier: string | undefined) {
   const ws = useWorkspace();
@@ -71,7 +71,7 @@ export function IssuePanel({ identifier, backTo }: { identifier: string; backTo:
     </>
   );
   return (
-    <aside data-panel aria-label="Issue details" className={cn('yg-slide absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-border bg-bg shadow-pop', !wide && 'md:w-[min(760px,75%)]')}>
+    <aside data-panel aria-label="Issue details" className={cn('brainiac-slide absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-border bg-bg shadow-pop', !wide && 'md:w-[min(760px,75%)]')}>
       {issue ? <RepoGate teamId={issue.teamId}><IssueDetail key={issue.id} issue={issue} controls={controls} /></RepoGate> : (
         <>
           <header className="flex h-11 shrink-0 items-center gap-1 px-3">{controls}</header>
@@ -286,7 +286,7 @@ function EditableDescription({ issue, disabled }: { issue: Issue; disabled: bool
       tabIndex={disabled ? -1 : 0}
       onClick={() => !disabled && setEditing(true)}
       onKeyDown={(e) => { if (!disabled && e.key === 'Enter') setEditing(true); }}
-      className={cn('prose-yg mt-3 min-h-16 rounded-md', !disabled && 'cursor-text hover:bg-bg-subtle')}
+      className={cn('prose-brainiac mt-3 min-h-16 rounded-md', !disabled && 'cursor-text hover:bg-bg-subtle')}
     >
       {issue.description ? <Markdown remarkPlugins={[remarkGfm]} components={{ img: (p) => <MarkdownImage src={typeof p.src === 'string' ? p.src : undefined} alt={p.alt} wsId={wsId} issueId={issue.id} files={files} /> }}>{issue.description}</Markdown> : <p className="text-fg-subtle">{disabled ? 'No description' : 'Add description…'}</p>}
     </div>
@@ -385,7 +385,7 @@ function ActivityFeed({ issue }: { issue: Issue }) {
                 {agent && <span className="rounded bg-hover px-1 text-xs text-fg-muted">agent</span>}
                 <span className="text-fg-subtle">{timeAgo(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
               </div>
-              <div className="prose-yg"><Markdown remarkPlugins={[remarkGfm]} components={{ img: (p) => <MarkdownImage src={typeof p.src === 'string' ? p.src : undefined} alt={p.alt} wsId={ws.workspace.id} issueId={issue.id} files={files} /> }}>{c.body.replace(/@\[([^\]]+)\]\([^)]+\)/g, '**@$1**')}</Markdown></div>
+              <div className="prose-brainiac"><Markdown remarkPlugins={[remarkGfm]} components={{ img: (p) => <MarkdownImage src={typeof p.src === 'string' ? p.src : undefined} alt={p.alt} wsId={ws.workspace.id} issueId={issue.id} files={files} /> }}>{c.body.replace(/@\[([^\]]+)\]\([^)]+\)/g, '**@$1**')}</Markdown></div>
             </li>
           );
         })}

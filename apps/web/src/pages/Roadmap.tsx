@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
-import { doc, updateDoc } from '@yg/localdb/client';
+import { doc, updateDoc } from '@brainiac/localdb/client';
 import { ChartGantt, ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router';
-import { PRIORITY_LABEL, type Issue, type Team } from '@yg/domain';
+import { PRIORITY_LABEL, type Issue, type Team } from '@brainiac/domain';
 import { ScheduleDatesDialog, Timeline, type TimelinePerson, type TimelineProject, type TimelineTask } from '@/components/issue/Timeline';
 import { TIMELINE_SCALES, type TimelineScale } from '@/components/issue/TimelineDates';
 import { usePatchIssue } from '@/components/issue/properties';
@@ -17,7 +17,7 @@ import { cn, formatDate, today } from '@/lib/utils';
 
 /** Tells projects apart when they share a color (new projects all start with the same one). */
 const PALETTE = ['#e9a825', '#3fa7ad', '#38bdf8', '#dd6b62', '#4f8fd0', '#59a86c', '#d56fa6', '#8c8f3f'];
-const SCALE_STORAGE_KEY = 'yg.roadmap.scale';
+const SCALE_STORAGE_KEY = 'brainiac.roadmap.scale';
 const readInitialScale = (): TimelineScale => {
   const saved = localStorage.getItem(SCALE_STORAGE_KEY);
   return TIMELINE_SCALES.some((s) => s.value === saved) ? (saved as TimelineScale) : 'month';
@@ -80,9 +80,9 @@ function Roadmap({ projects, combined, data, loading, error }: { projects: Team[
   const zoomArea = useCtrlScrollZoom(setScaleState);
   const [hideDone, setHideDone] = useState(false);
   const [assignee, setAssignee] = useState('');
-  const [urgentOpen, setUrgentOpen] = useState(() => localStorage.getItem('yg.roadmap.urgent') !== 'closed');
+  const [urgentOpen, setUrgentOpen] = useState(() => localStorage.getItem('brainiac.roadmap.urgent') !== 'closed');
   const toggleUrgent = () => {
-    localStorage.setItem('yg.roadmap.urgent', urgentOpen ? 'closed' : 'open');
+    localStorage.setItem('brainiac.roadmap.urgent', urgentOpen ? 'closed' : 'open');
     setUrgentOpen(!urgentOpen);
   };
   const [editingProject, setEditingProject] = useState<string>();
@@ -112,7 +112,7 @@ function Roadmap({ projects, combined, data, loading, error }: { projects: Team[
   const tasks: TimelineTask[] = shown.map((i) => ({
     id: i.id, projectId: i.teamId, title: i.title, reference: i.identifier, start: i.startDate, end: i.dueDate,
     href: `/${ws.workspace.id}/issue/${i.identifier}`, people: people(i),
-    icon: <StatusIcon category={i.statusCategory} color={ws.statusById.get(i.statusId)?.color ?? 'var(--yg-fg-muted)'} />,
+    icon: <StatusIcon category={i.statusCategory} color={ws.statusById.get(i.statusId)?.color ?? 'var(--brainiac-fg-muted)'} />,
     done: i.statusCategory === 'completed', active: i.statusCategory === 'started',
     onEdit: ws.can('issues.update') ? () => setEditingIssue(i.id) : undefined,
     onResize: ws.can('issues.update') ? (edge, value) => patch(i, edge === 'start' ? { startDate: value } : { dueDate: value }) : undefined,
@@ -133,7 +133,7 @@ function Roadmap({ projects, combined, data, loading, error }: { projects: Team[
           {ws.members.map((m) => <option key={m.userId} value={m.userId}>{m.displayName}</option>)}
         </select>
         <label className="flex items-center gap-1.5 text-sm text-fg-muted">
-          <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="accent-[var(--yg-accent)]" />Hide completed
+          <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} className="accent-[var(--brainiac-accent)]" />Hide completed
         </label>
         <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="Timeline scale" title="Ctrl + scroll on the timeline to change scale">
           {TIMELINE_SCALES.map((s) => (

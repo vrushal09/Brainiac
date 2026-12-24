@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { CalendarDays, CircleDashed, Tag, UserRound } from 'lucide-react';
-import { PRIORITY_LABEL, type Issue, type Priority } from '@yg/domain';
+import { PRIORITY_LABEL, type Issue, type Priority } from '@brainiac/domain';
 import { toast } from 'sonner';
 import { useWorkspace } from '@/data/workspace';
 import { updateIssue, type IssuePatch } from '@/data/issues';

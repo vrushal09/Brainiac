@@ -1,9 +1,9 @@
 import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useState } from 'react';
-import { doc, updateDoc, writeBatch } from '@yg/localdb/client';
+import { doc, updateDoc, writeBatch } from '@brainiac/localdb/client';
 import { Archive, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Notification } from '@yg/domain';
+import type { Notification } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useNotifications } from '@/data/notifications';
 import { api, errorMessage } from '@/lib/api';
@@ -49,7 +49,7 @@ export function Approvals() {
   );
 }
 
-/** YG-14: agent actions held for this user's decision. Expired requests can't be approved. */
+/** BR-14: agent actions held for this user's decision. Expired requests can't be approved. */
 function ApprovalActions({ approval }: { approval: NonNullable<Notification['approval']> }) {
   const [busy, setBusy] = useState(false);
   const [openedAt] = useState(() => Date.now());

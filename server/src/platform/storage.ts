@@ -7,12 +7,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { dataDir, getDatabase } from '@yg/localdb/admin';
+import { dataDir, getDatabase } from '@brainiac/localdb/admin';
 import { cloudConfig } from '../cloud/config.js';
 import { ikDelete, ikDownload, ikUpload } from '../cloud/imagekit.js';
 import { objectFinalized } from './events.js';
 
-export const BUCKET = 'yg-local';
+export const BUCKET = 'brainiac-local';
 
 export interface Metadata {
   name: string;
@@ -52,7 +52,7 @@ async function share(name: string) {
   if (!team) return;
   const meta = await readFile(`${base(name)}.json`, 'utf8').then((t) => JSON.parse(t) as Metadata, () => null);
   // An attachment is shared once it has been checked, not as it arrived.
-  if (!meta || (name.includes('/attachments/') && !meta.metadata?.ygVerifiedType)) return;
+  if (!meta || (name.includes('/attachments/') && !meta.metadata?.brainiacVerifiedType)) return;
   if (await readFile(sentFile(name), 'utf8').catch(() => '') === meta.generation) return;
   await team.put(meta, await readFile(base(name)));
   await writeFile(sentFile(name), meta.generation);

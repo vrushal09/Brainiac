@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { toast } from 'sonner';
-import { ACTIVE_STATUS_CATEGORIES, STATUS_CATEGORY_LABEL, workspaceStatuses, type StatusAction, type StatusCategory, type WorkflowStatus } from '@yg/domain';
+import { ACTIVE_STATUS_CATEGORIES, STATUS_CATEGORY_LABEL, workspaceStatuses, type StatusAction, type StatusCategory, type WorkflowStatus } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';

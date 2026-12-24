@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Document, Team, Workflow } from '@yg/domain';
+import type { Document, Team, Workflow } from '@brainiac/domain';
 import { groupDocsByProject, groupWorkflowsByProject } from './project-groups';
 
 const team = (id: string, name: string) => ({ id, name } as Team);

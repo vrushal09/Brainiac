@@ -1,6 +1,6 @@
-import { buildSearchTokens, idSchema, type Document } from '@yg/domain';
-import { documentCreate, documentLink, documentUpdate } from '@yg/mcp';
-import type { DocumentReference, Transaction } from '@yg/localdb/admin';
+import { buildSearchTokens, idSchema, type Document } from '@brainiac/domain';
+import { documentCreate, documentLink, documentUpdate } from '@brainiac/mcp';
+import type { DocumentReference, Transaction } from '@brainiac/localdb/admin';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { authorize, type Actor, type WorkspaceContext } from '../core/authz.js';
@@ -87,7 +87,7 @@ function snapshot(tx: Transaction, ref: DocumentReference, document: StoredDocum
 }
 
 /**
- * Shared document ACL (YG-02), also enforced on reads: `restricted` mirrors the linked
+ * Shared document ACL, also enforced on reads: `restricted` mirrors the linked
  * project's privacy, and a child page always belongs to its parent's project.
  */
 async function aclFields(ctx: WorkspaceContext, projectId: string | null, parentId: string | null, tx: Transaction, teamId?: string | null) {

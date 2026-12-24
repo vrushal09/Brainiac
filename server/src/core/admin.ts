@@ -1,4 +1,4 @@
-import { getDatabase } from '@yg/localdb/admin';
+import { getDatabase } from '@brainiac/localdb/admin';
 
 export { auth } from '../platform/auth.js';
 export const db = getDatabase();

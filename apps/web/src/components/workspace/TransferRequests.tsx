@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import type { Transfer } from '@yg/domain';
+import type { Transfer } from '@brainiac/domain';
 import { useTransfers } from '@/data/transfers';
 import { useWorkspace } from '@/data/workspace';
 import { api, errorMessage } from '@/lib/api';

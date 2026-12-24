@@ -121,8 +121,8 @@ npm run dev                    # http://localhost:5173
 | `server` | Local server for the web app, its data and files, REST `/api/v1` and MCP `/mcp` |
 | `apps/web` | React 19, Vite 8 and Tailwind CSS 4 app |
 | `apps/desktop` | Electron app for Windows ([docs/DESKTOP.md](docs/DESKTOP.md)) |
-| `packages/mcp` | MCP server over stdio (`yg-mcp`), using a scoped API token |
-| `packages/runner` | `yg-runner` device agent ([docs/AGENT_RUNS.md](docs/AGENT_RUNS.md)) |
+| `packages/mcp` | MCP server over stdio (`brainiac-mcp`), using a scoped API token |
+| `packages/runner` | `brainiac-runner` device agent ([docs/AGENT_RUNS.md](docs/AGENT_RUNS.md)) |
 
 <p>
   <b>Local first.</b> The app and its server run on your PC. The server listens on the loopback address
@@ -132,9 +132,9 @@ npm run dev                    # http://localhost:5173
 </p>
 
 <p>
-  <b>Your data</b> is a SQLite file plus uploaded files in <code>%LOCALAPPDATA%\YG</code>.
+  <b>Your data</b> is a SQLite file plus uploaded files in <code>%LOCALAPPDATA%\Brainiac</code>.
   Brainiac copies the database into <code>backups\</code> there once a day and keeps the last 30.
-  To restore one, close the app, copy it over <code>yg.db</code> and delete <code>yg.db-wal</code> and <code>yg.db-shm</code>.
+  To restore one, close the app, copy it over <code>brainiac.db</code> and delete <code>brainiac.db-wal</code> and <code>brainiac.db-shm</code>.
   Uploaded files are copied to <code>backups\files</code> too.
   Updates replace the app, not this folder. Run one copy of the app at a time.
 </p>

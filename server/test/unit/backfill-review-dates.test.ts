@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LocalDatabase } from '@yg/localdb/admin';
-import { Engine } from '@yg/localdb/engine';
+import { LocalDatabase } from '@brainiac/localdb/admin';
+import { Engine } from '@brainiac/localdb/engine';
 import { backfillReviewDatesOnDb } from '../../src/scripts/backfill-review-dates.js';
 
 describe('backfillReviewDatesOnDb', () => {

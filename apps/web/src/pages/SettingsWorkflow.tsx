@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { collection, doc, setDoc, updateDoc, writeBatch } from '@yg/localdb/client';
+import { collection, doc, setDoc, updateDoc, writeBatch } from '@brainiac/localdb/client';
 import { ArrowDown, ArrowUp, Archive, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   CUSTOM_FIELD_TYPES, MAX_CUSTOM_FIELDS, ACTIVE_STATUS_CATEGORIES, STATUS_CATEGORY_LABEL, STATUS_CATEGORIES, customFieldInput,
   type CustomFieldDef, type CustomFieldOption, type CustomFieldType, type StatusCategory, type WorkflowStatus,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { api, errorMessage } from '@/lib/api';
 import { db } from '@/lib/local';
@@ -253,7 +253,7 @@ function FieldDialog({ field, onClose }: { field: CustomFieldDef | null; onClose
           <div className="flex flex-wrap gap-3">
             {ws.teams.map((t) => (
               <label key={t.id} className="flex items-center gap-1.5 text-sm">
-                <input type="checkbox" className="accent-[var(--yg-accent)]" checked={teamIds.includes(t.id)}
+                <input type="checkbox" className="accent-[var(--brainiac-accent)]" checked={teamIds.includes(t.id)}
                   onChange={(e) => setTeamIds(e.target.checked ? [...teamIds, t.id] : teamIds.filter((x) => x !== t.id))} />
                 {t.name}
               </label>

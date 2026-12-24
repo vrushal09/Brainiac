@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 export default {
   test: {
     root: fileURLToPath(new URL('.', import.meta.url)),
-    env: { YG_DB_FILE: ':memory:', YG_DATA_DIR: mkdtempSync(join(tmpdir(), 'vbot-rules-')) },
+    env: { BRAINIAC_DB_FILE: ':memory:', BRAINIAC_DATA_DIR: mkdtempSync(join(tmpdir(), 'brainiac-rules-')) },
     fileParallelism: false,
     testTimeout: 60_000,
   },

@@ -2,9 +2,9 @@
  * Workspace project access, applied by writing project.memberIds (the one list the rules, chat and UI read).
  * Private projects are never joined automatically.
  */
-import type { QueryDocumentSnapshot } from '@yg/localdb/admin';
-import { type ProjectAccess } from '@yg/domain';
-import { FieldValue, type Transaction } from '@yg/localdb/admin';
+import type { QueryDocumentSnapshot } from '@brainiac/localdb/admin';
+import { type ProjectAccess } from '@brainiac/domain';
+import { FieldValue, type Transaction } from '@brainiac/localdb/admin';
 import { db, now } from '../core/admin.js';
 import { AppError } from '../core/errors.js';
 

@@ -34,7 +34,7 @@ function clientBucket(req: Request) {
 }
 
 /**
- * Pre-authentication guard (YG-13). The IP bucket counts only FAILED authentications, so a shared
+ * Pre-authentication guard. The IP bucket counts only FAILED authentications, so a shared
  * ingress address (e.g. Hosting's proxy) can't throttle legitimate authenticated traffic, while
  * credential-guessing from one address is cut off before any token verification. Checking is a
  * single read; nothing is written for successful or blocked requests.

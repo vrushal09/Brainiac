@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import {
   canAccessChat, MAX_PACKAGES, MAX_SECRETS, MAX_SEND_TO, MAX_TASK_LENGTH, nextCronRun, parsePackage, parseSchedule,
   SECRET_NAME, teamChatId, type Workflow, type WorkflowChatMessage, type WorkflowChatPatch, type WorkflowChatResult, type WorkflowRun,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
 import { useWorkflowRuns, useWorkflows, workflowCall } from '@/data/workflows';
@@ -505,7 +505,7 @@ function RunDetailsView({
       {run.output ? (
         <section>
           <h3 className="mb-1.5 text-xs font-medium text-fg-subtle">Output</h3>
-          <div className="prose-yg rounded-md border border-border bg-bg px-4 py-3">
+          <div className="prose-brainiac rounded-md border border-border bg-bg px-4 py-3">
             <Markdown remarkPlugins={[remarkGfm]}>{run.output}</Markdown>
           </div>
         </section>
@@ -696,7 +696,7 @@ function WorkflowEditChat({
               <div key={i} className="group flex gap-2.5">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text"><BrainiacAgentIcon size={14} /></span>
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="prose-yg text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+                  <div className="prose-brainiac text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
                     <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown>
                   </div>
                   {m.changes && (
@@ -767,7 +767,7 @@ function RunList({ runs, workflow: w, onSelectRun }: { runs: ReturnType<typeof u
             {isOpen && (
               <div className="space-y-2 px-3 pb-3 pl-9">
                 {r.error ? <p className="whitespace-pre-wrap text-danger">{r.error}</p>
-                  : r.output ? <div className="prose-yg max-h-96 overflow-y-auto rounded-md border border-border bg-bg px-3 py-2"><Markdown remarkPlugins={[remarkGfm]}>{r.output}</Markdown></div>
+                  : r.output ? <div className="prose-brainiac max-h-96 overflow-y-auto rounded-md border border-border bg-bg px-3 py-2"><Markdown remarkPlugins={[remarkGfm]}>{r.output}</Markdown></div>
                   : <p className="text-fg-muted">{r.summary || 'No output.'}</p>}
                 {r.sendError && <p className="text-xs text-danger">{r.sendError}</p>}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">

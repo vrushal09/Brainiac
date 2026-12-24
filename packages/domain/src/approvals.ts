@@ -1,5 +1,5 @@
 /**
- * Agent-initiated actions that need an independent human approval (YG-14). A model connected over
+ * Agent-initiated actions that need an independent human approval. A model connected over
  * MCP can be steered by untrusted content it reads, so a model-supplied `confirm: true` is not
  * consent. These operations are held until the token's user approves the exact change from a
  * signed-in Brainiac session.

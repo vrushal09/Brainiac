@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { collection, deleteDoc, doc, limit, orderBy, query, setDoc, updateDoc, writeBatch } from '@yg/localdb/client';
+import { collection, deleteDoc, doc, limit, orderBy, query, setDoc, updateDoc, writeBatch } from '@brainiac/localdb/client';
 import { Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';

@@ -1,8 +1,9 @@
+import { LEGACY } from '@brainiac/domain';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
-import { isPublicWebhookAddress, MAX_WEBHOOK_BODY_BYTES, publicWebhookUrl, webhookSignature } from '@yg/domain';
+import { isPublicWebhookAddress, MAX_WEBHOOK_BODY_BYTES, publicWebhookUrl, webhookSignature } from '@brainiac/domain';
 
 interface Address {
   address: string;
@@ -11,7 +12,7 @@ interface Address {
 export type WebhookResolver = (hostname: string) => Promise<Address[]>;
 
 export function destinationUrl(input: string, env: NodeJS.ProcessEnv = process.env): URL | null {
-  if (env.YG_TEST === '1' && env.YG_WEBHOOK_ALLOW_INSECURE_LOCAL === '1'
+  if (env.BRAINIAC_TEST === '1' && env.BRAINIAC_WEBHOOK_ALLOW_INSECURE_LOCAL === '1'
     && /^http:\/\/127\.0\.0\.1(?::\d{1,5})?(?:[/?#]|$)/.test(input)
     && !input.includes('\\') && !Array.from(input).some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) {
     return URL.parse(input);
@@ -63,7 +64,7 @@ export async function sendWebhook(
       const req = request(url, {
         method: 'POST', agent: false, family: pinned.family, signal,
         lookup: (_hostname, _options, callback) => callback(null, pinned.address, pinned.family),
-        headers: { 'Content-Type': 'application/json', 'Content-Length': length, 'YG-Signature': signature },
+        headers: { 'Content-Type': 'application/json', 'Content-Length': length, 'Brainiac-Signature': signature, [LEGACY.webhookHeader]: signature },
       }, (response) => {
         const statusCode = response.statusCode!;
         done({ statusCode, error: statusCode >= 200 && statusCode < 300 ? null : 'http_status' });

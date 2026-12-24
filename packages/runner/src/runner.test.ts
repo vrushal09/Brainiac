@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { ClaimedRun } from '@yg/domain';
+import type { ClaimedRun } from '@brainiac/domain';
 import type { HeartbeatResult, RunnerApi } from './api.js';
 import { cloneDirName, defaultCommand, expandCommand, expandHome, worktreeDirName } from './adapters/command.js';
 import { paradevCreateArgs, paradevEnv, parseWorkspace } from './adapters/paradev.js';
@@ -25,7 +25,7 @@ describe('detectLimit', () => {
 
 const claim = (over: Partial<ClaimedRun['run']> = {}): ClaimedRun => ({
   run: {
-    id: 'run1', issueId: 'i1', identifier: 'ENG-12', issueTitle: 'Fix login redirect', branch: 'yg/eng-12-fix', baseBranch: 'main',
+    id: 'run1', issueId: 'i1', identifier: 'ENG-12', issueTitle: 'Fix login redirect', branch: 'brainiac/eng-12-fix', baseBranch: 'main',
     agent: 'claude', model: null, effort: 'high', runAsEmail: 'Dev@Example.com', attempt: 1, repoId: 'r1', repoName: 'Web', ...over,
   },
   prompt: '# ENG-12\n\n"quotes" $(rm -rf /) `x`',
@@ -35,7 +35,7 @@ const claim = (over: Partial<ClaimedRun['run']> = {}): ClaimedRun => ({
 });
 
 const config = (over: Partial<RunnerConfig> = {}): RunnerConfig => ({
-  apiUrl: 'https://yg.example', token: 'ygd_w.d.' + 'x'.repeat(30), identities: { 'dev@example.com': {} }, allowAnyUser: false, pollSeconds: 30, ...over,
+  apiUrl: 'https://brainiac.example', token: 'brd_w.d.' + 'x'.repeat(30), identities: { 'dev@example.com': {} }, allowAnyUser: false, pollSeconds: 30, ...over,
 });
 
 const heartbeat = (over: Partial<HeartbeatResult['device']> = {}, stop: HeartbeatResult['stop'] = []): HeartbeatResult => ({
@@ -64,11 +64,11 @@ const makeRunner = (api: RunnerApi, exec: Exec, cfg = config()) => new Runner({
 
 describe('config', () => {
   it('requires https except for localhost and a device token', () => {
-    expect(validateApiUrl('https://yg.example/')).toBe('https://yg.example');
-    expect(validateApiUrl('http://127.0.0.1:5101/demo-yg/asia-south1/api')).toBe('http://127.0.0.1:5101/demo-yg/asia-south1/api');
-    expect(() => validateApiUrl('http://yg.example')).toThrow();
-    expect(() => validateToken('ygp_w.t.' + 'x'.repeat(30))).toThrow();
-    expect(validateToken('ygd_w.d.' + 'x'.repeat(30))).toMatch(/^ygd_/);
+    expect(validateApiUrl('https://brainiac.example/')).toBe('https://brainiac.example');
+    expect(validateApiUrl('http://127.0.0.1:5101/demo-brainiac/asia-south1/api')).toBe('http://127.0.0.1:5101/demo-brainiac/asia-south1/api');
+    expect(() => validateApiUrl('http://brainiac.example')).toThrow();
+    expect(() => validateToken('brp_w.t.' + 'x'.repeat(30))).toThrow();
+    expect(validateToken('brd_w.d.' + 'x'.repeat(30))).toMatch(/^brd_/);
   });
 });
 
@@ -77,7 +77,7 @@ describe('paradev adapter', () => {
     const args = paradevCreateArgs(claim());
     expect(args.slice(0, 3)).toEqual(['workspaces', 'create', '--local']);
     expect(args[args.indexOf('--prompt') + 1]).toBe(claim().prompt);
-    expect(args[args.indexOf('--branch') + 1]).toBe('yg/eng-12-fix');
+    expect(args[args.indexOf('--branch') + 1]).toBe('brainiac/eng-12-fix');
     expect(args).toContain('--skip-branch-prefix');
     expect(args[args.indexOf('--effort') + 1]).toBe('high');
     expect(args).not.toContain('--model');
@@ -99,7 +99,7 @@ describe('paradev adapter', () => {
 describe('command adapter helpers', () => {
   it('expands placeholders without a shell', () => {
     expect(expandCommand(['claude', '-p', '{prompt}', '--x', '{unknown}'], { prompt: 'a "b" $(c)' })).toEqual(['claude', '-p', 'a "b" $(c)', '--x', '{unknown}']);
-    expect(worktreeDirName('yg/eng-12-fix')).toBe('yg-eng-12-fix');
+    expect(worktreeDirName('brainiac/eng-12-fix')).toBe('brainiac-eng-12-fix');
   });
 });
 
@@ -126,9 +126,9 @@ describe('runner cycle', () => {
   });
 
   it('clones again when an earlier clone was cut off, keeping the old folder', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'yg-clone-'));
+    const home = mkdtempSync(join(tmpdir(), 'brainiac-clone-'));
     try {
-      const repos = join(home, '.yg-runner', 'repos');
+      const repos = join(home, '.brainiac-runner', 'repos');
       mkdirSync(join(repos, 'github.com-acme-web', '.git'), { recursive: true });
       const api = fakeApi([claim()], { ...heartbeat(), device: { ...heartbeat().device, adapter: 'command' } });
       const exec = fakeExec((_file, args) => {
@@ -162,7 +162,7 @@ describe('runner cycle', () => {
     const runner = makeRunner(api, exec);
     await runner.tick();
     await runner.tick();
-    expect(exec).toHaveBeenCalledWith('gh', expect.arrayContaining(['--head', 'yg/eng-12-fix']), expect.objectContaining({ cwd: '/wt/w1' }));
+    expect(exec).toHaveBeenCalledWith('gh', expect.arrayContaining(['--head', 'brainiac/eng-12-fix']), expect.objectContaining({ cwd: '/wt/w1' }));
     expect(api.report).toHaveBeenCalledWith('run1', { prUrl: 'https://github.com/acme/web/pull/7' });
     api.heartbeat.mockResolvedValueOnce(heartbeat({}, [{ runId: 'run1', status: 'canceled', cancel: true }]));
     await runner.tick();
@@ -184,18 +184,18 @@ describe('runner cycle', () => {
     });
     const runner = makeRunner(api, exec);
     const base = { identifier: 'ENG-1', adapter: 'command', baseBranch: 'main', startedAt: 0, exitCode: 0 } as const;
-    runner.tracked.set('a', { ...base, runId: 'a', branch: 'yg/a', worktree: '/changed', rebase: true });
-    runner.tracked.set('b', { ...base, runId: 'b', branch: 'yg/b', worktree: '/same' });
+    runner.tracked.set('a', { ...base, runId: 'a', branch: 'brainiac/a', worktree: '/changed', rebase: true });
+    runner.tracked.set('b', { ...base, runId: 'b', branch: 'brainiac/b', worktree: '/same' });
     await runner.tick();
-    expect(exec).toHaveBeenCalledWith('git', ['-C', '/changed', 'push', '--force-with-lease', '-u', 'origin', 'yg/a'], expect.anything());
-    expect(exec).not.toHaveBeenCalledWith('git', expect.arrayContaining(['push', 'yg/b']), expect.anything());
+    expect(exec).toHaveBeenCalledWith('git', ['-C', '/changed', 'push', '--force-with-lease', '-u', 'origin', 'brainiac/a'], expect.anything());
+    expect(exec).not.toHaveBeenCalledWith('git', expect.arrayContaining(['push', 'brainiac/b']), expect.anything());
     expect(api.report).toHaveBeenCalledWith('a', { status: 'review' });
     expect(api.report).toHaveBeenCalledWith('b', expect.objectContaining({ status: 'failed', error: expect.stringContaining('without making any change') }));
     expect(runner.tracked.size).toBe(0);
   });
 
   it('continues the agent session after a restart instead of failing the run, and gives up after the tries', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'yg-resume-'));
+    const dir = mkdtempSync(join(tmpdir(), 'brainiac-resume-'));
     try {
       const api = fakeApi([]);
       let now = 0;
@@ -204,7 +204,7 @@ describe('runner cycle', () => {
         api, exec: fakeExec(() => ({ code: 0 })), spawn: spawn as never, config: config(), homeDir: dir, env: {}, log: () => undefined, statePath: null, now: () => now,
       });
       runner.tracked.set('a', {
-        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
+        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'brainiac/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
         worktree: dir, logFile: join(dir, 'agent.log'), sessionId: 's1', exitCode: -1,
       });
       await runner.tick();
@@ -229,7 +229,7 @@ describe('runner cycle', () => {
   });
 
   it('waits out an agent usage limit and continues the session without using up the tries', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'yg-limit-'));
+    const dir = mkdtempSync(join(tmpdir(), 'brainiac-limit-'));
     try {
       const api = fakeApi([]);
       let now = 1_000_000;
@@ -238,7 +238,7 @@ describe('runner cycle', () => {
         api, exec: fakeExec(() => ({ code: 0 })), spawn: spawn as never, config: config(), homeDir: dir, env: {}, log: () => undefined, statePath: null, now: () => now,
       });
       runner.tracked.set('a', {
-        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
+        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'brainiac/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
         worktree: dir, logFile: join(dir, 'agent.log'), sessionId: 's1', exitCode: 1, result: { ok: false, text: '5-hour limit reached ∙ resets 3pm' },
       });
       await runner.tick();
@@ -261,16 +261,16 @@ describe('runner cycle', () => {
   });
 
   it('hands a run to the other agent once when the first is out of usage', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'yg-handover-'));
+    const home = mkdtempSync(join(tmpdir(), 'brainiac-handover-'));
     try {
-      mkdirSync(join(home, '.yg-runner', 'runs', 'a'), { recursive: true });
-      appendFileSync(join(home, '.yg-runner', 'runs', 'a', 'prompt.md'), 'Fix the login');
+      mkdirSync(join(home, '.brainiac-runner', 'runs', 'a'), { recursive: true });
+      appendFileSync(join(home, '.brainiac-runner', 'runs', 'a', 'prompt.md'), 'Fix the login');
       const api = fakeApi([]);
       const spawn = vi.fn(async () => ({ pid: 9, exited: new Promise<number>(() => undefined) }));
       const exec = fakeExec((file, args) => (file === 'where.exe' || file === '/usr/bin/env' ? { code: 0 } : args[0] === 'login' ? { code: 0, stdout: 'Logged in using ChatGPT' } : { code: 0 }));
       const runner = new Runner({ api, exec, spawn: spawn as never, config: config(), homeDir: home, env: {}, log: () => undefined, statePath: null });
       runner.tracked.set('a', {
-        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
+        runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'brainiac/a', baseBranch: 'main', startedAt: 0, chat: true, agent: 'claude',
         worktree: home, logFile: join(home, 'agent.log'), sessionId: 's1', exitCode: 1, result: { ok: false, text: "You've hit your 5-hour limit · resets 1:10am" },
       });
       await runner.tick();
@@ -283,10 +283,10 @@ describe('runner cycle', () => {
   });
 
   it('hands over in the configured agent priority order when the active agent hits its usage limit', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'yg-handover-priority-'));
+    const home = mkdtempSync(join(tmpdir(), 'brainiac-handover-priority-'));
     try {
-      mkdirSync(join(home, '.yg-runner', 'runs', 'p'), { recursive: true });
-      appendFileSync(join(home, '.yg-runner', 'runs', 'p', 'prompt.md'), 'Fix the dashboard');
+      mkdirSync(join(home, '.brainiac-runner', 'runs', 'p'), { recursive: true });
+      appendFileSync(join(home, '.brainiac-runner', 'runs', 'p', 'prompt.md'), 'Fix the dashboard');
       const api = fakeApi([]);
       const spawn = vi.fn(async () => ({ pid: 10, exited: new Promise<number>(() => undefined) }));
       const exec = fakeExec((file, args) => {
@@ -302,7 +302,7 @@ describe('runner cycle', () => {
         agentPriority: () => ['antigravity', 'codex', 'claude'],
       });
       runner.tracked.set('p', {
-        runId: 'p', identifier: 'ENG-2', adapter: 'command', branch: 'yg/p', baseBranch: 'main', startedAt: 0, chat: true, agent: 'antigravity',
+        runId: 'p', identifier: 'ENG-2', adapter: 'command', branch: 'brainiac/p', baseBranch: 'main', startedAt: 0, chat: true, agent: 'antigravity',
         worktree: home, logFile: join(home, 'agent.log'), sessionId: 's2', exitCode: 1, result: { ok: false, text: "You've hit your 5-hour limit" },
       });
       await runner.tick();
@@ -318,7 +318,7 @@ describe('runner cycle', () => {
     api.report.mockRejectedValueOnce(new Error('offline'));
     const exec = fakeExec((file, args) => (file === 'gh' ? { code: 0, stdout: '[]' } : { code: 0, stdout: args.includes('rev-list') ? '1\n' : '' }));
     const runner = makeRunner(api, exec);
-    runner.tracked.set('a', { runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'yg/a', baseBranch: 'main', startedAt: 0, exitCode: 0, worktree: '/changed' });
+    runner.tracked.set('a', { runId: 'a', identifier: 'ENG-1', adapter: 'command', branch: 'brainiac/a', baseBranch: 'main', startedAt: 0, exitCode: 0, worktree: '/changed' });
     await runner.tick();
     expect(runner.tracked.has('a')).toBe(true);
     await runner.tick();
@@ -399,7 +399,7 @@ describe('agent chat', () => {
   });
 
   it('fails a run the agent gave up on, keeping its chat and worktree', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'yg-gave-up-'));
+    const dir = mkdtempSync(join(tmpdir(), 'brainiac-gave-up-'));
     try {
       const logFile = join(dir, 'agent.log');
       appendFileSync(logFile, lines({ type: 'result', result: 'I tried.\n**FAILED:** no access' }));
@@ -420,7 +420,7 @@ describe('agent chat', () => {
   });
 
   it('sends an agent that stopped early back once, and blocks the run if it still is not done', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'yg-early-'));
+    const dir = mkdtempSync(join(tmpdir(), 'brainiac-early-'));
     try {
       const logFile = join(dir, 'agent.log');
       appendFileSync(logFile, lines({ type: 'system', subtype: 'init', session_id: session }, { type: 'result', result: 'Half done. Still to do: the tests.' }));
@@ -445,7 +445,7 @@ describe('agent chat', () => {
   });
 
   it('waits when the agent asks, then resumes the same session with the reply', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'yg-chat-'));
+    const dir = mkdtempSync(join(tmpdir(), 'brainiac-chat-'));
     try {
       const logFile = join(dir, 'agent.log');
       const turns = [lines(says('QUESTION: which page?'), { type: 'result', result: 'QUESTION: which page?' }), lines({ type: 'result', result: 'Changed it\nDONE' })];

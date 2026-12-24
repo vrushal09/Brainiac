@@ -1,7 +1,6 @@
 /** Server-side access to the local database: references, queries, batches and transactions. */
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { backupDatabase } from './backup.js';
+import { databaseFile } from './legacy.js';
 import { DbError, Engine, splitPath, type Read, type Rec, type Write } from './engine.js';
 import {
   autoId, clone, emptyQuery, type FieldPath, fieldName, orderOf, readField, Timestamp, updateFields,
@@ -11,8 +10,7 @@ import {
 export { FieldPath, FieldValue, Timestamp, type DocumentData } from './values.js';
 export { DbError, Engine, type Change } from './engine.js';
 
-/** Where the database and files live on this PC. */
-export const dataDir = () => process.env.YG_DATA_DIR ?? join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'share'), 'YG');
+export { databaseFile, dataDir } from './legacy.js';
 
 type Data = DocumentData;
 
@@ -185,7 +183,7 @@ function keepBackups(file: string) {
 /** The one database of this process, opened on first use. */
 export function getDatabase(): LocalDatabase {
   if (!shared) {
-    const file = process.env.YG_DB_FILE ?? join(dataDir(), 'yg.db');
+    const file = process.env.BRAINIAC_DB_FILE ?? databaseFile();
     shared = new LocalDatabase(new Engine(file));
     keepBackups(file);
   }

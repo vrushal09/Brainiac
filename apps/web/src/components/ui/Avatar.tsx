@@ -31,7 +31,7 @@ export function Avatar({ name, photoURL, id, size = 18, className, brainiac }: {
         className={cn('absolute top-0 right-0 flex items-center justify-end rounded-full pr-[5%] text-white [&>svg]:h-[55%] [&>svg]:w-[55%] [&>svg]:fill-white', agent === 'claude' ? 'bg-[#D97757]' : agent === 'codex' ? 'bg-black' : 'bg-[#3367D6]')}>
         {agent === 'claude' ? <ClaudeLogo /> : agent === 'codex' ? <OpenAiLogo /> : <AntigravityLogo />}
       </span>
-      <span className="relative inline-flex rounded-full shadow-[0_0_0_1.5px_var(--yg-bg)]">{face}</span>
+      <span className="relative inline-flex rounded-full shadow-[0_0_0_1.5px_var(--brainiac-bg)]">{face}</span>
     </span>
   );
 }

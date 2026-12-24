@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Popover } from 'radix-ui';
 import { create } from 'zustand';
-import { AGENT_LABEL, type AgentKind, type DesktopAgentUsage, type DesktopUsage, type DesktopUsageWindow } from '@yg/domain';
+import { AGENT_LABEL, type AgentKind, type DesktopAgentUsage, type DesktopUsage, type DesktopUsageWindow } from '@brainiac/domain';
 import { desktop } from '@/lib/desktop';
 import { cn } from '@/lib/utils';
 import { AntigravityLogo, ClaudeLogo, OpenAiLogo } from '@/components/ui/BrandIcons';
@@ -32,10 +32,10 @@ function resetText(at: number | null, now: number): string | null {
 }
 
 /** The provider's own percentage (0 when it reports none), and the part of it spent by Brainiac's tasks. */
-export function ringShares(window: DesktopUsageWindow): { used: number; vbot: number } {
+export function ringShares(window: DesktopUsageWindow): { used: number; brainiac: number } {
   const used = window.percent ?? 0;
-  const vbot = window.tokens > 0 ? used * Math.min(1, window.vbotTokens / window.tokens) : 0;
-  return { used, vbot };
+  const brainiac = window.tokens > 0 ? used * Math.min(1, window.brainiacTokens / window.tokens) : 0;
+  return { used, brainiac };
 }
 
 /** How close a window is to its limit: drives the colour. */
@@ -53,7 +53,7 @@ const CIRCLE = 2 * Math.PI * RADIUS;
 
 /** Two arcs on one ring: Brainiac's part first, then the rest of what is used. */
 function Ring({ window }: { window: DesktopUsageWindow }) {
-  const { used, vbot } = ringShares(window);
+  const { used, brainiac } = ringShares(window);
   const arc = (percent: number, offset: number, tone: string) => (
     <circle cx="11" cy="11" r={RADIUS} fill="none" strokeWidth="3" className={tone}
       strokeDasharray={`${(percent / 100) * CIRCLE} ${CIRCLE}`} strokeDashoffset={-(offset / 100) * CIRCLE} transform="rotate(-90 11 11)" />
@@ -61,15 +61,15 @@ function Ring({ window }: { window: DesktopUsageWindow }) {
   return (
     <svg width="18" height="18" viewBox="0 0 22 22" aria-hidden="true">
       <circle cx="11" cy="11" r={RADIUS} fill="none" strokeWidth="3" className="stroke-border" />
-      {arc(vbot, 0, 'stroke-accent')}
-      {arc(used - vbot, vbot, OTHER_STROKE[pressure(window.percent)])}
+      {arc(brainiac, 0, 'stroke-accent')}
+      {arc(used - brainiac, brainiac, OTHER_STROKE[pressure(window.percent)])}
     </svg>
   );
 }
 
 function Limit({ title, window, now }: { title: string; window: DesktopUsageWindow; now: number }) {
   const reset = resetText(window.resetsAt, now);
-  const { used, vbot } = ringShares(window);
+  const { used, brainiac } = ringShares(window);
   const level = pressure(window.percent);
   const known = window.percent !== null;
   return (
@@ -78,14 +78,14 @@ function Limit({ title, window, now }: { title: string; window: DesktopUsageWind
         <b className="text-xs font-medium">{title}</b>
         <span className={cn('text-lg leading-none font-semibold tabular-nums', TEXT[level])}>{known ? `${Math.round(used)}%` : '–'}</span>
       </div>
-      <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-border" role="img" aria-label={known ? `${title}: ${Math.round(used)}% used, ${whole(vbot)}% by Brainiac` : `${title}: limit not reported`}>
-        <i className="h-full bg-accent transition-all" style={{ width: `${vbot}%` }} />
-        <i className={cn('h-full transition-all', OTHER[level])} style={{ width: `${used - vbot}%` }} />
+      <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-border" role="img" aria-label={known ? `${title}: ${Math.round(used)}% used, ${whole(brainiac)}% by Brainiac` : `${title}: limit not reported`}>
+        <i className="h-full bg-accent transition-all" style={{ width: `${brainiac}%` }} />
+        <i className={cn('h-full transition-all', OTHER[level])} style={{ width: `${used - brainiac}%` }} />
       </div>
       <p className="mt-1 flex items-center gap-2 text-[11px] text-fg-subtle">
         {window.tokens > 0 && <>
-          <span className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full bg-accent" />Brainiac {known ? `${whole(vbot)}%` : tokenText(window.vbotTokens)}</span>
-          <span className="flex items-center gap-1"><i className={cn('h-1.5 w-1.5 rounded-full', OTHER[level])} />Other {known ? `${whole(used - vbot)}%` : tokenText(window.tokens - window.vbotTokens)}</span>
+          <span className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full bg-accent" />Brainiac {known ? `${whole(brainiac)}%` : tokenText(window.brainiacTokens)}</span>
+          <span className="flex items-center gap-1"><i className={cn('h-1.5 w-1.5 rounded-full', OTHER[level])} />Other {known ? `${whole(used - brainiac)}%` : tokenText(window.tokens - window.brainiacTokens)}</span>
         </>}
         {reset && <span className="ml-auto">{reset}</span>}
       </p>

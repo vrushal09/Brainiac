@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { LogOut } from 'lucide-react';
-import { ABOUT, ROLE_LABEL, type Role, type SetupStatus } from '@yg/domain';
+import { ABOUT, ROLE_LABEL, type Role, type SetupStatus } from '@brainiac/domain';
 import { api, errorMessage } from '@/lib/api';
 import { endSession, googleSignIn, signOut } from '@/lib/local';
 import { desktop } from '@/lib/desktop';

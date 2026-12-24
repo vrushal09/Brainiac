@@ -1,6 +1,6 @@
 <a href="../README.md"><img src="../.github/readme/logo.svg" width="64" alt="Brainiac"></a>
 
-## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> YG REST API
+## <img src="../.github/readme/i-file-text.svg" width="20" alt=""> Brainiac REST API
 
 <p>
   Brainiac documentation.
@@ -12,7 +12,7 @@ The API base path is `/api/v1`. `GET /api/v1/openapi.json` returns the OpenAPI 3
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Authentication
 
-Send `Authorization: Bearer <token>` with a scoped YG personal access token (`ygp_…`) or a Firebase ID token. A PAT is bound to its issuing workspace and capped by both its scopes and its creator’s current workspace permissions. Firebase ID tokens use the signed-in user’s current workspace permissions. Inaccessible resources return `not-found`. A token used against another workspace returns `permission-denied`.
+Send `Authorization: Bearer <token>` with a scoped Brainiac personal access token (`brp_…`) or a Firebase ID token. A PAT is bound to its issuing workspace and capped by both its scopes and its creator’s current workspace permissions. Firebase ID tokens use the signed-in user’s current workspace permissions. Inaccessible resources return `not-found`. A token used against another workspace returns `permission-denied`.
 
 | PAT scope | Operations |
 | --- | --- |
@@ -24,7 +24,7 @@ Send `Authorization: Bearer <token>` with a scoped YG personal access token (`yg
 | `documents:write` | Create, patch, and link documents |
 | `admin` | Satisfies all PAT scope checks. Workspace permissions still apply. |
 
-The server listens on this PC only. A browser request is accepted from `http://localhost:47100` (and the Vite dev server with `npm run dev`). CORS allows `Authorization`, `Content-Type`, `Idempotency-Key` and `X-YG-Agent`.
+The server listens on this PC only. A browser request is accepted from `http://localhost:47100` (and the Vite dev server with `npm run dev`). CORS allows `Authorization`, `Content-Type`, `Idempotency-Key` and `X-Brainiac-Agent`.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Responses and pagination
 
@@ -101,10 +101,10 @@ Paths are relative to `/api/v1`. In the table, `W` means `/workspaces/{workspace
 | GET | `W/export/manifest` | Get the JSON backup format, workspace settings, and collection names |
 | GET | `W/export` | Export a JSON collection page, with `parentId` for comments, milestones and attachments |
 | GET | `W/export/issues.csv` | Download a filtered CSV issue page |
-| POST | `W/import/csv` | Validate or import YG or mapped issue CSV |
+| POST | `W/import/csv` | Validate or import Brainiac or mapped issue CSV |
 | POST | `W/import/linear` | Validate or import Linear issue CSV |
 | POST | `W/import/jira` | Validate or import Jira issue CSV |
-| POST | `W/import/json` | Validate or restore a YG JSON backup |
+| POST | `W/import/json` | Validate or restore a Brainiac JSON backup |
 | GET | `W/analytics/blockers` | List visible open issues blocked by visible open issues |
 | GET | `W/analytics/overdue` | List open issues whose due date precedes today in UTC |
 | GET | `W/analytics/workload` | Count open issues and sum estimates per assignee, optionally filtered by `teamId` |
@@ -127,7 +127,7 @@ Attachment routes use issue and attachment document IDs. List and content routes
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Workspace import and export
 
-Export routes require a workspace admin or owner with `export.run` and an `admin` scope for PATs. The admin export includes private team and project data. Attachment export is metadata only. JSON restore skips attachment records. JSON export returns up to 500 records per page in document ID order with an opaque cursor. CSV export returns `text/csv` with up to 50 issues and an optional `X-YG-Next-Cursor` header.
+Export routes require a workspace admin or owner with `export.run` and an `admin` scope for PATs. The admin export includes private team and project data. Attachment export is metadata only. JSON restore skips attachment records. JSON export returns up to 500 records per page in document ID order with an opaque cursor. CSV export returns `text/csv` with up to 50 issues and an optional `X-Brainiac-Next-Cursor` header.
 
 The three CSV import routes accept `{teamId, csv, mapping?, escapedFormulas?, dryRun?}` and require `issues.create` in the destination team. The JSON restore route accepts `{backup, newWorkspace?, dryRun?}` and requires an admin or owner with `import.run`. All import routes return HTTP 200 with a validation or import report and require `Idempotency-Key` for writes. Bulk import checkpoints persist for same-key retries and replays independently of the 24-hour reservation used by other write routes. See [Workspace import and export](IMPORT_EXPORT.md) for the backup format, limits, and a CSV example.
 
@@ -158,7 +158,7 @@ See [AGENT_RUNS.md](AGENT_RUNS.md). Run routes need `agents.run` (PATs: `issues:
 | GET | `W/agent-runs` | Runs the caller can see, newest first. Optional `issueId`, `limit` (1–100, default 50) |
 | GET | `W/agent-targets` | Repositories and devices |
 
-Devices use separate runner endpoints (`POST /runner/heartbeat`, `/runner/claim`, `/runner/runs/{runId}/report`) with a device token (`ygd_…`), not a PAT. Browser requests are refused.
+Devices use separate runner endpoints (`POST /runner/heartbeat`, `/runner/claim`, `/runner/runs/{runId}/report`) with a device token (`brd_…`), not a PAT. Browser requests are refused.
 
 <a id="workspace-automations"></a>
 

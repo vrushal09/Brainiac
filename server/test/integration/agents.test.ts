@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { ClaimedRun } from '@yg/domain';
-import type { DocumentReference, DocumentSnapshot } from '@yg/localdb/admin';
+import type { ClaimedRun } from '@brainiac/domain';
+import type { DocumentReference, DocumentSnapshot } from '@brainiac/localdb/admin';
 import type { Request, Response } from '../../src/platform/https.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';
@@ -85,7 +85,7 @@ const heartbeat = (token: string, extra: Record<string, unknown> = {}) => runner
 describe('agent runs', { timeout: 30_000 }, () => {
   it('lets only admins register devices and stores the token hashed', async () => {
     const { ws, deviceId, token, root } = await setup();
-    expect(token).toMatch(new RegExp(`^ygd_${ws}\\.${deviceId}\\.`));
+    expect(token).toMatch(new RegExp(`^brd_${ws}\\.${deviceId}\\.`));
     const secret = await root.collection('deviceSecrets').doc(deviceId).get();
     expect(secret.get('hash')).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(secret.data())).not.toContain(token.split('.')[2]!);
@@ -94,7 +94,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     const { token: pat } = await createApiToken(owner, { workspaceId: ws, name: 'admin', scopes: ['admin'], expiresInDays: null });
     await expect(agentAction({ ...owner, token: { id: 't', workspaceId: ws, scopes: ['admin'], membershipGeneration: 0 } }, { action: 'createDevice', workspaceId: ws, device: { name: 'x' } }))
       .rejects.toThrow(/signed-in Brainiac session/);
-    expect(pat).toMatch(/^ygp_/);
+    expect(pat).toMatch(/^brp_/);
   });
 
   it('rejects bad tokens, user tokens and browsers on the runner API', async () => {
@@ -116,7 +116,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     expect(device.get('runAsEmails')).toContain(member.email!.toLowerCase());
     expect(device.get('localProjects')).toEqual([{ id: 'proj-1', name: 'web (macmini)', repoUrl: 'https://github.com/acme/web' }]);
     const run = await act<{ id: string; status: string; branch: string; runAsUserId: string }>(member, { action: 'startRun', workspaceId: ws, issueId: issue.id });
-    expect(run).toMatchObject({ status: 'queued', runAsUserId: member.uid, branch: expect.stringMatching(/^yg\/[a-z]+-1-fix-the-login-redirect$/) });
+    expect(run).toMatchObject({ status: 'queued', runAsUserId: member.uid, branch: expect.stringMatching(/^brainiac\/[a-z]+-1-fix-the-login-redirect$/) });
     await expect(act(member, { action: 'startRun', workspaceId: ws, issueId: issue.id })).rejects.toThrow(/already working/);
     const comments = await root.collection(`issues/${issue.id}/comments`).where('via', '==', 'agent').limit(5).get();
     expect(comments.docs[0]!.get('body')).toMatch(/Agent run queued for \*\*Mac mini\*\*/);
@@ -130,7 +130,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     const claimed = await runner<ClaimedRun | null>(token, 'claim');
     expect(claimed.status).toBe(200);
     expect(claimed.body.data).toMatchObject({ run: { id: run.id, runAsEmail: member.email }, mapping: { paradevProjectId: 'proj-1' }, repo: { testCommand: 'npm test' } });
-    expect(claimed.body.data!.prompt).toContain(`yg-runner report --run ${run.id}`);
+    expect(claimed.body.data!.prompt).toContain(`brainiac-runner report --run ${run.id}`);
     // Capacity is 1: nothing else to claim.
     expect((await runner(token, 'claim')).body.data).toBeNull();
 
@@ -286,7 +286,7 @@ describe('agent runs', { timeout: 30_000 }, () => {
     const { token: pat } = await createApiToken(member, { workspaceId: ws, name: 'agent', scopes: ['read', 'issues:write'], expiresInDays: null });
     const targets = await api<{ devices: { name: string; online: boolean }[] }>(pat, 'GET', `/workspaces/${ws}/agent-targets`);
     expect(targets.body.data.devices).toEqual([expect.objectContaining({ name: 'Mac mini', online: true })]);
-    const held = await api(pat, 'POST', `/workspaces/${ws}/issues/${issue.id}/agent-runs`, {}, { 'x-yg-agent': 'mcp' });
+    const held = await api(pat, 'POST', `/workspaces/${ws}/issues/${issue.id}/agent-runs`, {}, { 'x-brainiac-agent': 'mcp' });
     expect(held.status).toBe(412);
     expect(held.body.error!.message).toMatch(/Approval required/);
     const started = await api<{ id: string }>(pat, 'POST', `/workspaces/${ws}/issues/${issue.id}/agent-runs`, {});

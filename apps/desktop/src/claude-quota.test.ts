@@ -8,7 +8,7 @@ const NOW = 1_800_000_000_000;
 let dir: string;
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'yg-quota-'));
+  dir = await mkdtemp(join(tmpdir(), 'brainiac-quota-'));
   await writeFile(join(dir, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'test-token', expiresAt: NOW + 3_600_000 } }));
 });
 afterAll(async () => { await rm(dir, { recursive: true, force: true }); });

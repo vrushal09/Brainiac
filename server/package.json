@@ -1,5 +1,5 @@
 {
-  "name": "@yg/server",
+  "name": "@brainiac/server",
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -11,12 +11,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "npm run build -w @yg/domain && npm run build -w @yg/mcp && node build.mjs",
+    "build": "npm run build -w @brainiac/domain && npm run build -w @brainiac/mcp && node build.mjs",
     "start": "node lib/main.js",
     "dev": "node build.mjs && node --enable-source-maps lib/main.js --dev",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build -w @yg/mcp && vitest run test/unit",
-    "test:integration": "npm run build -w @yg/mcp && vitest run test/integration --testTimeout=60000",
+    "test": "npm run build -w @brainiac/mcp && vitest run test/unit",
+    "test:integration": "npm run build -w @brainiac/mcp && vitest run test/integration --testTimeout=60000",
     "backfill:review-dates": "npm run build && node lib/backfill-review-dates.js"
   },
   "dependencies": {
@@ -27,9 +27,9 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@yg/domain": "*",
-    "@yg/localdb": "*",
-    "@yg/mcp": "*",
+    "@brainiac/domain": "*",
+    "@brainiac/localdb": "*",
+    "@brainiac/mcp": "*",
     "esbuild": "^0.28.2"
   }
 }

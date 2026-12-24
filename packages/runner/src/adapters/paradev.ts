@@ -1,4 +1,4 @@
-import type { ClaimedRun } from '@yg/domain';
+import type { ClaimedRun } from '@brainiac/domain';
 import type { Adapter, AdapterContext } from './types.js';
 
 /** Builds `paradev workspaces create` arguments. The prompt is passed as one argument (no shell involved). */
@@ -16,7 +16,7 @@ export function paradevCreateArgs(claim: ClaimedRun): string[] {
     '--prompt', prompt,
     ...(run.model ? ['--model', run.model] : []),
     ...(run.effort ? ['--effort', run.effort] : []),
-    '--tag', 'yg',
+    '--tag', 'brainiac',
     '--json',
   ];
 }

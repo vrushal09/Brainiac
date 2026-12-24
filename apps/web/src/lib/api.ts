@@ -1,4 +1,4 @@
-import type { TransferAction, WorkflowAction, ProjectAccess, AgentAction, CreateWorkspaceInput, DashboardWorkspace, GithubAction, Role, TokenScope, StatusAction } from '@yg/domain';
+import type { TransferAction, WorkflowAction, ProjectAccess, AgentAction, CreateWorkspaceInput, DashboardWorkspace, GithubAction, Role, TokenScope, StatusAction } from '@brainiac/domain';
 import { postJson } from './local';
 
 function call<I, O>(name: string) {

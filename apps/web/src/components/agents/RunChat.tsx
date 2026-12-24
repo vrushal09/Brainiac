@@ -1,12 +1,12 @@
 import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useRef, useState } from 'react';
-import { collection, limit, orderBy, query } from '@yg/localdb/client';
+import { collection, limit, orderBy, query } from '@brainiac/localdb/client';
 import { Link } from 'react-router';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ArrowDown, ChevronRight, ExternalLink, FilePen, FileText, GitBranch, Loader2, Paperclip, Play, Search, SquareTerminal, TriangleAlert, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { isActiveRunStatus, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_ATTACHMENTS, PREVIEW_REQUEST, type AgentRun, type Attachment, type Issue, type ReplyOptions, type RunMessage } from '@yg/domain';
+import { isActiveRunStatus, MAX_ATTACHMENT_BYTES, MAX_MESSAGE_ATTACHMENTS, PREVIEW_REQUEST, type AgentRun, type Attachment, type Issue, type ReplyOptions, type RunMessage } from '@brainiac/domain';
 import { useLiveQuery } from '@/hooks/useLive';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
@@ -229,7 +229,7 @@ export function RunChat({ run, issue }: { run: AgentRun; issue: Issue | undefine
               <div key={m.id} className="group flex gap-2.5">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text"><BrainiacAgentIcon size={14} /></span>
                 <div className="min-w-0 flex-1">
-                  <div className="prose-yg text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+                  <div className="prose-brainiac text-sm break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0">
                     <Markdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{m.text}</Markdown>
                   </div>
                   <MessageActions text={m.text} />

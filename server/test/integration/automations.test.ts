@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   AUTOMATION_ACTOR_ID, MAX_AUTOMATION_RUNS_PER_HOUR, MAX_WORKSPACE_AUTOMATIONS, type Automation, type AutomationAction, type AutomationTrigger,
-} from '@yg/domain';
-import { LocalDatabase, type DocumentReference, type DocumentSnapshot } from '@yg/localdb/admin';
+} from '@brainiac/domain';
+import { LocalDatabase, type DocumentReference, type DocumentSnapshot } from '@brainiac/localdb/admin';
 import type { Request, Response } from '../../src/platform/https.js';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';
@@ -305,7 +305,7 @@ describe('workspace automations', { timeout: 20_000 }, () => {
     expect((await call(ws, `/${id}`, admin)).status).toBe(404);
     const openapi = buildOpenApi();
     expect(openapi.paths['/workspaces/{workspaceId}/automations/{automationId}/test']?.post)
-      .toMatchObject({ 'x-yg-permission': 'automations.manage', responses: { 200: expect.any(Object) } });
+      .toMatchObject({ 'x-brainiac-permission': 'automations.manage', responses: { 200: expect.any(Object) } });
   });
 
   it('ignores definitions written under legacy client rules without server creator bindings', async () => {

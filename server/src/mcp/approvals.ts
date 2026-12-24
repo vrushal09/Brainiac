@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { APPROVAL_TTL_MS, approvalRequired, canonicalChange, idSchema } from '@yg/domain';
+import { APPROVAL_TTL_MS, approvalRequired, canonicalChange, idSchema } from '@brainiac/domain';
 import { db, now, collectionRef } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { loadWorkspaceContext, type Actor } from '../core/authz.js';
@@ -8,7 +8,7 @@ import { AppError, parse } from '../core/errors.js';
 import { rateIdentity } from '../api/auth.js';
 
 /**
- * Human approval for sensitive agent actions over MCP (YG-14). The first call records a pending
+ * Human approval for sensitive agent actions over MCP. The first call records a pending
  * approval bound to the token, operation, resource and the exact change, notifies the token's user,
  * and fails with `failed-precondition`. The user approves or declines from a signed-in Brainiac session
  * (the app session, never an API token). Retrying the identical call within 10 minutes consumes

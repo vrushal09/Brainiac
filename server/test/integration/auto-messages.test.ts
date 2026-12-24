@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dmChatId, teamChatId } from '@yg/domain';
+import { dmChatId, teamChatId } from '@brainiac/domain';
 import { auth, db } from '../../src/core/admin.js';
 import type { Actor } from '../../src/core/authz.js';
 import { idle } from '../../src/platform/events.js';

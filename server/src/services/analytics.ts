@@ -1,4 +1,4 @@
-import { isClosed, type Issue } from '@yg/domain';
+import { isClosed, type Issue } from '@brainiac/domain';
 import { now, db } from '../core/admin.js';
 import { authorize, visibleTeamIds, type Actor, type WorkspaceContext } from '../core/authz.js';
 import { issueFromSnap, listActivity, serializeIssue } from './issues.js';

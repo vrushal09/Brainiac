@@ -15,7 +15,7 @@ import {
   canonicalResource, checkClientMetadata, idSchema, isLoopbackRedirect, OAUTH_ACCESS_TTL_MS, OAUTH_CODE_TTL_MS,
   OAUTH_REFRESH_TTL_MS, OAUTH_REQUEST_TTL_MS, OAUTH_SCOPES, parseOAuthScopes, redirectUriMatches, validClientIdUrl,
   type OAuthScope,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { auth, db, now, collectionRef } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { authorize, type Actor } from '../core/authz.js';
@@ -24,7 +24,7 @@ import { rateLimitClient, recordAuthFailure } from '../core/ratelimit.js';
 import { fetchPublicJson, type FetchJson } from '../core/safefetch.js';
 
 /** Public origin of the app; the issuer and the base of resource URIs. Overridden only in development. */
-export const ISSUER = process.env.YG_PUBLIC_ORIGIN ?? `http://localhost:${Number(process.env.YG_PORT) || 47100}`;
+export const ISSUER = process.env.BRAINIAC_PUBLIC_ORIGIN ?? `http://localhost:${Number(process.env.BRAINIAC_PORT) || 47100}`;
 export const MCP_RESOURCES = { full: `${ISSUER}/mcp`, readonly: `${ISSUER}/mcp/readonly` } as const;
 const scopesFor = (resource: string): readonly string[] => (resource === MCP_RESOURCES.readonly ? ['read'] : OAUTH_SCOPES);
 
@@ -233,8 +233,8 @@ interface Grant {
 function issueTokens(grantId: string) {
   const access = secret(); const refresh = secret(); const t = now();
   return {
-    accessToken: `ygo_${grantId}.${access}`,
-    refreshToken: `ygr_${grantId}.${refresh}`,
+    accessToken: `bro_${grantId}.${access}`,
+    refreshToken: `brr_${grantId}.${refresh}`,
     fields: {
       accessHash: sha256(access), accessExpiresAt: t + OAUTH_ACCESS_TTL_MS,
       refreshHash: sha256(refresh), refreshExpiresAt: t + OAUTH_REFRESH_TTL_MS,
@@ -245,7 +245,8 @@ function issueTokens(grantId: string) {
 const tokenResponse = (t: ReturnType<typeof issueTokens>, scopes: string[]) => ({
   access_token: t.accessToken, token_type: 'Bearer', expires_in: OAUTH_ACCESS_TTL_MS / 1000, refresh_token: t.refreshToken, scope: scopes.join(' '),
 });
-const TOKEN_RE = /^(ygo|ygr)_([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/;
+// Also the prefixes issued before the rename; the kind is the last letter (o access, r refresh).
+const TOKEN_RE = /^(?:br|yg)(o|r)_([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/;
 
 async function activeMembership(uid: string, workspaceId: string, generation: number) {
   const [member, user] = await Promise.all([
@@ -294,7 +295,7 @@ async function exchangeCode(body: Record<string, string | undefined>) {
 
 async function refresh(body: Record<string, string | undefined>) {
   const m = TOKEN_RE.exec(body.refresh_token ?? '');
-  if (!m || m[1] !== 'ygr' || !body.client_id) throw new OAuthError('invalid_request', 'refresh_token and client_id are required');
+  if (!m || m[1] !== 'r' || !body.client_id) throw new OAuthError('invalid_request', 'refresh_token and client_id are required');
   const [, , grantId, presented] = m as unknown as [string, string, string, string];
   const ref = store.grants.doc(grantId);
   const tokens = issueTokens(grantId);
@@ -361,7 +362,7 @@ export async function revokeEndpoint(req: Request, res: Response) {
   if (m) {
     const [, kind, grantId, presented] = m as unknown as [string, string, string, string];
     const snap = await store.grants.doc(grantId).get();
-    if (snap.exists && sameHash(sha256(presented), snap.get(kind === 'ygo' ? 'accessHash' : 'refreshHash'))) {
+    if (snap.exists && sameHash(sha256(presented), snap.get(kind === 'o' ? 'accessHash' : 'refreshHash'))) {
       await snap.ref.update({ revokedAt: now(), revokedReason: 'client_revoked' });
     }
   }
@@ -370,14 +371,14 @@ export async function revokeEndpoint(req: Request, res: Response) {
 
 /* ───────────── Resource server: verify access tokens ───────────── */
 
-export const isOAuthAccessToken = (bearer: string | undefined) => /^Bearer ygo_/i.test(bearer ?? '');
+export const isOAuthAccessToken = (bearer: string | undefined) => /^Bearer (?:bro|ygo)_/i.test(bearer ?? '');
 
 /** Verifies an OAuth access token for exactly this resource; returns an actor shaped like PAT auth. */
 export async function verifyOAuthAccessToken(authorization: string | undefined, resource: string): Promise<Actor> {
   const bearer = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1] ?? '';
   const m = TOKEN_RE.exec(bearer);
   const fail = () => new AppError('unauthenticated', 'Invalid or expired token');
-  if (!m || m[1] !== 'ygo') throw fail();
+  if (!m || m[1] !== 'o') throw fail();
   const [, , grantId, presented] = m as unknown as [string, string, string, string];
   const snap = await store.grants.doc(grantId).get();
   const grant = snap.data() as Grant | undefined;

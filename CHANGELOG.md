@@ -9,6 +9,7 @@
 <br>
 
 ## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Unreleased: open source
+- Every internal name is now Brainiac. Existing data, settings, tokens and backups keep working. New tokens start with `brp_`, `brd_`, `bro_` and `brr_`; the program is `Brainiac.exe`, so re-pin it to the taskbar. A shared cloud needs its Firestore rules published again.
 - Running from source no longer connects to the maintainer's cloud: the cloud is off until you choose your own.
 - Added a code of conduct, repository rules, and issue and pull request templates.
 - Releases are built from `main` only, with pinned GitHub Actions.
@@ -17,7 +18,7 @@
 - Updates no longer need a GitHub sign-in once the repository is public.
 
 ## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Unreleased
-- Removed Firebase. YG now runs entirely on this PC: a local server, a SQLite database and local files; no sign-in.
+- Removed Firebase. Brainiac now runs entirely on this PC: a local server, a SQLite database and local files; no sign-in.
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer once released.
 
@@ -38,20 +39,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versioning: SemVer once
 - Automation engine (Codex; reviewed by lead): issue/comment/due-soon triggers, AND conditions, actions (status, priority, labels, assignees, project, cycle, comment, notify, webhook), creator authority re-checked at run time, loop protection (depth 3, no repeats), hourly cap, run log with 30-day TTL. REST API only for now.
 - Settings → Automations: visual builder (trigger, conditions, actions, team scope), enable switch, run log, dry-run preview; automation comments and activity show the automation's name.
 - OAuth 2.1 for remote MCP: MCP clients connect with a browser sign-in and consent (Client ID Metadata Documents, PKCE S256, tokens bound to `/mcp` or `/mcp/readonly`, rotating refresh tokens with reuse detection, RFC 7009 revocation). Settings → API tokens lists and disconnects connected apps.
-- Attachments backend (Codex; reviewed by lead): rules-enforced upload slots, inert uploads, server-side type sniffing and rewrite without Firebase download tokens, 5 GB workspace quota, verified downloads (nosniff, sandbox CSP), audited deletion. Closes YG-18. Web UI next.
+- Attachments backend (Codex; reviewed by lead): rules-enforced upload slots, inert uploads, server-side type sniffing and rewrite without Firebase download tokens, 5 GB workspace quota, verified downloads (nosniff, sandbox CSP), audited deletion. Closes BR-18. Web UI next.
 - Issue attachments UI: attach or drop files, live verification state, authenticated image previews and downloads, delete by uploader or admin.
 - Custom fields in issue views: value chips on list rows and a Fields filter (saved with views); CSV export columns; REST `customFields` merge per key.
 - REST `GET /workspaces/{id}/fields` and MCP `list_custom_fields` list custom field definitions.
 - Group list and board views by a select custom field; saved views keep custom field filters and grouping through backup/restore.
 - Order views by a custom field; CSV import reads `Custom: <name>` columns (select by option name, yes/no checkboxes), round-tripping the export.
-- First production deploy: https://yg-project-management.web.app.
+- First production deploy: https://brainiac.web.app.
 - Sidebar: drag to reorder teams and favorites, collapse the Favorites and Teams sections and each team, all synced per workspace. Views and projects can be favorited. The board moves cards between columns live while dragging, with a drop slot and lift animation. Text selection is clearly visible in both themes.
 ### Fixed
 - Linking a Linear team showed "Use 2–6 uppercase letters or digits not used by another team" while the import ran, because the new team's own key was counted as taken.
 ### Security
 - Fixed all 5 high findings from the independent review: Storage is closed until attachments ship, document ACL (`restricted`) is enforced across rules and API, notification recipients are authorized and purged on removal, drafts are disabled, and team/project privacy can no longer be changed from clients. Also: atomic revision snapshots, atomic trigger dedup, and no orphan project counters.
 - Content-Security-Policy with strict `script-src`.
-- Medium/low review findings: server-side authorization hardening (Codex, YG-09–13, 17), opaque pagination cursors (YG-16), trusted-device and multi-tab sign-out hardening (YG-15), and Inbox approvals for sensitive agent actions over MCP (YG-14).
+- Medium/low review findings: server-side authorization hardening (Codex, BR-09–13, 17), opaque pagination cursors, trusted-device and multi-tab sign-out hardening, and Inbox approvals for sensitive agent actions over MCP.
 ### Fixed
 - CI E2E started emulators without Storage (attachments spec), and the CSP blocked the Google sign-in loader's `apis.google.com` ping.
 - REST/MCP issue writes stored `customFields` without checking definitions, and an update replaced the whole map; values are now validated per field and merged.

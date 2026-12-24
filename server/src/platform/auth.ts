@@ -6,7 +6,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
-import { dataDir, getDatabase } from '@yg/localdb/admin';
+import { dataDir, getDatabase } from '@brainiac/localdb/admin';
 
 export interface UserRecord {
   uid: string;
@@ -37,9 +37,9 @@ const tokens = () => getDatabase().collection('_server/localAuth/tokens');
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export function owner(): UserRecord {
-  let name = process.env.YG_USER_NAME;
+  let name = process.env.BRAINIAC_USER_NAME;
   try { name ??= userInfo().username; } catch { /* no account name on this system */ }
-  return { uid: OWNER_UID, email: process.env.YG_USER_EMAIL ?? 'owner@yg.local', displayName: name ?? 'Owner', emailVerified: true, disabled: false };
+  return { uid: OWNER_UID, email: process.env.BRAINIAC_USER_EMAIL ?? 'owner@brainiac.local', displayName: name ?? 'Owner', emailVerified: true, disabled: false };
 }
 
 /** In a team, a run, automation or workflow someone else made belongs to their PC; alone, everything is this PC's. */

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { Result } from '@yg/mcp';
+import type { Result } from '@brainiac/mcp';
 import { db, now } from '../core/admin.js';
 import { AppError } from '../core/errors.js';
 import { idempotent } from '../core/idempotency.js';

@@ -2,7 +2,7 @@ import { BrainiacAgentIcon } from '@/components/ui/BrainiacAgentIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CalendarDays, CircleCheck, Eye, Flag, Folder, LoaderCircle, MonitorSmartphone, Search, SlidersHorizontal, Tag, TriangleAlert, Users, Workflow } from 'lucide-react';
-import { PRIORITY_LABEL, projectRepo, type Automation } from '@yg/domain';
+import { PRIORITY_LABEL, projectRepo, type Automation } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
 import { useAgentRepos, useWorkspaceRuns } from '@/data/agents';

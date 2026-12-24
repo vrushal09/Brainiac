@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import type { Team, TransferTarget } from '@yg/domain';
+import type { Team, TransferTarget } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { api, errorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/Button';

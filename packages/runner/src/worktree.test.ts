@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { commandAdapter, newDocuments, withMedia, publishBranch, removeWorktree, restoreWorktree } from './adapters/command.js';
 import { exec } from './exec.js';
 
-const root = mkdtempSync(join(tmpdir(), 'yg-worktree-'));
+const root = mkdtempSync(join(tmpdir(), 'brainiac-worktree-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -22,12 +22,12 @@ describe('a finished run’s worktree', () => {
     git(checkout, 'add', '-A');
     git(checkout, 'commit', '-m', 'first');
     git(checkout, 'push', 'origin', 'main');
-    git(checkout, 'worktree', 'add', '-B', 'yg/task', worktree, 'origin/main');
+    git(checkout, 'worktree', 'add', '-B', 'brainiac/task', worktree, 'origin/main');
     writeFileSync(join(checkout, 'mine.txt'), 'not committed');
     writeFileSync(join(worktree, 'b.txt'), 'b');
     writeFileSync(join(worktree, 'Plan.MD'), '# Plan');
 
-    const run = { identifier: 'A-1', branch: 'yg/task', baseBranch: 'main', worktree, repoDir: checkout };
+    const run = { identifier: 'A-1', branch: 'brainiac/task', baseBranch: 'main', worktree, repoDir: checkout };
     const ctx = { exec, env: process.env };
     await publishBranch(run, ctx);
     expect(await newDocuments(run, ctx)).toEqual([{ path: 'Plan.MD', content: '# Plan' }]);
@@ -60,7 +60,7 @@ describe('a finished run’s worktree', () => {
     await removeWorktree(run, ctx);
     expect(existsSync(worktree)).toBe(false);
     expect(existsSync(join(checkout, 'mine.txt'))).toBe(true);
-    expect(git(origin, 'log', '--oneline', 'yg/task')).toContain('agent changes');
+    expect(git(origin, 'log', '--oneline', 'brainiac/task')).toContain('agent changes');
 
     await restoreWorktree(run, ctx);
     expect(existsSync(join(worktree, 'b.txt'))).toBe(true);
@@ -81,7 +81,7 @@ describe('running a task again', () => {
     git(checkout, 'push', 'origin', 'main');
 
     const claim = {
-      run: { id: 'r1', identifier: 'A-2', branch: 'yg/again', baseBranch: 'main', agent: 'claude' as const, model: null, effort: null },
+      run: { id: 'r1', identifier: 'A-2', branch: 'brainiac/again', baseBranch: 'main', agent: 'claude' as const, model: null, effort: null },
       prompt: 'task', repo: { repoUrl: 'https://github.com/acme/web' }, mapping: { path: checkout },
     } as unknown as Parameters<typeof commandAdapter.start>[0];
     const ctx = { exec, env: process.env, homeDir: home, identity: null, config: {} as never, spawn: async () => ({ pid: 1, exited: Promise.resolve(1) }) };

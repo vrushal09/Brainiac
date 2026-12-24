@@ -8,9 +8,9 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   firebaseWebSchema, forProject, imagekitSchema, modeFileSchema, SETUP_STEPS, teamKey,
   connectedSchema, type Connection, type ModeFile, type SetupInput, type SetupResult, type SetupStatus, type SetupStepId,
-} from '@yg/domain';
-import { dataDir } from '@yg/localdb/admin';
-import { cloudConfig, cloudFromEnv, needsChoice } from '@yg/server';
+} from '@brainiac/domain';
+import { dataDir } from '@brainiac/localdb/admin';
+import { cloudConfig, cloudFromEnv, needsChoice } from '@brainiac/server';
 import { exec } from '../../../packages/runner/src/exec.js';
 
 const file = () => join(dataDir(), 'mode.json');

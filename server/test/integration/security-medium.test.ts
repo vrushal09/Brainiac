@@ -1,4 +1,4 @@
-import type { Query } from '@yg/localdb/admin';
+import type { Query } from '@brainiac/localdb/admin';
 import type { CallableRequest, Request, Response } from '../../src/platform/https.js';
 import { expect, it, vi } from 'vitest';
 import { apiHandler } from '../../src/api/index.js';
@@ -30,7 +30,7 @@ async function inviteAndJoin(owner: Actor, guest: Actor, workspaceId: string, ro
   await acceptInvite(guest, { workspaceId, inviteId });
 }
 
-it.each(['demotion', 'deactivation', 'leave'])('YG-09 preserves an active owner during concurrent %s', async (action) => {
+it.each(['demotion', 'deactivation', 'leave'])('BR-09 preserves an active owner during concurrent %s', async (action) => {
   const [first, second] = await Promise.all([user('first'), user('second')]);
   const { workspaceId } = await workspace(first);
   // Existing workspaces can have multiple owners. Seed the second directly because invites exclude the owner role.
@@ -57,7 +57,7 @@ it.each(['demotion', 'deactivation', 'leave'])('YG-09 preserves an active owner 
   else expect(index.exists).toBe(false);
 }, 30_000);
 
-it('YG-10 validates stored custom roles and blocks owner-only permissions', async () => {
+it('BR-10 validates stored custom roles and blocks owner-only permissions', async () => {
   const [owner, member] = await Promise.all([user('owner'), user('member')]);
   const { workspaceId } = await workspace(owner);
   await inviteAndJoin(owner, member, workspaceId);
@@ -72,7 +72,7 @@ it('YG-10 validates stored custom roles and blocks owner-only permissions', asyn
   await expect(authorize(member, workspaceId, 'workspace.read')).rejects.toMatchObject({ code: 'permission-denied' });
 });
 
-it('YG-11 invalidates earlier generations through deactivation, reactivation, departure and rejoin', async () => {
+it('BR-11 invalidates earlier generations through deactivation, reactivation, departure and rejoin', async () => {
   const [owner, member] = await Promise.all([user('owner'), user('member')]);
   const { workspaceId } = await workspace(owner);
   await inviteAndJoin(owner, member, workspaceId);
@@ -101,7 +101,7 @@ it('YG-11 invalidates earlier generations through deactivation, reactivation, de
   await expect(verifyApiToken(after.token, 'mcp')).resolves.toMatchObject({ uid: member.uid });
 });
 
-it('YG-11 admits only one concurrent issuance at the token cap', async () => {
+it('BR-11 admits only one concurrent issuance at the token cap', async () => {
   const owner = await user('owner');
   const { workspaceId } = await workspace(owner);
   const generation = (await db.doc(`workspaces/${workspaceId}/members/${owner.uid}`).get()).get('membershipGeneration');
@@ -118,7 +118,7 @@ it('YG-11 admits only one concurrent issuance at the token cap', async () => {
   expect((await tokens.limit(51).get()).size).toBe(50);
 }, 30_000);
 
-it('YG-12 rechecks the raw ID token with revocation enabled before handling a privileged callable', async () => {
+it('BR-12 rechecks the raw ID token with revocation enabled before handling a privileged callable', async () => {
   const owner = await user('owner');
   const { workspaceId } = await workspace(owner);
   const idToken = await auth.createToken(owner.uid);
@@ -139,7 +139,7 @@ it('YG-12 rechecks the raw ID token with revocation enabled before handling a pr
   }
 });
 
-it('YG-13 limits API and MCP before credential verification and leaves a full bucket untouched', async () => {
+it('BR-13 limits API and MCP before credential verification and leaves a full bucket untouched', async () => {
   const ip = `2001:db8::${crypto.randomUUID().slice(0, 4)}:${crypto.randomUUID().slice(0, 4)}`;
   const minute = Math.floor(Date.now() / 60_000) * 60_000;
   const refs = [minute, minute + 60_000].map((start) => db.doc(`_server/ratelimits/buckets/ip:${ip}:${start}`));
@@ -163,7 +163,7 @@ it('YG-13 limits API and MCP before credential verification and leaves a full bu
   }
 });
 
-it('YG-13 keeps activity fan-out within the per-request read budget and marks partial results', async () => {
+it('BR-13 keeps activity fan-out within the per-request read budget and marks partial results', async () => {
   const owner = await user('owner');
   const { workspaceId, teamId } = await workspace(owner);
   const issues = db.collection(`workspaces/${workspaceId}/issues`);
@@ -197,7 +197,7 @@ it('YG-13 keeps activity fan-out within the per-request read budget and marks pa
   }
 }, 30_000);
 
-it('YG-17 replaces stale invites, stores expiring index rows, and discovers invites beyond historical entries', async () => {
+it('BR-17 replaces stale invites, stores expiring index rows, and discovers invites beyond historical entries', async () => {
   const [owner, guest] = await Promise.all([user('owner'), user('guest')]);
   const { workspaceId } = await workspace(owner);
   const input = { workspaceId, email: guest.email, role: 'member' };
@@ -228,7 +228,7 @@ it('YG-17 replaces stale invites, stores expiring index rows, and discovers invi
   expect(await listMyInvites(guest)).toEqual([]);
 });
 
-it('YG-17 pages live index rows and filters expired rows independently of TTL cleanup', async () => {
+it('BR-17 pages live index rows and filters expired rows independently of TTL cleanup', async () => {
   const guest = await user('guest');
   const index = db.doc(`_server/inviteIndex/emails/${encodeURIComponent(guest.email!)}`);
   const batch = db.batch();
@@ -250,7 +250,7 @@ it('YG-17 pages live index rows and filters expired rows independently of TTL cl
   expect(last.nextCursor).toBeUndefined();
 });
 
-it('YG-13 (lead): authenticated traffic never writes the IP bucket; failed auth does', async () => {
+it('BR-13 (lead): authenticated traffic never writes the IP bucket; failed auth does', async () => {
   const { apiHandler } = await import('../../src/api/index.js');
   const ip = '203.0.113.77';
   const minute = Math.floor(Date.now() / 60_000) * 60_000;
@@ -264,6 +264,6 @@ it('YG-13 (lead): authenticated traffic never writes the IP bucket; failed auth 
     await apiHandler(req as never, res as never);
     return status.mock.calls.at(-1)?.[0] as number;
   };
-  expect(await call('Bearer ygp_bad.bad.bad-secret-not-valid-xxxxxx')).toBe(401);
+  expect(await call('Bearer brp_bad.bad.bad-secret-not-valid-xxxxxx')).toBe(401);
   expect((await ref.get()).get('count')).toBe(1);
 });

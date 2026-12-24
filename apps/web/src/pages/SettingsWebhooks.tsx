@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, Copy, Plus, RotateCw, Trash2, Webhook as WebhookIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { WEBHOOK_EVENTS, publicWebhookUrl, type Webhook, type WebhookEvent } from '@yg/domain';
+import { WEBHOOK_EVENTS, publicWebhookUrl, type Webhook, type WebhookEvent } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { rest, restJson } from '@/lib/rest';
 import { cn, timeAgo } from '@/lib/utils';
@@ -67,7 +67,7 @@ export function WebhookSettings() {
       <Dialog open={creating || !!secret} onOpenChange={(o) => { if (!o) { setCreating(false); setSecret(null); } }} title={secret ? 'Copy your signing secret' : 'New webhook'}>
         {secret ? (
           <div className="space-y-3 p-4">
-            <p className="text-sm text-fg-muted">This is the only time the secret is shown. Store it with your receiver and verify the <code>YG-Signature</code> header.</p>
+            <p className="text-sm text-fg-muted">This is the only time the secret is shown. Store it with your receiver and verify the <code>Brainiac-Signature</code> header.</p>
             <div className="flex gap-2"><code className="flex-1 break-all rounded-md bg-bg-subtle p-2 font-mono text-xs">{secret}</code>
               <Button size="icon" aria-label="Copy secret" onClick={() => navigator.clipboard.writeText(secret).then(() => toast.success('Copied'))}><Copy size={14} /></Button></div>
             <div className="flex justify-end"><Button variant="primary" onClick={() => { setSecret(null); setCreating(false); }}>Done</Button></div>
@@ -102,7 +102,7 @@ function CreateForm({ base, onCreated }: { base: string; onCreated: (secret: str
   return (
     <form className="space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <Field label="Endpoint URL">
-        <input required className={inputCls} value={url} onChange={(e) => setUrl(e.target.value.trim())} placeholder="https://example.com/yg-webhook" aria-invalid={!!url && !urlOk} />
+        <input required className={inputCls} value={url} onChange={(e) => setUrl(e.target.value.trim())} placeholder="https://example.com/brainiac-webhook" aria-invalid={!!url && !urlOk} />
       </Field>
       {url && !urlOk && <p className="text-xs text-danger">Use a public HTTPS URL (port 443 or 8443). Local, private and internal addresses are blocked.</p>}
       <fieldset>
@@ -110,7 +110,7 @@ function CreateForm({ base, onCreated }: { base: string; onCreated: (secret: str
         <div className="grid grid-cols-2 gap-1">
           {WEBHOOK_EVENTS.map((ev) => (
             <label key={ev} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-[var(--yg-accent)]" checked={events.includes(ev)} onChange={() => setEvents((c) => toggle(c, ev))} />{EVENT_LABEL[ev]}
+              <input type="checkbox" className="accent-[var(--brainiac-accent)]" checked={events.includes(ev)} onChange={() => setEvents((c) => toggle(c, ev))} />{EVENT_LABEL[ev]}
             </label>
           ))}
         </div>
@@ -121,7 +121,7 @@ function CreateForm({ base, onCreated }: { base: string; onCreated: (secret: str
         <div className="grid grid-cols-2 gap-1">
           {ws.teams.map((t) => (
             <label key={t.id} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-[var(--yg-accent)]" checked={teamIds.includes(t.id)} onChange={() => setTeamIds((c) => toggle(c, t.id))} />{t.name}
+              <input type="checkbox" className="accent-[var(--brainiac-accent)]" checked={teamIds.includes(t.id)} onChange={() => setTeamIds((c) => toggle(c, t.id))} />{t.name}
             </label>
           ))}
         </div>
@@ -156,7 +156,7 @@ function HookRow({ hook, base, onToggle, onRotate, onDelete }: { hook: Webhook; 
           {hook.enabled ? 'Enabled' : autoDisabled ? 'Disabled after failures' : 'Disabled'}
         </StatusBadge>
         <label className="flex items-center gap-1.5 text-xs text-fg-muted">
-          <input type="checkbox" role="switch" className="accent-[var(--yg-accent)]" checked={hook.enabled} onChange={onToggle} aria-label={`Enable webhook to ${hook.url}`} />
+          <input type="checkbox" role="switch" className="accent-[var(--brainiac-accent)]" checked={hook.enabled} onChange={onToggle} aria-label={`Enable webhook to ${hook.url}`} />
         </label>
         <Button size="icon" variant="ghost" aria-label="Rotate secret" onClick={onRotate}><RotateCw size={14} /></Button>
         <Button size="icon" variant="ghost" aria-label="Delete webhook" onClick={onDelete}><Trash2 size={14} /></Button>

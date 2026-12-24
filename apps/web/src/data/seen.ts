@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { WorkItem } from '@/pages/work-items';
 
-const KEY = 'yg.seen.work';
+const KEY = 'brainiac.seen.work';
 const KEEP = 500;
 
 /** A task counts as new again when its run moves on: another status, or a question for you. */

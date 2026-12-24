@@ -1,7 +1,7 @@
 import {
   colorSchema, createIssueInput, createProjectInput, idSchema, PROJECT_HEALTH, RELATION_TYPES,
   STATUS_CATEGORIES, type Permission,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { z } from 'zod';
 
 export const workspace = { workspaceId: idSchema };
@@ -121,7 +121,7 @@ export const routes = {
 export type Operation = keyof typeof routes;
 export type OperationInput<K extends Operation> = z.output<(typeof routes)[K]['input']>;
 export type Result = { data: unknown; nextCursor?: string };
-export type YgClient = { [K in Operation]: (args: OperationInput<K>) => Promise<Result> };
+export type BrainiacClient = { [K in Operation]: (args: OperationInput<K>) => Promise<Result> };
 
 export function operationEntries() {
   return Object.entries(routes) as [Operation, (typeof routes)[Operation]][];

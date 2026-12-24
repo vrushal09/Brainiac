@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
-import { AGENT_BIN, MAX_DEVICE_ACCOUNTS, type AgentKind, type DeviceAccount } from '@yg/domain';
+import { AGENT_BIN, MAX_DEVICE_ACCOUNTS, type AgentKind, type DeviceAccount } from '@brainiac/domain';
 import { parseAntigravityUsage } from './antigravity.js';
 import type { Exec } from './exec.js';
 

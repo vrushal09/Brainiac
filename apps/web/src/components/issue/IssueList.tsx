@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { CATEGORY_ORDER, compareIssues, fieldAppliesTo, PRIORITY_LABEL, type Issue, type IssueOrder, type Priority } from '@yg/domain';
+import { CATEGORY_ORDER, compareIssues, fieldAppliesTo, PRIORITY_LABEL, type Issue, type IssueOrder, type Priority } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { cn, timeAgo } from '@/lib/utils';
 import { useShortcut } from '@/hooks/useShortcuts';
@@ -230,7 +230,7 @@ const IssueRow = memo(function IssueRow({ issue, focused, selected, onFocus, onT
           onChange={() => onToggle(issue.id)}
           onClick={(e) => e.stopPropagation()}
           aria-label={`Select ${issue.identifier}`}
-          className={cn('h-3.5 w-3.5 accent-[var(--yg-accent)]', !selected && 'opacity-0 group-hover:opacity-100')}
+          className={cn('h-3.5 w-3.5 accent-[var(--brainiac-accent)]', !selected && 'opacity-0 group-hover:opacity-100')}
         />
       </span>
       <div role="gridcell" onClick={(e) => e.stopPropagation()} className="flex items-center">

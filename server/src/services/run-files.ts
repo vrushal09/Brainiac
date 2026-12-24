@@ -1,6 +1,6 @@
 /** Pictures and videos a run's documents show. They are kept as files of the task, so they are shared with the team like any other. */
 import { createHash } from 'node:crypto';
-import { runFileSchema, type AgentRun } from '@yg/domain';
+import { runFileSchema, type AgentRun } from '@brainiac/domain';
 import { db } from '../core/admin.js';
 import { AppError, parse } from '../core/errors.js';
 import type { DeviceActor } from './agents.js';

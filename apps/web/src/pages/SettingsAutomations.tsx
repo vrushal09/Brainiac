@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import {
   ACTIVE_STATUS_CATEGORIES, STATUS_CATEGORY_LABEL, PRIORITY_LABEL, automationCreateSchema,
   type Automation, type AutomationAction, type AutomationTrigger, type Priority, type StatusCategory, type Webhook,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { useDevices } from '@/data/agents';
 import { useWorkspace, type WorkspaceData } from '@/data/workspace';
 import { useProjectScope } from '@/data/project-scope';
@@ -124,7 +124,7 @@ export function AutomationRules() {
                   <Button size="sm" variant="ghost" title={`Runs on ${ws.memberById.get(a.createdBy)?.displayName ?? 'its maker'}’s PC, while their Brainiac is open`} onClick={() => void takeOver(a)}>Run on my PC</Button>
                 )}
                 <label className="flex items-center gap-2 text-xs text-fg-muted">
-                  <input type="checkbox" role="switch" aria-label={`Enable ${a.name}`} checked={a.enabled} onChange={() => void toggle(a)} className="accent-[var(--yg-accent)]" />
+                  <input type="checkbox" role="switch" aria-label={`Enable ${a.name}`} checked={a.enabled} onChange={() => void toggle(a)} className="accent-[var(--brainiac-accent)]" />
                   {a.enabled ? 'On' : 'Off'}
                 </label>
                 <Button size="icon" variant="ghost" aria-label={`Delete ${a.name}`} onClick={() => void remove(a)}><Trash2 size={13} /></Button>
@@ -253,7 +253,7 @@ function AutomationDialog({ base, automation, teamId, webhooks, onClose, onSaved
           <div className="flex flex-wrap gap-3">
             {ws.teams.map((t) => (
               <label key={t.id} className="flex items-center gap-1.5 text-sm">
-                <input type="checkbox" className="accent-[var(--yg-accent)]" checked={teamIds.includes(t.id)} onChange={(e) => setTeamIds(e.target.checked ? [...teamIds, t.id] : teamIds.filter((x) => x !== t.id))} />
+                <input type="checkbox" className="accent-[var(--brainiac-accent)]" checked={teamIds.includes(t.id)} onChange={(e) => setTeamIds(e.target.checked ? [...teamIds, t.id] : teamIds.filter((x) => x !== t.id))} />
                 {t.name}
               </label>
             ))}

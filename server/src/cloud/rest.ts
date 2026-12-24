@@ -1,6 +1,6 @@
 /** Firestore's REST API, called with the signed-in person's own ID token, so the security rules apply. */
-import { Timestamp, type DocumentData } from '@yg/localdb/values';
-import type { Op } from '@yg/localdb/engine';
+import { Timestamp, type DocumentData } from '@brainiac/localdb/values';
+import type { Op } from '@brainiac/localdb/engine';
 
 /** `refused`: the rules or a precondition said no, so trying again will not help. */
 export class RemoteError extends Error {

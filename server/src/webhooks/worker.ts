@@ -1,5 +1,5 @@
-import { FieldValue, type DocumentReference, type Transaction } from '@yg/localdb/admin';
-import { MAX_WEBHOOK_ATTEMPTS, WEBHOOK_FAILURE_LIMIT, webhookMatches, webhookTeamMatches } from '@yg/domain';
+import { FieldValue, type DocumentReference, type Transaction } from '@brainiac/localdb/admin';
+import { MAX_WEBHOOK_ATTEMPTS, WEBHOOK_FAILURE_LIMIT, webhookMatches, webhookTeamMatches } from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { authorize, type Actor, type WorkspaceContext } from '../core/authz.js';
 import { AppError } from '../core/errors.js';

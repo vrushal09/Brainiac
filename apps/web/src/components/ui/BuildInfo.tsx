@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine } from 'lucide-react';
 import { toast } from 'sonner';
-import type { DesktopUpdate } from '@yg/domain';
+import type { DesktopUpdate } from '@brainiac/domain';
 import { useShortcut } from '@/hooks/useShortcuts';
 import { desktop } from '@/lib/desktop';
 

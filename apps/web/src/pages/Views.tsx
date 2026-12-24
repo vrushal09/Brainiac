@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { Bookmark, CalendarDays, ChartGantt, Columns3, List, Lock, Plus, UsersRound } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { atLeast, type Issue } from '@yg/domain';
+import { atLeast, type Issue } from '@brainiac/domain';
 import { toast } from 'sonner';
 import { IssuesView } from '@/components/issue/IssuesView';
 import { NewViewDialog } from '@/components/issue/NewViewDialog';

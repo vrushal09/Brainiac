@@ -390,7 +390,7 @@ export interface Notification {
   createdAt: number;
   readAt: number | null;
   archivedAt: number | null;
-  /** Present on kind 'approval': an agent action awaiting this user's decision (YG-14). */
+  /** Present on kind 'approval': an agent action awaiting this user's decision. */
   approval?: { id: string; summary: string; tokenName: string | null; status: 'pending' | 'approved' | 'denied'; expiresAt: number };
 }
 
@@ -438,7 +438,7 @@ export interface ApiToken {
   name: string;
   /** sha256(secret) hex — the secret itself is shown once and never stored. */
   hash: string;
-  prefix: string; // first chars for identification, e.g. "ygp_ab12"
+  prefix: string; // first chars for identification, e.g. "brp_ab12"
   scopes: TokenScope[];
   createdAt: number;
   expiresAt: number | null;

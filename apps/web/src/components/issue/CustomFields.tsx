@@ -1,4 +1,4 @@
-import { fieldAppliesTo, validateCustomValue, type CustomFieldDef, type CustomValue, type Issue } from '@yg/domain';
+import { fieldAppliesTo, validateCustomValue, type CustomFieldDef, type CustomValue, type Issue } from '@brainiac/domain';
 import { toast } from 'sonner';
 import { useWorkspace } from '@/data/workspace';
 import { LabelDot } from '../ui/icons';
@@ -39,7 +39,7 @@ function FieldEditor({ def, value, disabled, onChange }: { def: CustomFieldDef; 
   const key = `${def.id}:${String(value)}`; // remount inputs when the value changes elsewhere
   switch (def.type) {
     case 'checkbox':
-      return <input type="checkbox" aria-label={def.name} checked={value === true} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="ml-1.5 accent-[var(--yg-accent)]" />;
+      return <input type="checkbox" aria-label={def.name} checked={value === true} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="ml-1.5 accent-[var(--brainiac-accent)]" />;
     case 'select': {
       const cur = def.options.find((o) => o.id === value);
       return (

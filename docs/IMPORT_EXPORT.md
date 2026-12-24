@@ -31,7 +31,7 @@ Send `dryRun: true` first to check the payload and destination. A single JSON re
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Move issues with CSV
 
-Download `GET /api/v1/workspaces/{workspaceId}/export/issues.csv` with any [issue list filters](API.md#routes). Each download contains a header and up to 50 issues. Pass the `X-YG-Next-Cursor` response header back as `cursor` with the same filters when it is present. A filtered page can have a header and a cursor even when it contains no matching issue rows.
+Download `GET /api/v1/workspaces/{workspaceId}/export/issues.csv` with any [issue list filters](API.md#routes). Each download contains a header and up to 50 issues. Pass the `X-Brainiac-Next-Cursor` response header back as `cursor` with the same filters when it is present. A filtered page can have a header and a cursor even when it contains no matching issue rows.
 
 Post JSON with a destination `teamId` and the CSV text as `csv` to `…/import/csv`, `…/import/linear`, or `…/import/jira`. The caller needs permission to create issues in that team. For example:
 
@@ -44,11 +44,11 @@ Post JSON with a destination `teamId` and the CSV text as `csv` to `…/import/c
 }
 ```
 
-The YG headers are `title`, `description`, `status`, `priority`, `assigneeEmail`, `labels`, `dueDate`, and `estimate`. Only the title column is required. A blank status uses the destination team's default. A nonblank status must match a name in that team, ignoring case. YG priorities use 0 for none through 4 for low. Email matching is case-insensitive and uses active destination members. An unresolved or ambiguous email leaves the issue unassigned to that person and produces a warning. Label names can be supplied as a JSON string array or as comma- or semicolon-separated text. Workspace owners and admins with label permission create missing workspace labels. Other importers skip them and receive a warning.
+The Brainiac headers are `title`, `description`, `status`, `priority`, `assigneeEmail`, `labels`, `dueDate`, and `estimate`. Only the title column is required. A blank status uses the destination team's default. A nonblank status must match a name in that team, ignoring case. Brainiac priorities use 0 for none through 4 for low. Email matching is case-insensitive and uses active destination members. An unresolved or ambiguous email leaves the issue unassigned to that person and produces a warning. Label names can be supplied as a JSON string array or as comma- or semicolon-separated text. Workspace owners and admins with label permission create missing workspace labels. Other importers skip them and receive a warning.
 
-Linear recognizes its standard headers, including `Assignee`, `Due Date`, and `Estimate`. Jira recognizes `Summary`, `Assignee`, repeated `Labels` columns, `Due Date`, and common Story Points columns. Both accept `mapping` for custom headers. Vendor assignee display names or IDs require an email column for assignment. YG accepts ISO calendar dates. Jira also accepts `d/MMM/yy` and `yyyy-MM-dd HH:mm:ss`, and Linear accepts ISO timestamps in the due-date column. [Linear export fields](https://linear.app/docs/exporting-data) · [Jira CSV formats](https://support.atlassian.com/jira-cloud-administration/docs/common-csv-file-questions-and-known-issues/)
+Linear recognizes its standard headers, including `Assignee`, `Due Date`, and `Estimate`. Jira recognizes `Summary`, `Assignee`, repeated `Labels` columns, `Due Date`, and common Story Points columns. Both accept `mapping` for custom headers. Vendor assignee display names or IDs require an email column for assignment. Brainiac accepts ISO calendar dates. Jira also accepts `d/MMM/yy` and `yyyy-MM-dd HH:mm:ss`, and Linear accepts ISO timestamps in the due-date column. [Linear export fields](https://linear.app/docs/exporting-data) · [Jira CSV formats](https://support.atlassian.com/jira-cloud-administration/docs/common-csv-file-questions-and-known-issues/)
 
-YG prefixes spreadsheet formula cells with an apostrophe. Set `escapedFormulas: true` when importing an untouched YG CSV export to recover the original text. If combining multiple pages, keep only the first header row and retain CSV quoting and record boundaries.
+Brainiac prefixes spreadsheet formula cells with an apostrophe. Set `escapedFormulas: true` when importing an untouched Brainiac CSV export to recover the original text. If combining multiple pages, keep only the first header row and retain CSV quoting and record boundaries.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Reports and retries
 

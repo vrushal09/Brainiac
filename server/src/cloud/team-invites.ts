@@ -2,8 +2,8 @@
  * Invitations in team mode. The invited person's PC holds nothing of the workspace yet, so finding, accepting and
  * declining go straight to Firestore with their own sign-in; the rules check the invitation.
  */
-import type { Op } from '@yg/localdb/engine';
-import type { DocumentData } from '@yg/localdb/values';
+import type { Op } from '@brainiac/localdb/engine';
+import type { DocumentData } from '@brainiac/localdb/values';
 import { RemoteError, type Rest } from './rest.js';
 
 export interface Me { uid: string; email: string; displayName: string; photoURL: string | null }

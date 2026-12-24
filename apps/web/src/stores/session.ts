@@ -42,23 +42,23 @@ function applyTheme(t: Theme, animate = false) {
 export const useSession = create<SessionState>((set) => ({
   user: null,
   authReady: false,
-  theme: (localStorage.getItem('yg.theme') as Theme) || 'system',
-  density: (localStorage.getItem('yg.density') as Density) || 'compact',
-  sidebarCollapsed: localStorage.getItem('yg.sidebar') === 'collapsed',
+  theme: (localStorage.getItem('brainiac.theme') as Theme) || 'system',
+  density: (localStorage.getItem('brainiac.density') as Density) || 'compact',
+  sidebarCollapsed: localStorage.getItem('brainiac.sidebar') === 'collapsed',
   setUser: (user) => set({ user, authReady: true }),
   setTheme: (theme) => {
-    localStorage.setItem('yg.theme', theme);
+    localStorage.setItem('brainiac.theme', theme);
     applyTheme(theme, true);
     set({ theme });
   },
   setDensity: (density) => {
-    localStorage.setItem('yg.density', density);
+    localStorage.setItem('brainiac.density', density);
     document.documentElement.dataset.density = density;
     set({ density });
   },
   toggleSidebar: () =>
     set((s) => {
-      localStorage.setItem('yg.sidebar', s.sidebarCollapsed ? 'expanded' : 'collapsed');
+      localStorage.setItem('brainiac.sidebar', s.sidebarCollapsed ? 'expanded' : 'collapsed');
       return { sidebarCollapsed: !s.sidebarCollapsed };
     }),
 }));
@@ -69,7 +69,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
 
 // Another tab changed the theme: follow it.
 window.addEventListener('storage', (e) => {
-  if (e.key !== 'yg.theme') return;
+  if (e.key !== 'brainiac.theme') return;
   const theme = (e.newValue as Theme | null) || 'system';
   applyTheme(theme);
   useSession.setState({ theme });

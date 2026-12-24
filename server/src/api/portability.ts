@@ -1,4 +1,4 @@
-import { idSchema, type Permission } from '@yg/domain';
+import { idSchema, type Permission } from '@brainiac/domain';
 import type { Request, Response } from '../platform/https.js';
 import { z } from 'zod';
 import type { Actor } from '../core/authz.js';
@@ -120,8 +120,8 @@ const routes: PortabilityRoute[] = [
         : undefined;
       res.set('Content-Type', 'text/csv; charset=utf-8');
       res.set('Content-Disposition', 'attachment; filename="issues.csv"');
-      res.set('Access-Control-Expose-Headers', 'X-YG-Next-Cursor');
-      if (nextCursor) res.set('X-YG-Next-Cursor', nextCursor);
+      res.set('Access-Control-Expose-Headers', 'X-Brainiac-Next-Cursor');
+      if (nextCursor) res.set('X-Brainiac-Next-Cursor', nextCursor);
       res.end(result.csv);
     },
   },

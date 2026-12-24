@@ -1,14 +1,14 @@
 /**
  * Usage of the agent CLIs on this PC, read from their own local logs (read only; only the Claude plan limits are asked of Anthropic, see claude-quota.ts):
  * Claude Code's session files under <config dir>/projects and Codex's rollout files under <codex home>/sessions. Antigravity keeps no token log; its CLI is asked for its limits.
- * "By Brainiac" is every session that ran inside a yg-runner worktree or run folder.
+ * "By Brainiac" is every session that ran inside a brainiac-runner worktree or run folder.
  */
 import { createReadStream } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { AgentKind, DesktopAgentUsage, DesktopUsage, DesktopUsageWindow } from '@yg/domain';
+import type { AgentKind, DesktopAgentUsage, DesktopUsage, DesktopUsageWindow } from '@brainiac/domain';
 import { parseAntigravityUsage } from '../../../packages/runner/src/antigravity.js';
 import { exec } from '../../../packages/runner/src/exec.js';
 import { claudeQuota } from './claude-quota.js';
@@ -16,9 +16,9 @@ import { claudeQuota } from './claude-quota.js';
 const HOUR = 3_600_000;
 const WEEK = 7 * 24 * HOUR;
 const MAX_FILES = 400;
-const VBOT_FOLDER = /[\\/]\.yg-runner[\\/]/i;
+const APP_FOLDER = /[\\/]\.(?:brainiac|yg)-runner[\\/]/i;
 
-interface Sample { at: number; tokens: number; vbot: boolean; model: string; session: string }
+interface Sample { at: number; tokens: number; brainiac: boolean; model: string; session: string }
 interface Limit { percent: number; resetsAt: number | null; at: number }
 export interface Scan { samples: Sample[]; limits: { fiveHour: Limit | null; week: Limit | null } }
 
@@ -66,7 +66,7 @@ export async function scanClaude(configDirs: string[], now: number): Promise<Sca
         // Cache reads are cheap re-reads of the same context; counting them would swamp the real work.
         const tokens = num(usage.input_tokens) + num(usage.output_tokens) + num(usage.cache_creation_input_tokens);
         const model = typeof message.model === 'string' ? message.model : '';
-        if (tokens && !model.startsWith('<')) samples.push({ at, tokens, vbot: VBOT_FOLDER.test(String(entry.cwd ?? '')), model, session: file });
+        if (tokens && !model.startsWith('<')) samples.push({ at, tokens, brainiac: APP_FOLDER.test(String(entry.cwd ?? '')), model, session: file });
       });
     }
   }
@@ -78,13 +78,13 @@ export async function scanCodex(codexHome: string, now: number): Promise<Scan> {
   const samples: Sample[] = [];
   const limits: Scan['limits'] = { fiveHour: null, week: null };
   for (const file of await listFiles(join(codexHome, 'sessions'), 3, (n) => n.endsWith('.jsonl'), now - WEEK)) {
-    let vbot = false;
+    let brainiac = false;
     let model = '';
     let lastTotal = -1;
     await eachLine(file, (entry) => {
       const payload = rec(entry.payload);
       const at = time(entry.timestamp);
-      if (entry.type === 'session_meta') vbot = VBOT_FOLDER.test(String(payload.cwd ?? ''));
+      if (entry.type === 'session_meta') brainiac = APP_FOLDER.test(String(payload.cwd ?? ''));
       else if (entry.type === 'turn_context' && typeof payload.model === 'string') model = payload.model;
       else if (entry.type === 'event_msg' && payload.type === 'token_count' && at) {
         const info = rec(payload.info);
@@ -94,7 +94,7 @@ export async function scanCodex(codexHome: string, now: number): Promise<Scan> {
         if (total && total !== lastTotal) {
           lastTotal = total;
           const tokens = num(last.input_tokens) - num(last.cached_input_tokens) + num(last.output_tokens);
-          if (tokens > 0) samples.push({ at, tokens, vbot, model, session: file });
+          if (tokens > 0) samples.push({ at, tokens, brainiac, model, session: file });
         }
         const rate = rec(payload.rate_limits);
         for (const [key, slot] of [['primary', 'fiveHour'], ['secondary', 'week']] as const) {
@@ -117,7 +117,7 @@ function windowOf(samples: Sample[], length: number, limit: Limit | null, now: n
   const inside = samples.filter((s) => s.at >= since);
   return {
     tokens: inside.reduce((n, s) => n + s.tokens, 0),
-    vbotTokens: inside.filter((s) => s.vbot).reduce((n, s) => n + s.tokens, 0),
+    brainiacTokens: inside.filter((s) => s.brainiac).reduce((n, s) => n + s.tokens, 0),
     percent: live ? Math.min(100, Math.max(0, live.percent)) : null,
     resetsAt: live?.resetsAt ?? null,
   };
@@ -132,7 +132,7 @@ export function summarize(agent: AgentKind, scan: Scan, now: number): DesktopAge
     fiveHour: windowOf(scan.samples, 5 * HOUR, scan.limits.fiveHour, now),
     week: windowOf(scan.samples, WEEK, scan.limits.week, now),
     sessions: new Set(week.map((s) => s.session)).size,
-    vbotSessions: new Set(week.filter((s) => s.vbot).map((s) => s.session)).size,
+    brainiacSessions: new Set(week.filter((s) => s.brainiac).map((s) => s.session)).size,
     topModels: [...models].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([model, tokens]) => ({ model, tokens })),
   };
 }

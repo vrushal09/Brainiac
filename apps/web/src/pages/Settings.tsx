@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router';
-import { collection, doc, limit, orderBy, query, setDoc, updateDoc, deleteDoc, where } from '@yg/localdb/client';
+import { collection, doc, limit, orderBy, query, setDoc, updateDoc, deleteDoc, where } from '@brainiac/localdb/client';
 import { CircleDot, CircleUser, ScrollText, Tags, Trash2, Users, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { canAssignRole, ROLE_LABEL, type Role, type Team, type AuditLog } from '@yg/domain';
+import { canAssignRole, ROLE_LABEL, type Role, type Team, type AuditLog } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { useLiveQuery } from '@/hooks/useLive';
 import { api, errorMessage } from '@/lib/api';

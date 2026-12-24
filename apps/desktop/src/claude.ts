@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { AGENT_EFFORTS, type DesktopMessage, type DesktopPermission, type DesktopSend } from '@yg/domain';
+import { AGENT_EFFORTS, type DesktopMessage, type DesktopPermission, type DesktopSend } from '@brainiac/domain';
 import { messagesOf, type Entry } from './sessions.js';
 
 const dirsIn = (dir: string) => {

@@ -2,7 +2,7 @@
 
 Brainiac ("Your Work. Your Control.") is a local-first AI automation workflow app: everything runs and is stored on the user's PC.
 CLAUDE.md is a pointer to this file; keep a single source of truth here.
-The app was called vBot. Internal names keep the old spelling on purpose, so that data, updates and cloud files stay where they are: `YG` / `@yg/*`, the desktop `appId` and `YG.exe`, `vbot-agent`, the ImageKit `/vbot` folder.
+Every name is Brainiac. What an older install still has under earlier names is read through `legacy.ts` (in `packages/domain`, `packages/localdb`, `apps/desktop`, `apps/web`); add nothing new under them.
 
 ## Layout (npm workspaces)
 | Path | What |
@@ -13,13 +13,13 @@ The app was called vBot. Internal names keep the old spelling on purpose, so tha
 | `apps/web` | React 19 + Vite 8 + Tailwind 4 SPA. |
 | `apps/desktop` | Electron app that runs the server and shows the web app (`npm run desktop`). See `docs/DESKTOP.md`. |
 | `packages/mcp` | Brainiac MCP server (stdio) calling the REST API with a scoped token. MCP SDK **v2** (`@modelcontextprotocol/server`), not v1. |
-| `packages/runner` | `yg-runner` device agent. See `docs/AGENT_RUNS.md`. |
+| `packages/runner` | `brainiac-runner` device agent. See `docs/AGENT_RUNS.md`. |
 | `docs/` | Project docs. `docs/PROGRESS.md` = open items and limitations. |
 
 ## Rules
 1. **Local server**: no cloud hosting. Firebase (Google/GitHub sign-in, sharing through Firestore) is optional, off unless chosen, and uses the person's own project; ImageKit (file backup) is optional (`docs/FIREBASE.md`). The server listens on the loopback address and checks Host, Origin and the session token; keep it that way.
 2. Every action, API and MCP handler calls the helpers in `server/src/core/authz.ts`.
-3. **No secrets in git.** Keys are generated into the data folder (`%LOCALAPPDATA%\YG`).
+3. **No secrets in git.** Keys are generated into the data folder (`%LOCALAPPDATA%\Brainiac`).
 4. Automated tests use a throwaway database (`server/vitest.config.ts`), never the real data folder.
 5. **No fake functionality.** If something is not done, it doesn't ship in the UI, and it is listed in `docs/PROGRESS.md`.
 6. Queries have a limit or a bounded filter.

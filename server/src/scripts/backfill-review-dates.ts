@@ -18,12 +18,12 @@ import {
   type AgentRun,
   type Issue,
   type WorkflowStatus,
-} from '@yg/domain';
-import { dataDir, LocalDatabase } from '@yg/localdb/admin';
-import { Engine } from '@yg/localdb/engine';
-import { decode as decodeValue, encode as encodeValue, type DocumentData, type QuerySpec } from '@yg/localdb/values';
+} from '@brainiac/domain';
+import { databaseFile, dataDir, LocalDatabase } from '@brainiac/localdb/admin';
+import { Engine } from '@brainiac/localdb/engine';
+import { decode as decodeValue, encode as encodeValue, type DocumentData, type QuerySpec } from '@brainiac/localdb/values';
 
-const ACTOR_ID = 'vbot-agent';
+const ACTOR_ID = 'brainiac-agent';
 const ACTOR_VIA = 'agent';
 const BATCH_LIMIT = 400;
 const QUERY_LIMIT = 10_000;
@@ -226,7 +226,7 @@ async function main() {
   const serverArgIdx = args.indexOf('--server');
   const serverArg = serverArgIdx >= 0 ? args[serverArgIdx + 1] : undefined;
 
-  const defaultOrigin = `http://127.0.0.1:${Number(process.env.YG_PORT) || 47100}`;
+  const defaultOrigin = `http://127.0.0.1:${Number(process.env.BRAINIAC_PORT) || 47100}`;
   let result: BackfillResult;
 
   if (dbArg) {
@@ -247,7 +247,7 @@ async function main() {
     } else {
       const dir = dataDir();
       const teamFile = join(dir, 'team.db');
-      const localFile = join(dir, 'yg.db');
+      const localFile = databaseFile(dir);
       const file = existsSync(teamFile) ? teamFile : localFile;
       if (!existsSync(file)) {
         console.log(`No Brainiac database found in ${dir}.`);

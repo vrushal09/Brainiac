@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { collection, doc, limit, orderBy, query, where } from '@yg/localdb/client';
+import { collection, doc, limit, orderBy, query, where } from '@brainiac/localdb/client';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ChevronRight, FileText, Folder, History } from 'lucide-react';
-import { atLeast, isAgentDocument, type Document } from '@yg/domain';
+import { atLeast, isAgentDocument, type Document } from '@brainiac/domain';
 import { useWorkspace, type WorkspaceData } from '@/data/workspace';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
 import { DocumentMedia } from '@/components/docs/DocumentMedia';
@@ -209,7 +209,7 @@ function DocView({ docId }: { docId: string }) {
             {team && <ProjectIcon project={team} size={24} />}
             <h1 className="text-2xl font-semibold">{d.title || 'Untitled'}</h1>
           </div>
-          <div className="prose-yg">{d.content ? <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>{d.content}</Markdown> : <p className="text-fg-subtle">Empty document</p>}</div>
+          <div className="prose-brainiac">{d.content ? <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN}>{d.content}</Markdown> : <p className="text-fg-subtle">Empty document</p>}</div>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@
  * including teams mirrored from Linear/Plane. Every workspace goes through loadWorkspaceContext and the
  * same team/project visibility rules as the rest of the app. Bounded: ≤ 20 workspaces × 200 issues / 100 projects.
  */
-import { memberCanSeeTeam, type DashboardIssue, type DashboardWorkspace } from '@yg/domain';
+import { memberCanSeeTeam, type DashboardIssue, type DashboardWorkspace } from '@brainiac/domain';
 import { db } from '../core/admin.js';
 import { loadWorkspaceContext, type Actor } from '../core/authz.js';
 import { AppError } from '../core/errors.js';

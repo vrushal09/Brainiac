@@ -1,9 +1,9 @@
 import { useEffect, useState, useMemo } from 'react';
-import { collection, doc, getDoc, limit, orderBy, query, where } from '@yg/localdb/client';
+import { collection, doc, getDoc, limit, orderBy, query, where } from '@brainiac/localdb/client';
 import {
   atLeast, MAX_AGENT_REPOS, MAX_DEVICES,
   type AgentAction, type AgentPref, type AgentRepo, type AgentRun, type AgentRunEvent, type Device, type Issue,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { useLiveDoc, useLiveQuery } from '@/hooks/useLive';
 import { api } from '@/lib/api';
 import { db } from '@/lib/local';

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import type { RepoAccess } from '@yg/domain';
+import type { RepoAccess } from '@brainiac/domain';
 import { api } from '@/lib/api';
 
 const FRESH_MS = 5 * 60_000;

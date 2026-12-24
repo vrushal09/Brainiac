@@ -15,7 +15,7 @@ npm install
 npm run desktop   # builds domain, web and desktop, then opens the app
 ```
 
-The app runs the Brainiac server itself on `http://localhost:47100`; data is in `%LOCALAPPDATA%\YG`. No sign-in.
+The app runs the Brainiac server itself on `http://localhost:47100`; data is in `%LOCALAPPDATA%\Brainiac`. No sign-in.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> What it does
 

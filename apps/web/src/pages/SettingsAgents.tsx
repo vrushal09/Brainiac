@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import {
   DEVICE_ADAPTER_LABEL, DEVICE_ADAPTERS, MAX_DEVICE_CONCURRENCY,
   type AgentRepo, type Device, type DeviceRepoMapping,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { useWorkspace, type WorkspaceData } from '@/data/workspace';
 import { agentCall, useAgentRepos, useDevices } from '@/data/agents';
 import { errorMessage } from '@/lib/api';
@@ -133,7 +133,7 @@ function DeviceCard({ ws, device, repos, onToken }: { ws: WorkspaceData; device:
             <div className="mt-2 grid grid-cols-2 gap-1">
               {developers.map((m) => (
                 <label key={m.userId} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="accent-[var(--yg-accent)]" checked={device.allowedUserIds.includes(m.userId)}
+                  <input type="checkbox" className="accent-[var(--brainiac-accent)]" checked={device.allowedUserIds.includes(m.userId)}
                     onChange={(e) => update({ allowedUserIds: e.target.checked ? [...device.allowedUserIds, m.userId] : device.allowedUserIds.filter((x) => x !== m.userId) })} />
                   {m.displayName || m.email}
                 </label>
@@ -208,8 +208,8 @@ function TokenDialog({ value, onClose }: { value: { name: string; token: string 
   const steps = [
     '# In a checkout of the Brainiac repository on the device:',
     'npm install && npm run build -w packages/domain -w packages/runner',
-    `node packages/runner/bin/yg-runner.js login --url ${webOrigin()} --token ${value.token}`,
-    'node packages/runner/bin/yg-runner.js install-service   # keeps it running in the background',
+    `node packages/runner/bin/brainiac-runner.js login --url ${webOrigin()} --token ${value.token}`,
+    'node packages/runner/bin/brainiac-runner.js install-service   # keeps it running in the background',
   ].join('\n');
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('Copied'));
   return (
@@ -225,7 +225,7 @@ function TokenDialog({ value, onClose }: { value: { name: string; token: string 
           <pre tabIndex={0} aria-label="Setup commands" className="overflow-x-auto rounded-md bg-bg-subtle p-3 pr-10 font-mono text-xs leading-relaxed">{steps}</pre>
           <Button size="icon" variant="ghost" className="absolute top-1.5 right-1.5" aria-label="Copy setup commands" onClick={() => copy(steps)}><Copy size={14} /></Button>
         </div>
-        <p className="text-fg-muted">Then add each developer to <code>~/.yg-runner/config.json</code> under <code>identities</code> (or set <code>allowAnyUser</code>), and map repositories to this device here.</p>
+        <p className="text-fg-muted">Then add each developer to <code>~/.brainiac-runner/config.json</code> under <code>identities</code> (or set <code>allowAnyUser</code>), and map repositories to this device here.</p>
         <div className="flex justify-end"><Button variant="primary" onClick={onClose}>Done</Button></div>
       </div>
     </Dialog>

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Lock, TriangleAlert } from 'lucide-react';
-import { PAUSED_PERMISSIONS, projectRepo } from '@yg/domain';
+import { PAUSED_PERMISSIONS, projectRepo } from '@brainiac/domain';
 import { useAgentRepos } from '@/data/agents';
 import { useRepoAccess } from '@/data/repo-access';
 import { useWorkspace, WorkspaceProvider } from '@/data/workspace';

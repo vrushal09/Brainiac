@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { DropdownMenu } from 'radix-ui';
-import { collection, doc, limit, onSnapshot, query, where } from '@yg/localdb/client';
+import { collection, doc, limit, onSnapshot, query, where } from '@brainiac/localdb/client';
 import { toast } from 'sonner';
 import { ArrowRightLeft, Bookmark, CalendarClock, ChevronDown, ChevronRight, CircleDot, FileText, Hexagon, Inbox, Link2, Monitor, Moon, MoreHorizontal, PanelLeftClose, Plus, Search, Settings, SquarePen, Star, Sun, WifiOff, Workflow, X } from 'lucide-react';
-import { type Team, type Notification, type Workspace } from '@yg/domain';
+import { type Team, type Notification, type Workspace } from '@brainiac/domain';
 import { WorkCount } from '@/components/agents/WorkCount';
 import { UsageRings } from '@/components/agents/UsageRings';
 import { TransferDialog } from '@/components/workspace/TransferDialog';

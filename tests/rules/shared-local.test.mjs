@@ -9,7 +9,7 @@ const as = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.test`
 const now = () => Date.now();
 const person = (uid, role, teamIds = []) => ({ userId: uid, role, customRoleId: null, displayName: uid, email: `${uid}@example.test`, photoURL: null, joinedAt: now(), teamIds, deactivated: false, membershipGeneration: 1 });
 
-beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-vbot', firestore: { rules: readFileSync('firestore.rules', 'utf8') } }); });
+beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-brainiac', firestore: { rules: readFileSync('firestore.rules', 'utf8') } }); });
 afterAll(() => env.cleanup());
 beforeEach(async () => {
   await env.clearFirestore();

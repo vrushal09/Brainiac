@@ -8,7 +8,7 @@
 import {
   deviceOnline, idSchema, MAX_AUTO_QUEUED, normalizeAgentPriority, parseRepositoryPick, pickAgentByPriority, pickRepository,
   repositoryPickPrompt, userAgentPriority, type AgentKind, type AgentPref, type AgentRepo, type AgentRun, type AutoStartMode, type Device, type Issue,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { db, now } from '../core/admin.js';
 import { audit } from '../core/audit.js';
 import { authorize, canSeeTeam, isWorkspacePaused, loadWorkspaceContext, type Actor, type WorkspaceContext } from '../core/authz.js';

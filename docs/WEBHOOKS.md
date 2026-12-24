@@ -8,13 +8,13 @@
 
 <br>
 
-Workspace admins and owners can create subscriptions through the [REST API](API.md#outbound-webhooks). A workspace can have up to 25 subscriptions, including disabled ones. Choose at least one event and optionally restrict delivery to a list of workspace team document IDs. When creating a subscription or rotating its secret, save the returned `secret` in the receiver's secret store. YG returns it once. Rotation takes effect on the next attempt and has no overlap period.
+Workspace admins and owners can create subscriptions through the [REST API](API.md#outbound-webhooks). A workspace can have up to 25 subscriptions, including disabled ones. Choose at least one event and optionally restrict delivery to a list of workspace team document IDs. When creating a subscription or rotating its secret, save the returned `secret` in the receiver's secret store. Brainiac returns it once. Rotation takes effect on the next attempt and has no overlap period.
 
-Admins can see all workspace teams and projects. Webhooks may send private team and private project data to their configured receiver. Issue and comment payloads include `teamPrivate` and project payloads include `private`. Before an attempt, YG checks that the creator still has webhook management permission in the workspace under the original membership. The team filter restricts which changes match a subscription.
+Admins can see all workspace teams and projects. Webhooks may send private team and private project data to their configured receiver. Issue and comment payloads include `teamPrivate` and project payloads include `private`. Before an attempt, Brainiac checks that the creator still has webhook management permission in the workspace under the original membership. The team filter restricts which changes match a subscription.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Events and payloads
 
-YG sends a JSON POST with `Content-Type: application/json` and `YG-Signature`. The envelope includes `id` (the stable source event ID), `event`, `workspaceId`, `occurredAt` (epoch milliseconds), and `data`. A single workspace event can reach multiple subscriptions. De-duplicate retries by envelope ID within each subscription at your receiver. Deliveries can arrive out of order.
+Brainiac sends a JSON POST with `Content-Type: application/json` and `Brainiac-Signature`. The envelope includes `id` (the stable source event ID), `event`, `workspaceId`, `occurredAt` (epoch milliseconds), and `data`. A single workspace event can reach multiple subscriptions. De-duplicate retries by envelope ID within each subscription at your receiver. Deliveries can arrive out of order.
 
 | Event | When emitted | `data` fields |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ YG sends a JSON POST with `Content-Type: application/json` and `YG-Signature`. T
 | `comment.created` | A comment is added to an existing published issue | `id`, `issueId`, `teamId`, `teamPrivate`, `authorId`, `body`, `createdAt` |
 | `project.updated` | A project payload field changes | `id`, `name`, `key`, `description`, `icon`, `color`, `state`, `health`, `leadId`, `memberIds`, `teamIds`, `startDate`, `targetDate`, `private`, `archivedAt` |
 
-Project updates match a team filter if the team was assigned before or after the change. Draft issue mutations, comment edits, issue subscriber changes, and project counter writes do not generate webhook events. Older records may omit unavailable fields. Bodies are capped at 64 KiB of UTF-8 JSON. For oversized bodies, YG drops the description or comment text and sets `contentOmitted: true` on the envelope. If the remaining fields still exceed the cap, the body keeps only resource IDs and issue or comment visibility.
+Project updates match a team filter if the team was assigned before or after the change. Draft issue mutations, comment edits, issue subscriber changes, and project counter writes do not generate webhook events. Older records may omit unavailable fields. Bodies are capped at 64 KiB of UTF-8 JSON. For oversized bodies, Brainiac drops the description or comment text and sets `contentOmitted: true` on the envelope. If the remaining fields still exceed the cap, the body keeps only resource IDs and issue or comment visibility.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Verify signatures in Node
 
@@ -49,9 +49,9 @@ export function verifyWebhook(rawBody, signature, secret) {
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Delivery and retries
 
-Any 2xx response completes delivery. YG discards the response body and allows up to 10 seconds per attempt, including DNS resolution. Network errors, timeouts and non-2xx statuses are retried by the app, with up to six outbound attempts per delivery. The nominal delays are 2, 4, 8, 16 and 32 minutes after each prior attempt. Retries waiting when the app closes are not resumed. Destinations blocked by the URL or DNS policy fail immediately. An interrupted request can reach the receiver before YG learns its outcome, so the receiver should acknowledge duplicate event IDs with 2xx.
+Any 2xx response completes delivery. Brainiac discards the response body and allows up to 10 seconds per attempt, including DNS resolution. Network errors, timeouts and non-2xx statuses are retried by the app, with up to six outbound attempts per delivery. The nominal delays are 2, 4, 8, 16 and 32 minutes after each prior attempt. Retries waiting when the app closes are not resumed. Destinations blocked by the URL or DNS policy fail immediately. An interrupted request can reach the receiver before Brainiac learns its outcome, so the receiver should acknowledge duplicate event IDs with 2xx.
 
-Failed deliveries count once, when they reach a terminal failure. A successful delivery resets the failure streak. At 50 consecutive failed deliveries, YG disables the subscription and writes a `webhook.auto_disabled` audit entry visible to admins. Re-enabling resets the streak and starts a new subscription window. Disabling, deleting, or removing the matching event or team can cancel pending deliveries. Requests already in progress may finish. The API returns recent delivery status, attempt counts and HTTP status without payloads. YG removes the queued payload once the delivery finishes or is canceled.
+Failed deliveries count once, when they reach a terminal failure. A successful delivery resets the failure streak. At 50 consecutive failed deliveries, Brainiac disables the subscription and writes a `webhook.auto_disabled` audit entry visible to admins. Re-enabling resets the streak and starts a new subscription window. Disabling, deleting, or removing the matching event or team can cancel pending deliveries. Requests already in progress may finish. The API returns recent delivery status, attempt counts and HTTP status without payloads. Brainiac removes the queued payload once the delivery finishes or is canceled.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> Destination policy and local testing
 

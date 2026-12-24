@@ -1,9 +1,9 @@
 /** The whole path the app takes: the browser client against the real server, with a throwaway database. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { collection, doc, getDoc, limit, onSnapshot, query, setDoc, type Database } from '../../../packages/localdb/src/client.js';
-import { startServer, type YgServer } from '../../src/app.js';
+import { startServer, type BrainiacServer } from '../../src/app.js';
 
-let server: YgServer;
+let server: BrainiacServer;
 let token: string;
 let db: Database;
 const send = async (path: string, body: unknown) => {

@@ -3,7 +3,7 @@ import { Navigate } from 'react-router';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { FolderOpen, Plus, RefreshCw, Square, UserPlus } from 'lucide-react';
-import { AGENT_EFFORTS, type AgentEffort, type DesktopAccount, type DesktopPermission, type DesktopSession } from '@yg/domain';
+import { AGENT_EFFORTS, type AgentEffort, type DesktopAccount, type DesktopPermission, type DesktopSession } from '@brainiac/domain';
 import { errorMessage } from '@/lib/api';
 import { desktop } from '@/lib/desktop';
 import { cn, timeAgo } from '@/lib/utils';

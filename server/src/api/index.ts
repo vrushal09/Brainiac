@@ -1,4 +1,5 @@
-import { operationEntries, type Result } from '@yg/mcp';
+import { LEGACY } from '@brainiac/domain';
+import { operationEntries, type Result } from '@brainiac/mcp';
 import { onRequest, type Request, type Response } from '../platform/https.js';
 import type { ZodType } from 'zod';
 import { REGION } from '../core/admin.js';
@@ -16,6 +17,8 @@ import { automationRoutes, rateLimitAutomationPreview } from './automations.js';
 import { attachmentRoutes, type Path as AttachmentPath } from './attachments.js';
 import { webhookRoutes } from './webhooks.js';
 import { isRunnerPath, runnerHandler } from './runner.js';
+
+const fromMcp = (req: { get(name: string): string | undefined }) => (req.get('X-Brainiac-Agent') ?? req.get(LEGACY.agentHeader)) === 'mcp';
 
 const prefix = '/api/v1';
 const endpoints = operationEntries().map(([operation, route]) => ({
@@ -75,7 +78,7 @@ export async function apiHandler(req: Request, res: Response) {
     }
     if (req.method === 'OPTIONS') {
       res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, X-YG-Agent');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, X-Brainiac-Agent, X-YG-Agent');
       res.status(204).end();
       return;
     }
@@ -97,7 +100,7 @@ export async function apiHandler(req: Request, res: Response) {
     if (automation?.readOnlyPreview) rateLimitAutomationPreview(rateIdentity(actor));
     else await rateLimit(`api:${rateIdentity(actor)}`, 120, 60_000);
     if (attachment) {
-      if (req.get('X-YG-Agent') === 'mcp') throw new AppError('not-found', 'Route not found');
+      if (fromMcp(req)) throw new AppError('not-found', 'Route not found');
       const path = parse(attachment.params as ZodType<AttachmentPath>, decodeParams(attachment.test.exec(req.path)?.groups ?? {}));
       parse(attachment.query, queryInput(req));
       parse(attachment.body, req.body ?? {});
@@ -105,7 +108,7 @@ export async function apiHandler(req: Request, res: Response) {
       return;
     }
     if (automation) {
-      if (req.get('X-YG-Agent') === 'mcp') throw new AppError('not-found', 'Route not found');
+      if (fromMcp(req)) throw new AppError('not-found', 'Route not found');
       const path = parse(automation.params, decodeParams(automation.test.exec(req.path)?.groups ?? {}));
       const query = queryInput(req);
       parse(automation.query, query);
@@ -156,8 +159,8 @@ export async function apiHandler(req: Request, res: Response) {
     const input = parse(route.input as ZodType, { ...(body as object), ...query, ...path });
     const client = serviceClient(actor);
     // Agent clients (the stdio MCP server marks its requests) get the same human-approval gate as
-    // remote MCP for sensitive actions (YG-14).
-    if (req.get('X-YG-Agent') === 'mcp') await requireApproval(actor, operation, input as Record<string, unknown>);
+    // remote MCP for sensitive actions.
+    if (fromMcp(req)) await requireApproval(actor, operation, input as Record<string, unknown>);
     const execute = async () => cleanResult(await (client[operation] as (params: unknown) => Promise<Result>)(input));
     const key = req.get('Idempotency-Key');
     const workspaceId = path.workspaceId;

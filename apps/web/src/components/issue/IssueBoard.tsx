@@ -21,7 +21,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { GripVertical, Plus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { keyBetween, type Issue } from '@yg/domain';
+import { keyBetween, type Issue } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { updateIssue } from '@/data/issues';
 import { errorMessage } from '@/lib/api';
@@ -230,7 +230,7 @@ function Card({ issue, overlay, handle }: { issue: Issue; overlay?: boolean; han
       onClick={() => navigate(`/${ws.workspace.id}/issue/${issue.identifier}`)}
       className={cn(
         'group cursor-default rounded-md border border-border bg-elevated p-2.5 text-base shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[border-color,box-shadow,translate] duration-150 hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-[0_2px_6px_-2px_rgb(0_0_0/0.12)]',
-        overlay && 'yg-lift cursor-grabbing border-border-strong shadow-lift',
+        overlay && 'brainiac-lift cursor-grabbing border-border-strong shadow-lift',
       )}
     >
       <div className="mb-1 flex items-center justify-between">

@@ -1,5 +1,6 @@
 {
-  "name": "@yg/desktop",
+  "name": "@brainiac/desktop",
+  "productName": "Brainiac",
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -13,12 +14,12 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@yg/domain": "*",
+    "@brainiac/domain": "*",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "electron-updater": "^6.8.11",
     "esbuild": "^0.28.2",
-    "@yg/server": "*"
+    "@brainiac/server": "*"
   },
   "author": "Brainiac"
 }

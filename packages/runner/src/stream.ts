@@ -1,5 +1,5 @@
 /** Reads the `--output-format stream-json` output of Claude Code and Antigravity: one JSON event per line. */
-import { RUN_MESSAGE_MAX, type RunMessage } from '@yg/domain';
+import { RUN_MESSAGE_MAX, type RunMessage } from '@brainiac/domain';
 
 export interface StreamLine { role: Extract<RunMessage['role'], 'agent' | 'activity'>; text: string }
 export interface StreamResult {

@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import type { WorkflowChatResult } from '@yg/domain';
+import type { WorkflowChatResult } from '@brainiac/domain';
 import { auth, db, now } from '../../src/core/admin.js';
 import { type Actor } from '../../src/core/authz.js';
 import { createTeam, createWorkspace } from '../../src/services/workspaces.js';
@@ -241,7 +241,7 @@ it('opens edit chat with workflow context and files, and applies validated workf
 
 it('works in the folder chosen for the project, and never clears it', async () => {
   const { owner, workspaceId, teamId } = await setup();
-  const folder = mkdtempSync(join(tmpdir(), 'yg-project-'));
+  const folder = mkdtempSync(join(tmpdir(), 'brainiac-project-'));
   writeFileSync(join(folder, 'package.json'), '{}');
   await db.doc(`workspaces/${workspaceId}/agentRepos/r1`).set({ id: 'r1', name: 'web', repoUrl: 'https://github.com/acme/web', teamIds: [teamId], updatedAt: 1 });
   setCodeFolderLookup(async (url) => (url === 'https://github.com/acme/web' ? folder : null));

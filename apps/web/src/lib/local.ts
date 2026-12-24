@@ -1,5 +1,5 @@
 /** The connection to the Brainiac server on this PC: who you are, the database and file uploads. */
-import type { Database } from '@yg/localdb/client';
+import type { Database } from '@brainiac/localdb/client';
 
 export interface LocalUser {
   uid: string;
@@ -24,7 +24,7 @@ function adopt(session: Session): LocalUser {
   return user;
 }
 
-const KEPT = 'yg.session';
+const KEPT = 'brainiac.session';
 
 /** The session the server gives to its own page, or null when the person still has to sign in. */
 export async function loadSession(): Promise<LocalUser | null> {

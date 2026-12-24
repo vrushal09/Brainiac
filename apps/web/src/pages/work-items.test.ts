@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentRun, Issue } from '@yg/domain';
+import type { AgentRun, Issue } from '@brainiac/domain';
 import { workItems } from './work-items';
 
 const issue = (id: string, over: Partial<Issue> = {}) => ({ id, identifier: id.toUpperCase(), title: id, teamId: 't1', assigneeIds: ['ann'], statusCategory: 'started', updatedAt: 1, ...over }) as Issue;

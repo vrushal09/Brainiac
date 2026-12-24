@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { doc, updateDoc } from '@yg/localdb/client';
+import { doc, updateDoc } from '@brainiac/localdb/client';
 import { create } from 'zustand';
-import type { AgentKind } from '@yg/domain';
+import type { AgentKind } from '@brainiac/domain';
 import type { WorkspaceData } from '@/data/workspace';
 import { desktop } from '@/lib/desktop';
 import { db } from '@/lib/local';

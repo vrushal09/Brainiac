@@ -86,7 +86,7 @@ service cloud.firestore {
     }
 
     // What the app writes for its own bots (automations, coding agents) on a member's PC.
-    function botIds() { return ['yg-agent', 'vbot-agent', 'yg-automation']; }
+    function botIds() { return ['brainiac-agent', 'brainiac-automation', 'yg-agent', 'vbot-agent', 'yg-automation']; }
     function actedBy(id) { return id == uid() || id in botIds(); }
 
     // Lets a person find the invitations addressed to them, in any workspace.
@@ -226,7 +226,7 @@ service cloud.firestore {
         allow read: if canSeeTeam(ws, teamId, resource.data.private);
         allow update: if !paused(ws) && ((
             atLeast(ws, 'admin')
-            // privacy is denormalized onto issues: changing it needs a server-side migration (YG-05)
+            // privacy is denormalized onto issues: changing it needs a server-side migration
             // `integration` marks a team mirrored from Linear/Plane; only the server links or unlinks it
             && unchanged(['issueCounter', 'key', 'createdAt', 'private', 'integration'])
             && isStr(request.resource.data.name, 1, 80)
@@ -407,7 +407,7 @@ service cloud.firestore {
           && request.resource.data.identifier == get(teamPath(request.resource.data.teamId)).data.key + '-' + string(request.resource.data.number)
           && request.resource.data.archivedAt == null
           && request.resource.data.deletedAt == null
-          // Drafts would need author-only reads that list queries can't prove (YG-04).
+          // Drafts would need author-only reads that list queries can't prove.
           && request.resource.data.draft == false
           && request.resource.data.schemaVersion == 1
           && isRecentMillis(request.resource.data.createdAt)
@@ -487,7 +487,7 @@ service cloud.firestore {
             && request.resource.data.issueId == issueId
             && isStr(request.resource.data.body, 1, 20000)
             && isIdList(request.resource.data.mentions, 50)
-            // reactions are not offered yet; a shared map can't bind entries to their author (YG-19)
+            // reactions are not offered yet; a shared map can't bind entries to their author
             && request.resource.data.reactions == {}
             && request.resource.data.deletedAt == null);
           allow update: if !paused(ws) && (canWriteTeam(ws, issue().teamId, issue().teamPrivate)
@@ -506,7 +506,7 @@ service cloud.firestore {
           allow update, delete: if false;
         }
 
-        // Time tracking isn't offered yet; closed until it ships with immutable ownership (YG-07).
+        // Time tracking isn't offered yet; closed until it ships with immutable ownership.
         match /timeEntries/{entryId} {
           allow read, write: if false;
         }
@@ -542,7 +542,7 @@ service cloud.firestore {
           && request.resource.data.issueCount - resource.data.issueCount in [-1, 0, 1]
           && request.resource.data.completedIssueCount - resource.data.completedIssueCount in [-1, 0, 1];
         allow update: if !paused(ws) && (atLeast(ws, 'member') && canSeeProject(resource.data)
-          // privacy is denormalized onto documents (restricted): API updateProject cascades it (YG-02)
+          // privacy is denormalized onto documents (restricted): API updateProject cascades it
           && unchanged(['issueCount', 'completedIssueCount', 'createdAt', 'private', 'external'])
           && isStr(request.resource.data.name, 1, 120));
         allow delete: if false;
@@ -559,7 +559,7 @@ service cloud.firestore {
             && request.resource.data.authorId == uid()
             && request.resource.data.health in ['on_track', 'at_risk', 'off_track']
             && isRecentMillis(request.resource.data.createdAt));
-          // authorship and timestamps are immutable (YG-07)
+          // authorship and timestamps are immutable
           allow update: if !paused(ws) && (atLeast(ws, 'member') && canSeeProject(parentProject()) && resource.data.authorId == uid()
             && onlyChanged(['body', 'health', 'updatedAt'])
             && request.resource.data.health in ['on_track', 'at_risk', 'off_track']);
@@ -584,7 +584,7 @@ service cloud.firestore {
 
       // ------------------------------------------------------------ documents
       match /documents/{docId} {
-        // ACL (YG-02): a document of a private project (`teamId`), or linked to a private inner project
+        // ACL: a document of a private project (`teamId`), or linked to a private inner project
         // (`projectId`), is `restricted`; its readers are that project's readers. `restricted` is derived from the project and validated on every write.
         // Children are bound to their parent's project so the tree can't leak restricted pages.
         // Non-admin list queries must filter `restricted == false`, `teamId in [their projects]` or
@@ -625,7 +625,7 @@ service cloud.firestore {
           && (unchanged(['parentId']) || aclValid(request.resource.data)));
         allow delete: if false;
 
-        // Revision history (YG-07): one snapshot per version, id == version, written atomically with
+        // Revision history: one snapshot per version, id == version, written atomically with
         // the edit it records, and equal to the content being replaced.
         match /versions/{versionId} {
           allow read: if canReadDoc(get(docPath(docId)).data);

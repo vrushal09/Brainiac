@@ -1,6 +1,6 @@
 /** Notifies people mentioned in a chat message, and applies the issue updates written in group chats. */
 import { onDocumentCreated } from '../platform/events.js';
-import { AUTO_MESSAGE_PREFIX, parseChatId } from '@yg/domain';
+import { AUTO_MESSAGE_PREFIX, parseChatId } from '@brainiac/domain';
 import { db, now, REGION } from '../core/admin.js';
 import { applyChatCommands } from '../services/chat-actions.js';
 import { chatParticipants, chatTarget } from '../services/chats.js';

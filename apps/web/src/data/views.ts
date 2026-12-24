@@ -1,5 +1,5 @@
-import { collection, doc, limit, orderBy, query, setDoc, updateDoc, where } from '@yg/localdb/client';
-import { atLeast, type IssueFilter, type View } from '@yg/domain';
+import { collection, doc, limit, orderBy, query, setDoc, updateDoc, where } from '@brainiac/localdb/client';
+import { atLeast, type IssueFilter, type View } from '@brainiac/domain';
 import { useLiveDoc, useLiveQuery } from '@/hooks/useLive';
 import { db } from '@/lib/local';
 import type { WorkspaceData } from './workspace';

@@ -43,7 +43,7 @@ jobs:
         env: { VITE_BUILD_NUMBER: '${{ env.BUILD_NUMBER }}' }
       - name: Build the desktop app
         run: npm run build -w apps/desktop
-        env: { YG_UPDATE_REPO: '${{ github.repository }}' }
+        env: { BRAINIAC_UPDATE_REPO: '${{ github.repository }}' }
       - name: Package the installer
         working-directory: apps/desktop
         run: >

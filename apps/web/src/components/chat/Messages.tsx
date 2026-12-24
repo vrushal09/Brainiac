@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
-import { doc, writeBatch } from '@yg/localdb/client';
+import { doc, writeBatch } from '@brainiac/localdb/client';
 import { Hash } from 'lucide-react';
 import { ProjectIcon } from '@/components/ui/ProjectIcon';
-import { canAccessChat, dmChatId, parseChatId, teamChatId, WORKSPACE_CHAT, type Member, type Notification } from '@yg/domain';
+import { canAccessChat, dmChatId, parseChatId, teamChatId, WORKSPACE_CHAT, type Member, type Notification } from '@brainiac/domain';
 import { useWorkspace } from '@/data/workspace';
 import { auth, db } from '@/lib/local';
 import { cn } from '@/lib/utils';

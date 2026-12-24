@@ -1,7 +1,7 @@
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { OAUTH_SCOPES } from '@yg/domain';
-import { createYgServer } from '@yg/mcp';
+import { OAUTH_SCOPES } from '@brainiac/domain';
+import { createBrainiacServer } from '@brainiac/mcp';
 import { onRequest, type Request, type Response } from '../platform/https.js';
 import { allowedOrigins, authenticate, rateIdentity } from '../api/auth.js';
 import { mcpClient } from '../api/operations.js';
@@ -48,7 +48,7 @@ export async function mcpHandler(req: Request, res: Response) {
     const workspaceId = actor.token!.workspaceId;
     if (readOnly) await authorize(actor, workspaceId, 'workspace.read');
     else await loadWorkspaceContext(actor, workspaceId);
-    const handler = createMcpHandler(() => createYgServer(mcpClient(actor), readOnly));
+    const handler = createMcpHandler(() => createBrainiacServer(mcpClient(actor), readOnly));
     try {
       await toNodeHandler(handler)(req, res, req.method === 'POST' ? req.body : undefined);
     } finally {

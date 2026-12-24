@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import {
   firebaseWebSchema, forProject, readFirebaseBlock, readTeamKey, SETUP_STEPS, teamKey,
   type Connection, type ImagekitKeys, type SetupBridge, type SetupResult, type SetupStep,
-} from '@yg/domain';
+} from '@brainiac/domain';
 import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { BrainiacLogo } from '@/components/ui/BrainiacLogo';
