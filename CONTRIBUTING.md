@@ -12,7 +12,7 @@
 > Read [AGENTS.md](AGENTS.md) first. It holds the non-negotiable rules.
 
 ## <img src=".github/readme/i-book-open.svg" width="20" alt=""> Workflow
-1. Branch from `main` (`feat/…`, `fix/…`). Never force-push `main`.
+1. Branch from `main` (`feat/…`, `fix/…`) and open a pull request; direct pushes to `main` are rejected ([RULES.md](RULES.md)).
 2. Tests use a throwaway database. Never point them at your real data folder.
 3. Put business logic in `packages/domain` with unit tests.
 4. Server changes need tests in `server/test`.

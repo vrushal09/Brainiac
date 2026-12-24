@@ -10,7 +10,7 @@
 
 Chosen 2026-12-13: invited people use their own desktop app, which talks to Firestore **directly** as the signed-in
 person. No hosted server and no Blaze plan. No service account key is shared, so `firestore.rules` is what
-enforces roles. The Firebase settings are built in, so it is always on.
+enforces roles. It is on only for a Cloud host, which uses its own Firebase project (`docs/FIREBASE.md`).
 
 | Stage | What | State |
 |---|---|---|

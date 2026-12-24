@@ -1,6 +1,7 @@
 /**
- * The cloud services. The Firebase web settings are built in; `.demo.env` or `.env` in the checkout, or `.env` in the
- * data folder, can name another project or add ImageKit. Placeholders count as not set.
+ * The cloud services, off unless chosen. A Cloud host names its own Firebase project (first-run screen, or `.demo.env`
+ * or `.env` in the checkout or the data folder, which can also add ImageKit). The built-in project is only for PCs that
+ * already used it. Placeholders count as not set.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -103,6 +104,6 @@ export function cloudConfig(): CloudConfig {
   if (loaded) return loaded;
   // Tests never touch real cloud projects.
   if (process.env.VITEST) return (loaded = { firebase: null, imagekit: null });
-  // Only the desktop app can ask.
-  return (loaded = resolveCloudConfig(envConfig(), chosen(), !!process.versions.electron && needsChoice()));
+  // With nothing chosen and no earlier cloud use, the cloud stays off, in the desktop app and in a run from source.
+  return (loaded = resolveCloudConfig(envConfig(), chosen(), needsChoice()));
 }
