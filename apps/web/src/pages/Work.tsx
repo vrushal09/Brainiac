@@ -110,7 +110,7 @@ export function AutomationsPage() {
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5">
         <Workflow size={15} className="text-fg-muted" /><h1 className="mr-2 text-sm font-medium">Automations</h1>
-        <div className="mr-auto flex flex-wrap gap-1" role="group" aria-label="Show">
+        <div data-tour="work-tabs" className="mr-auto flex flex-wrap gap-1" role="group" aria-label="Show">
           {TABS.map((t) => (
             <button key={t.id} type="button" aria-pressed={tab === t.id} aria-label={t.label} title={t.label} className={chip(tab === t.id)} onClick={() => set('tab', t.id)}>
               <t.icon size={14} />{tab === t.id && t.label}

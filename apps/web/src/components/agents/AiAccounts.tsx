@@ -182,7 +182,7 @@ function AgentPriority({ order, disabled, onChange }: { order: AgentKind[]; disa
     try { await onChange(next); } finally { setSaving(false); }
   };
   return (
-    <div className="border-t border-border px-4 py-3">
+    <div data-tour="ai-priority" className="border-t border-border px-4 py-3">
       <div className="mb-2">
         <p className="text-sm font-medium">Agent priority</p>
         <p className="text-xs text-fg-muted">Runs start with #1. If it hits its usage limit or is unavailable, Brainiac hands over to #2, then #3.</p>
@@ -230,7 +230,7 @@ function PcProviders() {
     await syncPriority(next?.priority ?? priority);
   };
   return (
-    <section aria-labelledby="ai-integration" className="mt-4 rounded-lg border border-border bg-elevated">
+    <section data-tour="ai" aria-labelledby="ai-integration" className="mt-4 rounded-lg border border-border bg-elevated">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <h2 id="ai-integration" className="mr-auto font-medium">AI integration</h2>
         {AGENT_KINDS.map((agent) => {
@@ -284,7 +284,7 @@ function DeviceProviders() {
   });
 
   return (
-    <section aria-labelledby="ai-integration" className="mt-4 rounded-lg border border-border bg-elevated">
+    <section data-tour="ai" aria-labelledby="ai-integration" className="mt-4 rounded-lg border border-border bg-elevated">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <h2 id="ai-integration" className="mr-auto font-medium">AI integration</h2>
         {AGENT_KINDS.map((agent) => {

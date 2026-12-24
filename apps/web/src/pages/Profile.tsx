@@ -11,6 +11,8 @@ import { Dialog } from '@/components/ui/Dialog';
 import { cn } from '@/lib/utils';
 import { useSession, type Density, type Theme } from '@/stores/session';
 import { useInvites } from '@/data/invites';
+import { useMemberships } from '@/data/memberships';
+import { requestFirstTour } from '@/stores/tour';
 import { AiAccounts } from '@/components/agents/AiAccounts';
 import { ForWorkspace } from '@/components/profile/ForWorkspace';
 import { GitHubAccount } from '@/components/profile/GitHubAccount';
@@ -130,15 +132,18 @@ export function ProfileIntegrationsPage() {
 export function InvitationsPage() {
   const navigate = useNavigate();
   const { items, loaded, remove } = useInvites();
+  const memberships = useMemberships();
   const [busy, setBusy] = useState(false);
   useEffect(() => { void useInvites.getState().load(); }, []);
   const answer = async (i: (typeof items)[number], accept: boolean) => {
     setBusy(true);
+    const first = !memberships.loading && !memberships.error && memberships.data.length === 0;
     try {
       const ids = { workspaceId: i.workspaceId, inviteId: i.inviteId };
       if (accept) await api.acceptInvite(ids);
       else await api.declineInvite(ids);
       remove(i.inviteId);
+      if (accept && first) requestFirstTour();
       if (accept) void navigate(`/${i.workspaceId}`);
     } catch (e) {
       toast.error(errorMessage(e));

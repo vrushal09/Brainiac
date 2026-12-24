@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
-import { Cable, ChevronRight, CircleUser, LayoutGrid, Mail, Menu } from 'lucide-react';
+import { Link, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router';
+import { BookOpen, Cable, ChevronRight, CircleUser, LayoutGrid, Mail, Menu } from 'lucide-react';
 import { useInvites } from '@/data/invites';
+import { useMemberships } from '@/data/memberships';
 import { Avatar } from '@/components/ui/Avatar';
 import { BrainiacLogo } from '@/components/ui/BrainiacLogo';
 import { BuildInfo, useUpdateShortcut } from '@/components/ui/BuildInfo';
 import { useSession } from '@/stores/session';
+import { requestTour } from '@/stores/tour';
 import { NavItem, ThemeSwitch } from './Sidebar';
 
 interface HomeContext {
@@ -20,6 +22,10 @@ export function HomeShell() {
   const [mobileNav, setMobileNav] = useState(false);
   const { pathname } = useLocation();
   const invites = useInvites((s) => s.items.length);
+  const navigate = useNavigate();
+  const memberships = useMemberships();
+  // The tour walks through a workspace, so without one it begins by making it.
+  const takeTour = () => { setMobileNav(false); requestTour(); void navigate(memberships.data[0] ? `/${memberships.data[0].id}` : '/?new=1'); };
   useUpdateShortcut();
   useEffect(() => { void useInvites.getState().load(); }, []);
   // The mobile drawer closes once a link in it takes you somewhere.
@@ -42,7 +48,10 @@ export function HomeShell() {
         <NavItem to="/profile" end icon={<CircleUser size={15} />} label="General" />
         <NavItem to="/profile/integrations" icon={<Cable size={15} />} label="Integrations" />
       </div>
-      <div className="mt-auto space-y-1.5 border-t border-border pt-2">
+      <button type="button" disabled={memberships.loading} onClick={takeTour} className="mt-auto mb-2 flex h-7 items-center gap-2 rounded-md px-2 text-fg-muted hover:bg-hover hover:text-fg">
+        <span aria-hidden className="flex w-4 shrink-0 justify-center"><BookOpen size={15} /></span>Take the tour
+      </button>
+      <div className="space-y-1.5 border-t border-border pt-2">
         <Link to="/profile" className="flex items-center gap-2.5 rounded-lg border border-border bg-elevated p-2 hover:border-border-strong" title={user.email ?? undefined}>
           <Avatar id={user.uid} name={user.displayName ?? '?'} photoURL={user.photoURL} size={32} />
           <span className="min-w-0 flex-1 leading-tight">

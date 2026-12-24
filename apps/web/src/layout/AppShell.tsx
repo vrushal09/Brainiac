@@ -1,4 +1,4 @@
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { Tooltip as T } from 'radix-ui';
 import { Menu, PanelLeft } from 'lucide-react';
@@ -7,7 +7,9 @@ import { useWorkspace } from '@/data/workspace';
 import { useShortcut, SHORTCUTS } from '@/hooks/useShortcuts';
 import { cn, modKey } from '@/lib/utils';
 import { useSession } from '@/stores/session';
+import { tourPending } from '@/stores/tour';
 import { useUi } from '@/stores/ui';
+import { useStartTour } from '@/hooks/useStartTour';
 import { useAgentBadges } from '@/stores/member-agents';
 import { Dialog } from '@/components/ui/Dialog';
 import { CommandPalette } from './CommandPalette';
@@ -27,6 +29,8 @@ export function AppShell() {
   const { pathname, search } = useLocation(); // the page behind, while an issue panel is open
   const panel = use(IssuePanelContext);
   useUpdateShortcut();
+  const startTour = useStartTour();
+  useEffect(() => { if (tourPending()) startTour(); }, [startTour]);
   const here = pathname + search + (panel?.identifier ?? '');
   // The mobile drawer closes once a link in it takes you somewhere (state adjusted during render, not in an effect).
   const [navAt, setNavAt] = useState(here);

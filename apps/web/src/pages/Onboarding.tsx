@@ -12,6 +12,7 @@ import { MyTasksDialog, useMyTasksPopup } from '@/components/workspace/MyTasksDi
 import { WorkspaceCard } from '@/components/workspace/WorkspaceCard';
 import { useMemberships } from '@/data/memberships';
 import { HomeHeader } from '@/layout/HomeShell';
+import { requestFirstTour } from '@/stores/tour';
 
 // Issues still belong to a team until projects replace teams, so every new workspace gets this one.
 const FIRST_TEAM = { teamName: 'Project 1', teamKey: 'PRJ' };
@@ -20,8 +21,10 @@ export function Onboarding() {
   const navigate = useNavigate();
   const memberships = useMemberships();
   const existing = memberships.data;
-  const [params] = useSearchParams();
-  const [creating, setCreating] = useState(() => params.has('new'));
+  // In the address, so a link opens it from anywhere, this page included.
+  const [params, setParams] = useSearchParams();
+  const creating = params.has('new');
+  const setCreating = (open: boolean) => setParams(open ? { new: '1' } : {}, { replace: true });
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
@@ -36,6 +39,7 @@ export function Onboarding() {
     try {
       const r = await api.createWorkspace({ name: name.trim(), slug, kind: 'organization', ...FIRST_TEAM });
       toast.success('Workspace created');
+      if (!memberships.loading && !memberships.error && existing.length === 0) requestFirstTour();
       navigate(`/${r.workspaceId}/team/${r.teamId}`, { replace: true });
     } catch (e) {
       toast.error(errorMessage(e));
