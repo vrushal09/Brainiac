@@ -313,7 +313,6 @@ footer a:hover { color: var(--ink); }
 .marks { display: inline-flex; align-items: center; gap: 9px; min-height: 1.65em; vertical-align: top; }
 .mark { position: relative; display: inline-flex; }
 .mark .b { width: 18px; height: 18px; }
-.mark.unknown { opacity: .55; }
 .compare .key { display: flex; flex-wrap: wrap; gap: 8px 22px; max-width: none; margin-top: 16px; font-size: 12.500px; }
 .key span { display: inline-flex; align-items: center; gap: 7px; }
 .key :is(.i, .b) { width: 15px; height: 15px; }
