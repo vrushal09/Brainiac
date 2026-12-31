@@ -2,6 +2,8 @@
  * Brainiac desktop: a window on the Brainiac web app plus the Claude Code on this PC. The page never passes programs or
  * arbitrary paths; it names an account, a session, or a folder the user picked here.
  */
+import './desktop-port.js';
+import { migrateProfile } from './migrate-profile.js';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, shell, Tray, type IpcMainInvokeEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -311,6 +313,13 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   log = createAppLog(join(app.getPath('userData'), 'app.log'));
   log(`started ${app.getVersion()}`);
+  if (app.isPackaged) {
+    try {
+      migrateProfile(join(app.getPath('appData'), '@yg', 'desktop'), app.getPath('userData'));
+    } catch (error) {
+      log(`Could not import legacy desktop settings: ${error}`);
+    }
+  }
   // Watches without handling, so a crash still behaves as before.
   process.on('uncaughtExceptionMonitor', (error) => log(`crash: ${error.stack ?? error.message}`));
   app.on('child-process-gone', (_event, details) => log(`${details.type} process gone: ${details.reason} (${details.exitCode})`));

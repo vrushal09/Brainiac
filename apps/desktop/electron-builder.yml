@@ -1,5 +1,9 @@
 # Installers for the release workflow (.github/workflows/release.yml), which adds the version and release repository.
-appId: app.web.yg-project-management
+# NSIS uses appId for upgrades and the packaged name for the install directory and updater cache.
+appId: app.web.brainiac.desktop
+extraMetadata:
+  name: brainiac-desktop
+  productName: Brainiac
 productName: Brainiac
 directories:
   output: release
@@ -23,7 +27,7 @@ extraResources:
     to: cloud/hosting
 win:
   icon: icon.png
-  # the file name stays, so taskbar pins of the installed app keep working
+  # Keep the existing executable name inside the new install directory.
   executableName: YG
   target: nsis
   artifactName: Brainiac-${version}-win.${ext}

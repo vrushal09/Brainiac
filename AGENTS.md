@@ -2,7 +2,7 @@
 
 Brainiac ("Your Work. Your Control.") is a local-first AI automation workflow app: everything runs and is stored on the user's PC.
 CLAUDE.md is a pointer to this file; keep a single source of truth here.
-The app was called vBot. Internal names keep the old spelling on purpose, so that data, updates and cloud files stay where they are: `YG` / `@yg/*`, the desktop `appId` and `YG.exe`, `vbot-agent`, the ImageKit `/vbot` folder.
+The app was called vBot. Internal names keep the old spelling on purpose, so that data, updates and cloud files stay where they are: `YG` / `@yg/*`, `YG.exe`, `vbot-agent`, the ImageKit `/vbot` folder.
 
 ## Layout (npm workspaces)
 | Path | What |
