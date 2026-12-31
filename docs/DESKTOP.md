@@ -15,7 +15,13 @@ npm install
 npm run desktop   # builds domain, web and desktop, then opens the app
 ```
 
-The app runs the Brainiac server itself on `http://localhost:47100`; data is in `%LOCALAPPDATA%\YG`. No sign-in.
+The installed app runs on `http://localhost:47101`. Development builds use port 47100. An explicit `YG_PORT` overrides either default. Data stays in `%LOCALAPPDATA%\YG`.
+
+### Installing alongside TARKON on Windows
+
+The old installers shared a Windows registration and installation directory. If the old Brainiac is still installed, close it and uninstall that copy before installing TARKON. Leave an existing TARKON installation in place. Install the new Brainiac build and re-pin its shortcut if needed.
+
+Keep both the Brainiac app ID and packaged name distinct from TARKON. The packaged name determines the one-click install folder and update cache. Brainiac imports preferences and repository paths from the shared profile into `%APPDATA%\Brainiac` once. The original profile stays intact. Reconnect devices in Settings because the old credentials can belong to either app. Update external API, runner and MCP clients to port 47101.
 
 ## <img src="../.github/readme/i-book-open.svg" width="20" alt=""> What it does
 
